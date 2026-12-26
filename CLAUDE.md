@@ -82,7 +82,7 @@ Run `make test` before every commit. `Tests/VibeDiffTests/RealRepoChecks.swift` 
 - An answer with HTTP 200 can hold `errors`.
 - A word such as `utf-8` in the name of a branch looks like the number of an issue: only the keys of the teams tell (`LinearIssue.number`).
 - Only `setState` and `comment` change something, each after a click of the user; a new branch changes no state.
-- Texts are Markdown with `+++` sections, and the pictures need the login: `IssueLook.readable` makes titles and links of them. The rules for texts written by others hold here as well.
+- Texts are Markdown with `+++` sections, and the pictures need the login: `IssueLook.pieces` takes out those of `uploads.linear.app`, which `PictureView` loads with the key, and only those (`LinearClient.isPicture`); `IssueLook.readable` makes titles and links of the rest. The rules for texts written by others hold here as well.
 - Tests use `FakeGitHub("curl")` with `FakeLinear`, and a keychain file of their own.
 
 **Scripts**

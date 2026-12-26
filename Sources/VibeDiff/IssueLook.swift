@@ -47,7 +47,36 @@ enum IssueLook {
         }
     }
 
-    /// Pictures need the login, so they are links to Linear.
+    enum Piece: Equatable { case text(String), picture(URL, title: String) }
+
+    /// The pictures that Linear keeps, and the text between them. Those from elsewhere stay links: to load one tells its server who reads the issue.
+    static func pieces(_ markdown: String) -> [Piece] {
+        var pieces: [Piece] = [], lines: [String] = [], inCode = false
+        func end() {
+            let text = lines.joined(separator: "\n")
+            if !text.allSatisfy(\.isWhitespace) { pieces.append(.text(text)) }
+            lines = []
+        }
+        for line in markdown.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.drop(while: { $0 == " " }).hasPrefix("```") { inCode.toggle() }
+            var rest = line
+            if !inCode {
+                for match in line.matches(of: /!\[([^\]]*)\]\(<?([^)\s>]+)[^)]*\)/) {
+                    guard let url = URL(string: String(match.2)), LinearClient.isPicture(url) else { continue }
+                    let before = line[rest.startIndex..<match.range.lowerBound]
+                    // The mark of a list or a quotation alone says nothing.
+                    if before.wholeMatch(of: /[\s>*+\-]*/) == nil { lines.append(String(before)) }
+                    end()
+                    pieces.append(.picture(url, title: match.1.isEmpty ? "Picture" : String(match.1)))
+                    rest = line[match.range.upperBound...]
+                }
+            }
+            if rest.startIndex == line.startIndex || !rest.allSatisfy(\.isWhitespace) { lines.append(String(rest)) }
+        }
+        end()
+        return pieces
+    }
+
     static func text(_ markdown: String) -> NSAttributedString { ReviewText.render(readable(markdown)) }
 
     /// Without the marks of sections that close, which only Linear has. In code they are lines of a diff.

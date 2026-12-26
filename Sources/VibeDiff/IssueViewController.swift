@@ -64,6 +64,7 @@ final class IssueViewController: NSViewController {
         for stack in [top, bottom] { for view in stack.arrangedSubviews { view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true } }
         top.spacing = 10
         bottom.spacing = 30
+        body.spacing = 12
         activity.spacing = 12
         parts.spacing = 0
         let layout = OverviewLayout(top: top, side: facts, bottom: bottom)
@@ -139,13 +140,37 @@ final class IssueViewController: NSViewController {
         showAuthor(details)
         showFacts()
         if before?.details?.body != details.body {
-            body.show([TextBlock(ReviewText.clean(details.body).isEmpty ? PullRequestLook.text("No description.", size: 14, color: .tertiaryLabelColor) : IssueLook.text(details.body))])
+            body.show(ReviewText.clean(details.body).isEmpty ? [TextBlock(PullRequestLook.text("No description.", size: 14, color: .tertiaryLabelColor))] : views(of: details.body))
         }
         if before?.details?.children != details.children { showParts(details.children) }
         if before?.details?.comments != details.comments { showActivity(details) }
     }
 
     // MARK: Parts
+
+    private func views(of markdown: String) -> [NSView] {
+        IssueLook.pieces(markdown).map { piece in
+            switch piece {
+            case .text(let text): return TextBlock(IssueLook.text(text))
+            case .picture(let url, let title):
+                let view = PictureView(url, title: title, monitor: monitor)
+                view.onOpen = { [weak self] in self?.open($0) }
+                return view
+            }
+        }
+    }
+
+    private(set) var popup: PopupPanel?
+
+    private func open(_ picture: PictureView) {
+        guard let window = view.window, let data = monitor.keptPicture(picture.url), let size = PictureView.size(of: data) else { return }
+        popup?.close()
+        let room = (window.screen?.visibleFrame.size ?? window.frame.size).applying(.init(scaleX: 0.85, y: 0.85)), scale = min(1, room.width / size.width, room.height / size.height)
+        let panel = PopupPanel(title: picture.title, content: PicturePage(data, size), size: NSSize(width: max(480, size.width * scale), height: max(300, size.height * scale)))
+        panel.onClose = { [weak self, weak panel] in if self?.popup === panel { self?.popup = nil } }
+        popup = panel
+        panel.open(over: window)
+    }
 
     private func showState(_ state: State) {
         stateBar.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -243,7 +268,7 @@ final class IssueViewController: NSViewController {
         let title = NSTextField(labelWithAttributedString: PullRequestLook.text("Activity", size: 15, weight: .semibold))
         let cards = details.threads.map { thread in
             CardView(NSStackView(views: thread.enumerated().flatMap { index, comment -> [NSView] in
-                (index > 0 ? [SeparatorLine(height: 1)] : []) + [ThreadCard.who(comment.author, comment.date, index == 0 && comment.isResolved ? TagView("Resolved") : nil), TextBlock(IssueLook.text(comment.body))]
+                (index > 0 ? [SeparatorLine(height: 1)] : []) + [ThreadCard.who(comment.author, comment.date, index == 0 && comment.isResolved ? TagView("Resolved") : nil)] + views(of: comment.body)
             }), isVertical: true)
         }
         activity.show(cards.isEmpty ? [] : [title] + cards)

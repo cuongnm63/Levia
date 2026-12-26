@@ -29,6 +29,13 @@ final class LinearMonitor {
     private var interests: [ObjectIdentifier: Interest] = [:]
     /// Branches whose issue was asked for; false when that failed.
     private var looked: [String: Bool] = [:]
+    /// As Linear sent them, by address.
+    private let pictures: NSCache<NSURL, NSData> = {
+        let cache = NSCache<NSURL, NSData>()
+        cache.totalCostLimit = 24_000_000
+        return cache
+    }()
+    private var loading: [URL: Task<Data, any Error>] = [:]
     private var observers: [NSObjectProtocol] = []
     private lazy var listPoller = Poller(pause: { [weak self] in self?.listPause }, work: { [weak self] in await self?.readList() ?? true })
     private lazy var issuePoller = Poller(pause: { [weak self] in self?.issuePause }, work: { [weak self] in await self?.readIssues() ?? true })
@@ -77,6 +84,7 @@ final class LinearMonitor {
 
     private func forgetAll() {
         (inbox, problem, details, failures, looked) = (nil, nil, [:], [:], [:])
+        pictures.removeAllObjects()
         post()
     }
 
@@ -190,6 +198,22 @@ final class LinearMonitor {
 
     /// To choose from; asked for each time.
     func projects() async throws -> [LinearProject] { try await client().projects() }
+
+    // MARK: Pictures
+
+    func keptPicture(_ url: URL) -> Data? { pictures.object(forKey: url as NSURL) as Data? }
+
+    func picture(_ url: URL) async throws -> Data {
+        if let kept = keptPicture(url) { return kept }
+        if let running = loading[url] { return try await running.value }
+        let task = Task { try await client().picture(url) }
+        loading[url] = task
+        defer { loading[url] = nil }
+        let data = try await task.value
+        guard isConnected else { throw LinearProblem.notLoggedIn }
+        pictures.setObject(data as NSData, forKey: url as NSURL, cost: data.count)
+        return data
+    }
 
     // MARK: Changing, only when the user said so
 

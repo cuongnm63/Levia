@@ -81,6 +81,21 @@ import VibeDiffTestSupport
         #expect(fake.calls.isEmpty)
     }
 
+    @Test func picturesOfLinearOnly() async throws {
+        let fake = try FakeGitHub("curl"), bytes = Data([0x89, 0x50, 0, 0xFF, 0x0A])
+        try fake.answerHTTP("uploads.linear.app/a/b", "")
+        try fake.replaceOutput(of: "uploads.linear.app/a/b", with: bytes)
+        #expect(try await client(fake).picture(URL(string: "https://uploads.linear.app/a/b")!) == bytes)
+        #expect(!fake.calls[0].contains(key) && !fake.calls[0].contains("--location") && fake.settings.contains(key))
+        await #expect(throws: LinearProblem.failed("Linear answered with HTTP 404.")) { try await client(fake).picture(URL(string: "https://uploads.linear.app/gone")!) }
+        let asked = fake.calls.count
+        for address in ["https://example.com/a.png", "http://uploads.linear.app/a", "https://uploads.linear.app.example.com/a", "https://me@uploads.linear.app/a", "https://uploads.linear.app:444/a", "https://example.com/https://uploads.linear.app/a"] {
+            #expect(!LinearClient.isPicture(URL(string: address)!))
+            await #expect(throws: LinearProblem.self) { try await client(fake).picture(URL(string: address)!) }
+        }
+        #expect(fake.calls.count == asked)
+    }
+
     @Test func theNumberInABranch() {
         func number(_ branch: String) -> String? { LinearIssue.number(in: branch, teams: ["TEA", "OPS2"]) }
         #expect(number("mai/tea-12-count-cups") == "TEA-12" && number("fix-TEA-3") == "TEA-3" && number("utf-8-ops2-40/x") == "OPS2-40")

@@ -679,7 +679,7 @@ final class CardView: NSView {
             stack.spacing = 10
             stack.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 14, right: 14)
             for view in stack.arrangedSubviews {
-                let isWide = view is TextBlock || view is SeparatorLine || view is ThreadCard
+                let isWide = view is TextBlock || view is SeparatorLine || view is ThreadCard || view is PictureView
                 (isWide ? view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -28) : view.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -28)).isActive = true
             }
         }

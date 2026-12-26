@@ -182,6 +182,35 @@ struct IssueTests {
         #expect(pasteboard.string(forType: .html) == #"<meta charset="utf-8"><a href="https://linear.app/tea/issue/TEA-7">TEA-7: [Shop] Đếm &lt;cups&gt; &amp; &quot;mugs&quot;</a>"#)
     }
 
+    @Test func picturesInAnIssue() async throws {
+        let fake = try fake(), folder = try TemporaryFolder(), (fixture, controller, _) = try await open(fake, folder)
+        defer { fixture.tearDown() }
+        let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 300, pixelsHigh: 200, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        try fake.answerHTTP("uploads.linear.app/bill", "")
+        try fake.replaceOutput(of: "uploads.linear.app/bill", with: try #require(rep.representation(using: .png, properties: [:])))
+        try fake.answerHTTP("\"id\":\"TEA-7\"", FakeLinear.details(FakeLinear.issue(7, "Count cups"), ["description": "Before\n![Bill](https://uploads.linear.app/bill)\nAfter\n\n![Gone](https://uploads.linear.app/gone)"]))
+        controller.showIssue("TEA-7")
+        let issue = try #require(controller.issueScreen.issue)
+        #expect(await waitUntil { issue.body.arrangedSubviews.count == 4 })
+        let pictures = issue.body.arrangedSubviews.compactMap { $0 as? PictureView }
+        #expect(pictures.map(\.title) == ["Bill", "Gone"])
+        #expect(await waitUntil { pictures[0].picture.image != nil && pictures[1].problem != nil })
+        issue.view.layoutSubtreeIfNeeded()
+        #expect(pictures[0].picture.frame.size == NSSize(width: 300, height: 200) && fake.calls("uploads.linear.app/bill").count == 1)
+        #expect(pictures[0].accessibilityPerformPress() && issue.popup?.title == "Bill")
+        issue.popup?.close()
+        #expect(issue.popup == nil)
+    }
+
+    @Test func piecesOfAText() {
+        let url = URL(string: "https://uploads.linear.app/a/b")!, mark = "![Bill](https://uploads.linear.app/a/b)"
+        #expect(IssueLook.pieces("a\n\n\(mark)\n\nb") == [.text("a\n"), .picture(url, title: "Bill"), .text("\nb")])
+        #expect(IssueLook.pieces("- \(mark)") == [.picture(url, title: "Bill")])
+        #expect(IssueLook.pieces("see \(mark) here") == [.text("see "), .picture(url, title: "Bill"), .text(" here")])
+        #expect(IssueLook.pieces("```\n\(mark)\n```") == [.text("```\n\(mark)\n```")])
+        #expect(IssueLook.pieces("![x](https://example.com/x.png)") == [.text("![x](https://example.com/x.png)")] && IssueLook.pieces(" \n").isEmpty)
+    }
+
     @Test func whatOnlyLinearHasInItsTexts() {
         #expect(IssueLook.readable("a\n+++ More\nb\n+++\n![Bill](https://uploads.linear.app/x.png)\n```diff\n+++ b/a.ts\n```") == "a\n**More**\n\nb\n\n[Bill](https://uploads.linear.app/x.png)\n```diff\n+++ b/a.ts\n```")
         #expect(IssueLook.day("2026-12-31").contains("31") && IssueLook.day("soon") == "soon")

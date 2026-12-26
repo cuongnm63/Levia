@@ -53,6 +53,11 @@ public final class FakeGitHub {
         }
     }
 
+    /// With bytes that are no text; the pattern was answered before.
+    public func replaceOutput(of pattern: String, with data: Data) throws {
+        try data.write(to: folder.url.appendingPathComponent(String(format: "rules/%03d/output", patterns.firstIndex(of: pattern)!)))
+    }
+
     public var calls: [String] {
         ((try? String(contentsOf: folder.url.appendingPathComponent("calls"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
     }

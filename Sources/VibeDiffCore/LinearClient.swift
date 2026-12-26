@@ -42,6 +42,19 @@ public struct LinearClient: Sendable {
         """, ["id": id], as: Whole.self).issue.details
     }
 
+    /// Only a file that Linear keeps: anyone can write an address into an issue, and the key goes to it.
+    public static func isPicture(_ url: URL) -> Bool { url.absoluteString.wholeMatch(of: /https:\/\/uploads\.linear\.app\/[A-Za-z0-9_\-.~%\/?=&]+/) != nil }
+
+    /// The file as it was uploaded.
+    public func picture(_ url: URL) async throws -> Data {
+        guard Self.isPicture(url) else { throw LinearProblem.failed("It is not kept by Linear.") }
+        let (output, code) = try await run(limit: Self.largestPicture) { _ in ["--globoff", url.absoluteString] }
+        guard code == 200 else { throw Self.problem(code, output) ?? .failed("Linear answered with HTTP \(code).") }
+        return output
+    }
+
+    private static let largestPicture = 25_000_000
+
     // MARK: Changing, in the user's name
 
     public func setState(_ state: LinearState, of issue: LinearIssue) async throws {
@@ -59,24 +72,28 @@ public struct LinearClient: Sendable {
     // MARK: Running curl
 
     private func ask<T: Decodable>(_ query: String, _ variables: [String: any Sendable] = [:], as type: T.Type) async throws -> T {
-        // It is written into a line of curl's settings.
-        guard BitbucketClient.isToken(key) else { throw LinearProblem.notLoggedIn }
         let input = try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables], options: .sortedKeys)
-        let answer: (output: Data, status: Int32?, errors: String)
-        do {
-            answer = try await curl.run(input: input, secret: "header = \"Authorization: \(key)\"\n") { file in
-                // The user's .curlrc could print more, or send it elsewhere. Without --location the key goes to no other host.
-                ["--disable", "--silent", "--show-error", "--proto", "=https", "--max-time", "35", "--config", "-", "--write-out", "%{stderr}\\n%{http_code}",
-                 "--header", "Content-Type: application/json", "--data-binary", "@\(file!.path)", Self.address]
-            }
-        } catch is ReviewProblem { throw LinearProblem.offline }
-        guard answer.status == 0 else { throw LinearProblem.offline }
-        let code = answer.errors.split(separator: "\n").last.flatMap { Int($0) } ?? 0
+        let (output, code) = try await run(input: input) { file in ["--header", "Content-Type: application/json", "--data-binary", "@\(file!.path)", Self.address] }
         // An answer can have errors with status 200 as well.
-        if let problem = Self.problem(code, answer.output) { throw problem }
-        do { return try BitbucketAnswer.decoder.decode(Answer<T>.self, from: answer.output).data } catch {
+        if let problem = Self.problem(code, output) { throw problem }
+        do { return try BitbucketAnswer.decoder.decode(Answer<T>.self, from: output).data } catch {
             throw LinearProblem.failed("Linear gave an answer that VibeDiff cannot read. (\(error))")
         }
+    }
+
+    private func run(input: Data? = nil, limit: Int = .max, _ arguments: (URL?) -> [String]) async throws -> (output: Data, code: Int) {
+        // It is written into a line of curl's settings.
+        guard BitbucketClient.isToken(key) else { throw LinearProblem.notLoggedIn }
+        let answer: (output: Data, status: Int32?, errors: String)
+        do {
+            answer = try await curl.run(input: input, secret: "header = \"Authorization: \(key)\"\n", limit: limit) { file in
+                // The user's .curlrc could print more, or send it elsewhere. Without --location the key goes to no other host.
+                ["--disable", "--silent", "--show-error", "--proto", "=https", "--max-time", "35", "--config", "-", "--write-out", "%{stderr}\\n%{http_code}"] + arguments(file)
+            }
+        } catch is ReviewProblem { throw LinearProblem.offline }
+        guard let status = answer.status else { throw LinearProblem.failed("It is too large.") }
+        guard status == 0 else { throw LinearProblem.offline }
+        return (answer.output, answer.errors.split(separator: "\n").last.flatMap { Int($0) } ?? 0)
     }
 
     static func problem(_ code: Int, _ output: Data) -> LinearProblem? {
