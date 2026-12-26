@@ -9,6 +9,8 @@ final class ListFrame: NSView {
     let buttons = NSStackView()
     let refreshButton = IconButton("arrow.clockwise", "Refresh", size: 22, pointSize: 13)
     let messageLabel = NSTextField(wrappingLabelWithString: "")
+    /// Below the title, if the list has any.
+    let tabs = FlowView(gap: NSSize(width: 2, height: 4))
     /// Above the list, while an older one can still be shown.
     let noteLabel = NSTextField(wrappingLabelWithString: "")
     let actionButton = NSButton(title: "", target: nil, action: nil)
@@ -44,7 +46,8 @@ final class ListFrame: NSView {
         buttons.spacing = 4
         buttons.addArrangedSubview(refreshButton)
         let top = NSStackView(views: [titleLabel, NSView(), buttons])
-        let content = NSStackView(views: [top, noteLabel])
+        tabs.isHidden = true
+        let content = NSStackView(views: [top, tabs, noteLabel])
         content.orientation = .vertical
         content.alignment = .leading
         content.spacing = 4
@@ -58,6 +61,7 @@ final class ListFrame: NSView {
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
             content.trailingAnchor.constraint(equalTo: trailingAnchor),
             top.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -22),
+            tabs.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -22),
             noteLabel.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, constant: -22),
             scroll.topAnchor.constraint(equalTo: content.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -120,11 +124,9 @@ class ListCell: NSTableCellView {
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 
-    /// With its icon, it begins further to the right.
-    func draw(group title: String, icon: NSImage? = nil, _ count: Int, _ isOpen: Bool) {
+    func draw(group title: String, _ count: Int, _ isOpen: Bool) {
         let middle: CGFloat = 18
-        draw(icon, center: NSPoint(x: 28, y: middle))
-        var x = draw(title, .systemFont(ofSize: 13), .secondaryLabelColor, x: icon == nil ? 14 : 45, middle: middle)
+        var x = draw(title, .systemFont(ofSize: 13), .secondaryLabelColor, x: 14, middle: middle)
         x = draw(String(count), .monospacedDigitSystemFont(ofSize: 13, weight: .regular), .tertiaryLabelColor, x: x + 6, middle: middle)
         draw(ReviewLook.symbol(isOpen ? "chevron.down" : "chevron.right", .tertiaryLabelColor, size: 8, weight: .semibold), center: NSPoint(x: x + 11, y: middle))
     }

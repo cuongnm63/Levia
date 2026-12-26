@@ -61,7 +61,7 @@ struct IssueTests {
         #expect(await waitUntil { controller.window?.attachedSheet == nil })
         #expect(await store.read() == nil)
         try paste(" \(key)\n")
-        #expect(await waitUntil { list.rows.count == 4 })
+        #expect(await waitUntil { list.rows.count == 1 })
         #expect(await store.read() == key)
 
         list.moreMenu().performActionForItem(at: 2)
@@ -77,12 +77,15 @@ struct IssueTests {
         #expect(controller.linear.inbox == nil && fake.calls.isEmpty)
         controller.showIssues(nil)
         let list = controller.sidebar.issues
-        #expect(await waitUntil { list.rows.count == 4 })
-        #expect(list.rows.compactMap(\.issue).map(\.number) == ["TEA-9", "TEA-7"])
-        list.activate(0)
-        #expect(list.rows.count == 3)
-        list.activate(0)
-        list.activate(3)
+        #expect(await waitUntil { list.rows.count == 1 })
+        func tabs() -> [String] { list.frame.tabs.items.compactMap { $0 as? PillButton }.map { "\($0.title) \($0.detail)" + ($0.isSelected ? "*" : "") } }
+        #expect(tabs() == ["Todo 1*", "In Progress 1"] && list.rows.map(\.issue.number) == ["TEA-9"])
+        click(try #require(list.frame.tabs.items[1] as? PillButton))
+        #expect(tabs() == ["Todo 1", "In Progress 1*"] && list.rows.map(\.issue.number) == ["TEA-7"])
+        click(try #require(list.frame.tabs.items[0] as? PillButton))
+        // One that is opened from elsewhere shows its tab.
+        controller.showIssue("TEA-7")
+        #expect(tabs() == ["Todo 1", "In Progress 1*"] && list.frame.table.selectedRow == 0)
         let issue = try #require(controller.issueScreen.issue)
         #expect(await waitUntil { issue.details != nil })
         #expect(texts(issue.body).contains("Counts the cups.") && texts(issue.activity).contains("Also mugs?") && texts(issue.facts).contains("High"))
@@ -123,7 +126,7 @@ struct IssueTests {
         defer { fixture.tearDown() }
         try fake.answerHTTP("projects(first", FakeLinear.projects(["Menu", "Coupons"]))
         controller.showIssues(nil)
-        #expect(await waitUntil { controller.sidebar.issues.rows.count == 4 })
+        #expect(await waitUntil { controller.sidebar.issues.rows.count == 1 })
         controller.showProjectSettings(nil)
         let sheet = try #require(controller.window?.attachedSheet), settings = try #require(sheet.contentViewController as? ProjectSettingsSheet)
         #expect(await waitUntil { settings.projects?.map(\.name) == ["Coupons", "Menu"] })
@@ -135,7 +138,7 @@ struct IssueTests {
         list.onChoose(list.shown[1])
         #expect(settings.projectsField.title == "Menu and Coupons" && list.shown.map(\.isCurrent) == [false, true, true])
         list.onChoose(list.shown[0])
-        #expect(settings.dropdown == nil && controller.project.linear.projects.isEmpty && controller.sidebar.issues.rows.count == 4)
+        #expect(settings.dropdown == nil && controller.project.linear.projects.isEmpty && controller.sidebar.issues.rows.count == 1)
         settings.linearSwitch.performClick(nil)
         #expect(controller.isInProject && !controller.showsIssues && controller.strip.buttons[.issues]?.isHidden == true && ProjectStore(storage: fixture.storage, path: controller.project.path).linear == LinearSettings())
         click(settings.doneButton)
@@ -151,9 +154,9 @@ struct IssueTests {
         try fake.answerHTTP("\"id\":\"TEA-8\"", FakeLinear.details(part))
         controller.showIssues(nil)
         let list = controller.sidebar.issues
-        #expect(await waitUntil { list.rows.compactMap(\.entry?.depth) == [0, 1] })
-        #expect(!list.setOpen(false, 2) && list.setOpen(false, 1) && list.rows.count == 2 && list.setOpen(true, 1) && list.rows.count == 3)
-        list.activate(1)
+        #expect(await waitUntil { list.rows.map(\.entry.depth) == [0, 1] })
+        #expect(!list.setOpen(false, 1) && list.setOpen(false, 0) && list.rows.count == 1 && list.setOpen(true, 0) && list.rows.count == 2)
+        list.activate(0)
         let issue = try #require(controller.issueScreen.issue)
         #expect(await waitUntil { issue.details != nil })
         #expect(texts(issue.parts).contains("0 of 1 done") && texts(issue.parts).contains("Count mugs") && issue.parentBox.isHidden)
@@ -167,9 +170,9 @@ struct IssueTests {
         defer { fixture.tearDown() }
         controller.showIssues(nil)
         let list = controller.sidebar.issues
-        #expect(await waitUntil { list.rows.count == 4 })
+        #expect(await waitUntil { list.rows.count == 1 })
         #expect(list.frame.table.onCopy != nil)
-        #expect(IssuesViewController.actions(for: try #require(list.rows[1].issue)).map(\.title).prefix(3) == ["Open in Linear", "Copy Title as Link", "Copy URL"])
+        #expect(IssuesViewController.actions(for: list.rows[0].issue).map(\.title).prefix(3) == ["Open in Linear", "Copy Title as Link", "Copy URL"])
 
         let issue = LinearIssue(id: "a", number: "TEA-7", title: "[Shop] Đếm <cups> & \"mugs\"", url: URL(string: "https://linear.app/tea/issue/TEA-7")!, branch: "", state: .init(id: "s", name: "Todo", color: "", kind: .unstarted, position: 0), updated: .now)
         let pasteboard = NSPasteboard.withUniqueName()

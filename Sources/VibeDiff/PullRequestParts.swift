@@ -135,6 +135,8 @@ final class PillButton: QuietButton {
     var fill: NSColor?
     /// Behind an arrow at the end, for a choice of what the button does.
     var arrowMenu: (() -> NSMenu)? { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
+    /// One of several beside each other: narrower, and only the chosen one has a fill.
+    var isTab = false { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
     private static let arrowWidth: CGFloat = 24
     private var arrowSpace: CGFloat { arrowMenu == nil ? 0 : Self.arrowWidth }
     private static let font = NSFont.systemFont(ofSize: 13, weight: .medium)
@@ -158,22 +160,23 @@ final class PillButton: QuietButton {
 
     private func text(_ color: NSColor, _ detailColor: NSColor) -> NSAttributedString {
         let text = NSMutableAttributedString(string: title, attributes: [.font: Self.font, .foregroundColor: color])
-        if !detail.isEmpty { text.append(NSAttributedString(string: "  \(detail)", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular), .foregroundColor: detailColor])) }
+        if !detail.isEmpty { text.append(NSAttributedString(string: (isTab ? "\u{2004}" : "  ") + detail, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular), .foregroundColor: detailColor])) }
         return text
     }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: ceil(text(.labelColor, .labelColor).size().width) + 26 + arrowSpace, height: Self.height) }
+    override var intrinsicContentSize: NSSize { NSSize(width: ceil(text(.labelColor, .labelColor).size().width) + (isTab ? 14 : 26) + arrowSpace, height: isTab ? 24 : Self.height) }
 
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.height / 2, yRadius: bounds.height / 2)
         let isFilled = fill != nil && isEnabled
+        let isBare = isTab && !isSelected
         if let fill, isEnabled { fill.setFill() } else { (isSelected ? ChatTheme.bubble : ChatTheme.cardBackground).setFill() }
-        shape.fill()
+        if !isBare { shape.fill() }
         if isEnabled, isHovered || isHighlighted {
             (isFilled ? NSColor.white : NSColor.labelColor).withAlphaComponent(isHighlighted ? 0.14 : 0.07).setFill()
             shape.fill()
         }
-        if !isFilled {
+        if !isFilled, !isBare {
             ChatTheme.cardBorder.withAlphaComponent(0.6).setStroke()
             shape.stroke()
         }
