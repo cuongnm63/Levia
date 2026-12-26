@@ -47,6 +47,10 @@ final class IssuesViewController: NSViewController, SidebarList {
         frame.table.target = self
         frame.table.action = #selector(clicked(_:))
         frame.table.onKey = { [weak self] in self?.handle($0) ?? false }
+        frame.table.onCopy = { [weak self] in
+            guard let self, rows.indices.contains(frame.table.selectedRow), let issue = rows[frame.table.selectedRow].issue else { return }
+            IssueViewController.copy(issue)
+        }
         frame.table.onMenu = { [weak self] index in self.flatMap { $0.rows.indices.contains(index) ? $0.rows[index].issue : nil }.map { MenuAction.menu(Self.actions(for: $0)) } }
         view = frame
         update()
@@ -69,7 +73,8 @@ final class IssuesViewController: NSViewController, SidebarList {
     static func actions(for issue: LinearIssue) -> [MenuAction] {
         [
             MenuAction("Open in Linear") { IssueViewController.open(issue.url) },
-            MenuAction("Copy Link") { IssueViewController.copy(issue.url.absoluteString) },
+            MenuAction("Copy Title as Link") { IssueViewController.copy(issue) },
+            MenuAction("Copy URL") { IssueViewController.copy(issue.url.absoluteString) },
             MenuAction("Copy Number") { IssueViewController.copy(issue.number) },
             MenuAction("Copy Branch Name") { IssueViewController.copy(issue.branch) },
         ]

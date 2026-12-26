@@ -43,7 +43,8 @@ final class IssueViewController: NSViewController {
     private var shown: LinearIssue? { details?.issue ?? summary }
 
     override func loadView() {
-        let root = ReviewBackground()
+        let root = IssuePage()
+        root.onCopy = { [weak self] in self?.copyLink(nil) }
         stateBar.spacing = 8
         stateBar.setClippingResistancePriority(.defaultLow, for: .horizontal)
         stateBar.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 10)
@@ -155,7 +156,7 @@ final class IssueViewController: NSViewController {
         // Two letters of it say nothing.
         name.widthAnchor.constraint(greaterThanOrEqualToConstant: min(90, name.fittingSize.width)).isActive = true
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        let more = IconButton("ellipsis", "More", size: 24), link = IconButton("link", "Copy Link", size: 24), open = IconButton("arrow.up.right.square", "Open in Linear", size: 24)
+        let more = IconButton("ellipsis", "More", size: 24), link = IconButton("link", "Copy Title as Link (\u{2318}C)", size: 24), open = IconButton("arrow.up.right.square", "Open in Linear", size: 24)
         for (button, action) in [(more, #selector(showMore(_:))), (link, #selector(copyLink(_:))), (open, #selector(openPage(_:)))] {
             button.target = self
             button.action = action
@@ -291,10 +292,17 @@ final class IssueViewController: NSViewController {
 
     @objc private func createBranch(_ sender: Any?) { if let shown { onBranch(shown) } }
     @objc private func sendToClaude(_ sender: Any?) { if let details { onSendToClaude(details) } }
-    @objc private func copyLink(_ sender: Any?) { if let shown { Self.copy(shown.url.absoluteString) } }
+    @objc private func copyLink(_ sender: Any?) { if let shown { Self.copy(shown) } }
     @objc private func openPage(_ sender: Any?) { if let shown { Self.open(shown.url) } }
     @objc private func showMore(_ sender: NSButton) {
         if let shown { MenuAction.menu([MenuAction("Create Branch\u{2026}", isEnabled: branchButton.isEnabled) { [weak self] in self?.createBranch(nil) }] + IssuesViewController.actions(for: shown)).popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.maxY + 4 : -4), in: sender) }
+    }
+
+    /// Where text can have links it is one, elsewhere it is Markdown.
+    static func copy(_ issue: LinearIssue, to pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        pasteboard.setString(issue.htmlLink, forType: .html)
+        pasteboard.setString(issue.markdownLink, forType: .string)
     }
 
     static func copy(_ text: String) {
@@ -304,4 +312,22 @@ final class IssueViewController: NSViewController {
 
     /// Anyone can have written the address.
     static func open(_ url: URL) { if ["https", "http"].contains(url.scheme?.lowercased()) { NSWorkspace.shared.open(url) } }
+}
+
+private final class IssuePage: ReviewBackground {
+    var onCopy: () -> Void = {}
+
+    /// A click on a text of the page puts the keyboard there, and without a selection it has nothing to copy.
+    private var hasNothingElseToCopy: Bool {
+        guard let text = window?.firstResponder as? NSTextView else { return window?.firstResponder === self }
+        return !text.isEditable && text.selectedRange().length == 0 && text.isDescendant(of: self)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command, event.charactersIgnoringModifiers == "c", hasNothingElseToCopy {
+            onCopy()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 }

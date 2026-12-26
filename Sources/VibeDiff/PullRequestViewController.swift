@@ -662,7 +662,7 @@ final class SeparatorLine: NSView {
     override func updateLayer() { layer?.backgroundColor = Theme.separator.cgColor }
 }
 
-final class ReviewBackground: NSView {
+class ReviewBackground: NSView {
     override var wantsUpdateLayer: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func updateLayer() { layer?.backgroundColor = Theme.background.cgColor }

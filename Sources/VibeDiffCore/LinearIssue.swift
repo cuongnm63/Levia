@@ -83,6 +83,21 @@ public struct LinearIssue: Equatable, Sendable, Identifiable {
         }
     }
 
+    private var name: String { "\(number): \(title)".split(whereSeparator: \.isNewline).joined(separator: " ") }
+
+    /// The number and the title as a link, as Linear copies them.
+    public var markdownLink: String {
+        "[\(name.replacing(/[\[\]\\]/) { "\\\($0.output)" })](\(url.absoluteString))"
+    }
+
+    public var htmlLink: String {
+        func escaped(_ text: String) -> String {
+            [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;")].reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        }
+        // Without the charset, macOS reads other letters than ASCII wrong.
+        return "<meta charset=\"utf-8\"><a href=\"\(escaped(url.absoluteString))\">\(escaped(name))</a>"
+    }
+
     /// The number of an issue in the name of a branch; only the `teams` tell it from other words, such as `utf-8`.
     public static func number(in branch: String, teams: Set<String>) -> String? {
         branch.matches(of: /([A-Za-z][A-Za-z0-9]*)-([0-9]+)(?![A-Za-z0-9])/).lazy.map { (team: $0.1.uppercased(), number: $0.2) }

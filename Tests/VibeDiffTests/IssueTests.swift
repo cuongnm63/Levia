@@ -162,6 +162,23 @@ struct IssueTests {
         #expect(below.number == "TEA-8" && !below.parentBox.isHidden && texts(below.parentBox).contains("TEA-7"))
     }
 
+    @Test func theTitleIsCopiedAsALink() async throws {
+        let fake = try fake(), folder = try TemporaryFolder(), (fixture, controller, _) = try await open(fake, folder)
+        defer { fixture.tearDown() }
+        controller.showIssues(nil)
+        let list = controller.sidebar.issues
+        #expect(await waitUntil { list.rows.count == 4 })
+        #expect(list.frame.table.onCopy != nil)
+        #expect(IssuesViewController.actions(for: try #require(list.rows[1].issue)).map(\.title).prefix(3) == ["Open in Linear", "Copy Title as Link", "Copy URL"])
+
+        let issue = LinearIssue(id: "a", number: "TEA-7", title: "[Shop] Đếm <cups> & \"mugs\"", url: URL(string: "https://linear.app/tea/issue/TEA-7")!, branch: "", state: .init(id: "s", name: "Todo", color: "", kind: .unstarted, position: 0), updated: .now)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        IssueViewController.copy(issue, to: pasteboard)
+        #expect(pasteboard.string(forType: .string) == #"[TEA-7: \[Shop\] Đếm <cups> & "mugs"](https://linear.app/tea/issue/TEA-7)"#)
+        #expect(pasteboard.string(forType: .html) == #"<meta charset="utf-8"><a href="https://linear.app/tea/issue/TEA-7">TEA-7: [Shop] Đếm &lt;cups&gt; &amp; &quot;mugs&quot;</a>"#)
+    }
+
     @Test func whatOnlyLinearHasInItsTexts() {
         #expect(IssueLook.readable("a\n+++ More\nb\n+++\n![Bill](https://uploads.linear.app/x.png)\n```diff\n+++ b/a.ts\n```") == "a\n**More**\n\nb\n\n[Bill](https://uploads.linear.app/x.png)\n```diff\n+++ b/a.ts\n```")
         #expect(IssueLook.day("2026-12-31").contains("31") && IssueLook.day("soon") == "soon")
