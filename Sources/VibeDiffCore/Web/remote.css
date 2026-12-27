@@ -28,7 +28,7 @@ ul { list-style: none; padding: 0; }
 h1 { font-size: 22px; } h2 { font-size: 15px; }
 
 #gate { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); overflow: auto; text-align: center; }
-#gate img { border-radius: 17px; } #gate section { height: auto; display: none; width: 100%; max-width: 340px; gap: 14px; align-items: center; }
+#gate img { border-radius: 17px; } #gate section { height: auto; display: none; flex-direction: column; width: 100%; max-width: 340px; gap: 14px; align-items: center; }
 #gate[data-step=install] [data-for=install], #gate[data-step=pair] [data-for=pair], #gate[data-step=wait] [data-for=wait], #gate[data-step=pin] [data-for=pin], #gate[data-step=away] [data-for=away] { display: flex; }
 #gate p { color: var(--soft); } #gate ol { text-align: left; padding-left: 22px; display: grid; gap: 12px; font-size: 16px; } #gate svg { vertical-align: -3px; color: var(--accent); } #gate b { font-family: var(--mono); white-space: nowrap; }
 #gate form { width: 100%; display: grid; gap: 12px; } #gate input { text-align: center; font: 20px var(--mono); }
