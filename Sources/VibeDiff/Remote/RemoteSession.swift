@@ -1,0 +1,356 @@
+import AppKit
+import SwiftTerm
+import VibeDiffCore
+
+/// One open page: it asks for things by a number, and gets what changes in the project and the terminal it looks at.
+final class RemoteSession {
+    let device: RemoteDevice
+    private let socket: WebSocket
+    private unowned let hub: RemoteHub
+    private let isAllowed: () async -> Bool
+
+    private weak var project: ProjectWindowController?
+    private var projectTask: Task<Void, Never>?
+    private weak var tab: NSViewController?
+    private weak var lent: ProjectTerminalView?
+    private var size = (cols: 80, rows: 24)
+    private var screenTask: Task<Void, Never>?
+    /// Looks at the terminal that nothing changed in; a key makes it look often again.
+    private var quietLooks = 0
+    /// What the user was asked about.
+    private var plan: PushPlan?
+    private var isSending = false
+
+    init(_ socket: WebSocket, _ device: RemoteDevice, hub: RemoteHub, isAllowed: @escaping () async -> Bool) {
+        (self.socket, self.device, self.hub, self.isAllowed) = (socket, device, hub, isAllowed)
+    }
+
+    private struct Problem: Error { let text: String }
+
+    func run() async {
+        while let data = await socket.receive() {
+            guard let message = try? JSONDecoder().decode(JSONValue.self, from: data), let action = message["do"]?.stringValue else { break }
+            // In the order they were typed; the rest may take its time.
+            switch action {
+            case "key": key(message)
+            case "size": if let (cols, rows) = size(message) { resize(cols, rows) }
+            case "ping":
+                guard await isAllowed() else { return end() }
+                await send(["event": .string("pong")])
+            default: Task { await self.answer(action, message) }
+            }
+        }
+        end()
+    }
+
+    func end() {
+        projectTask?.cancel()
+        leaveTab()
+        socket.cancel()
+    }
+
+    @discardableResult
+    private func send(_ message: [String: JSONValue]) async -> Bool {
+        guard let data = try? JSONEncoder().encode(JSONValue.object(message)) else { return false }
+        return await socket.send(data)
+    }
+
+    private func answer(_ action: String, _ message: JSONValue) async {
+        let id = message["id"] ?? .null
+        do {
+            await send(["id": id, "ok": try await work(action, message)])
+        } catch {
+            let text = (error as? Problem)?.text ?? (error as? GitError)?.message ?? (error is CancellationError ? "It was stopped." : error.localizedDescription)
+            await send(["id": id, "error": .string(text)])
+        }
+    }
+
+    private func work(_ action: String, _ message: JSONValue) async throws -> JSONValue {
+        switch action {
+        case "projects": return projects()
+        case "open":
+            guard let path = message["path"]?.stringValue, hub.recent()?.entries.contains(where: { $0.path == path }) == true || hub.windows()[path] != nil else { throw Problem(text: "This project is not in the list any more.") }
+            hub.open(path)
+            guard hub.windows()[path] != nil else { throw Problem(text: "The folder could not be opened.") }
+            return .null
+        case "watch":
+            guard let path = message["path"]?.stringValue, let found = hub.windows()[path] else { throw Problem(text: "This project is not open on the Mac any more.") }
+            watch(found)
+            return .null
+        case "diff": return try await diff(message)
+        case "commit": return try await commit(message)
+        case "plan": return try await makePlan()
+        case "push":
+            guard let plan, message["commit"]?.stringValue == plan.commit, [.create, .push].contains(plan.kind) else { throw Problem(text: "Ask again what would be pushed.") }
+            self.plan = nil
+            try await shown().model.push(plan)
+            return .null
+        case "newChat":
+            let chat = try shown().rightPane.addChat(continuingLast: message["continues"] == .bool(true))
+            return .string(Self.id(chat))
+        case "newTerminal":
+            guard hub.allowsTerminals else { throw Problem(text: "Terminals are turned off in VibeDiff on the Mac.") }
+            return .string(Self.id(try shown().panel.addTerminal()))
+        case "attach":
+            guard let tab = try find(message), let size = size(message) else { throw Problem(text: "It was closed on the Mac.") }
+            attach(tab, size.cols, size.rows)
+            return .null
+        case "detach":
+            leaveTab()
+            return .null
+        case "again":
+            (try find(message) as? ClaudeTab)?.startAgain()
+            (try find(message) as? TerminalViewController)?.startAgain()
+            return .null
+        case "close": return try close(message)
+        case "send": return .bool(try await submit(message["text"]?.stringValue ?? ""))
+        default: throw Problem(text: "This page is older than VibeDiff. Load it again.")
+        }
+    }
+
+    // MARK: Projects
+
+    private func shown() throws -> ProjectWindowController {
+        guard let project else { throw Problem(text: "This project is not open on the Mac any more.") }
+        return project
+    }
+
+    private func projects() -> JSONValue {
+        let open = hub.windows()
+        let first = open.sorted { $0.value.folder.lastPathComponent.localizedStandardCompare($1.value.folder.lastPathComponent) == .orderedAscending }.map { path, window -> JSONValue in
+            .object(["path": .string(path), "name": .string(window.folder.lastPathComponent), "branch": .string(window.model.head?.title ?? ""),
+                     "changes": .number(Double(window.model.files.count)), "chats": .number(Double(window.rightPane.chats.filter(\.isRunning).count))])
+        }
+        let others = (hub.recent()?.entries ?? []).filter { open[$0.path] == nil }.map { JSONValue.object(["path": .string($0.path), "name": .string($0.name), "place": .string($0.shownPath)]) }
+        return .object(["open": .array(first), "recent": .array(others)])
+    }
+
+    private func watch(_ window: ProjectWindowController) {
+        if project !== window { leaveTab() }
+        project = window
+        plan = nil
+        projectTask?.cancel()
+        projectTask = Task { [weak self, weak window] in
+            var last: JSONValue?
+            while !Task.isCancelled {
+                guard let self, let window, hub.windows().values.contains(where: { $0 === window }) else { break }
+                let state = Self.state(of: window, withTerminals: hub.allowsTerminals)
+                if state != last, await !send(["event": .string("project"), "value": state]) { return }
+                last = state
+                try? await Task.sleep(for: .milliseconds(600))
+            }
+            if !Task.isCancelled { await self?.send(["event": .string("closed")]) }
+        }
+    }
+
+    private static func state(of window: ProjectWindowController, withTerminals: Bool) -> JSONValue {
+        let model = window.model
+        func value(_ file: ChangedFile) -> JSONValue {
+            let status = switch file.status {
+            case .modified: "M"
+            case .added: "A"
+            case .deleted: "D"
+            case .renamed: "R"
+            case .unchanged: ""
+            }
+            let mark = file.isConflicted ? "!" : file.isUntracked ? "?" : status
+            return .array([.string(file.path), .string(mark)])
+        }
+        return .object([
+            "name": .string(window.folder.lastPathComponent), "branch": .string(model.head?.title ?? ""), "problem": model.displayedError.map(JSONValue.string) ?? .null,
+            "news": .number(Double(model.newCommits)), "isBusy": .bool(model.activity != nil), "isStopped": .bool(model.operation != nil),
+            "files": .array(model.files.map(value)), "others": .array(model.unversioned.filter { file in !model.files.contains { $0.path == file.path } }.prefix(500).map(value)),
+            "chats": .array(window.rightPane.chats.map { chat in
+                .object(["id": .string(id(chat)), "title": .string(window.rightPane.title(chat)), "account": chat.account.map { .string($0.name) } ?? .null, "problem": chat.problem.map(JSONValue.string) ?? .null])
+            }),
+            "terminals": withTerminals ? .array(window.panel.terminals.map { terminal in
+                .object(["id": .string(id(terminal)), "title": .string(terminal.title ?? "Terminal"), "isBusy": .bool(terminal.hasRunningCommand),
+                         "problem": terminal.isReopenBarVisible ? .string("The shell has ended.") : .null])
+            }) : .null,
+        ])
+    }
+
+    // MARK: Changes
+
+    private func file(_ path: String) throws -> ChangedFile {
+        guard let file = try shown().model.allChanges.first(where: { $0.path == path }) else { throw Problem(text: "\(path) has no changes any more.") }
+        return file
+    }
+
+    private func diff(_ message: JSONValue) async throws -> JSONValue {
+        let file = try file(message["path"]?.stringValue ?? ""), model = try shown().model, isWhole = message["whole"] == .bool(true)
+        // What was typed on the Mac is part of it.
+        model.saveText()
+        switch try await model.read({ try await $0.load(file, since: model.baseCommit ?? "HEAD") }) {
+        case .message(let text): return .object(["message": .string(text)])
+        case .diff(let diff): return await Task.detached { RemoteDiff.value(diff, path: file.path, oldPath: file.oldPath, isWhole: isWhole) }.value
+        }
+    }
+
+    private func commit(_ message: JSONValue) async throws -> JSONValue {
+        guard case .array(let paths)? = message["paths"], let text = message["message"]?.stringValue, text.contains(where: { !$0.isWhitespace }), !paths.isEmpty else { throw Problem(text: "Choose files and write a message.") }
+        try await shown().model.commit(try paths.map { try file($0.stringValue ?? "") }, message: text)
+        return .null
+    }
+
+    private func makePlan() async throws -> JSONValue {
+        plan = nil
+        guard let found = try await shown().model.pushPlan() else { return .object(["text": .string("Nothing to push")]) }
+        let target = "\(found.remote)/\(found.branch)"
+        let refusal: String? = switch found.kind {
+        case .nothing: "Nothing to push"
+        case .behind: "\(target) has commits that this branch does not have. Pull on the Mac first."
+        case .protected: "\(target) has commits that this branch does not have. Pull on the Mac first. VibeDiff never force pushes to this branch."
+        case .force: "\(target) has other commits, so this would be a force push. That is only possible in VibeDiff on the Mac."
+        case .create, .push: nil
+        }
+        if let refusal { return .object(["text": .string(refusal)]) }
+        plan = found
+        return .object(["commit": .string(found.commit), "target": .string(target), "isNew": .bool(found.kind == .create),
+                        "count": .number(Double(found.ahead)), "commits": .array(found.commits.map(JSONValue.string))])
+    }
+
+    // MARK: Terminals
+
+    private static func id(_ tab: NSViewController) -> String { String(UInt(bitPattern: ObjectIdentifier(tab).hashValue), radix: 36) }
+
+    private func find(_ message: JSONValue) throws -> NSViewController? {
+        let window = try shown()
+        let tabs: [NSViewController] = window.rightPane.chats + (hub.allowsTerminals ? window.panel.terminals : [])
+        return tabs.first { Self.id($0) == message["tab"]?.stringValue }
+    }
+
+    private static func terminal(of tab: NSViewController?) -> ProjectTerminalView? {
+        ((tab as? ClaudeTab)?.terminalView ?? (tab as? TerminalViewController)?.terminalView) as? ProjectTerminalView
+    }
+
+    private func size(_ message: JSONValue) -> (cols: Int, rows: Int)? {
+        guard case .number(let cols)? = message["cols"], case .number(let rows)? = message["rows"], (20...400).contains(cols), (4...200).contains(rows) else { return nil }
+        return (Int(cols), Int(rows))
+    }
+
+    private func lend() {
+        guard let view = Self.terminal(of: tab) else { return }
+        view.lend(to: ObjectIdentifier(self), cols: size.cols, rows: size.rows)
+        lent = view
+    }
+
+    private func resize(_ cols: Int, _ rows: Int) {
+        guard tab != nil, size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
+        size = (cols, rows)
+        lend()
+        quietLooks = 0
+    }
+
+    private func attach(_ tab: NSViewController, _ cols: Int, _ rows: Int) {
+        leaveTab()
+        self.tab = tab
+        size = (cols, rows)
+        if !tab.isViewLoaded || tab.view.window == nil, tab.view.bounds.width < 100 { tab.view.setFrameSize(NSSize(width: 800, height: 600)) }
+        lend()
+        (tab as? ClaudeTab)?.startUnseen()
+        (tab as? TerminalViewController)?.startUnseen()
+        quietLooks = 0
+        screenTask = Task { [weak self, weak tab] in
+            var feed = ScreenFeed()
+            weak var view = Self.terminal(of: tab)
+            while !Task.isCancelled {
+                guard let self, let now = Self.terminal(of: tab) else { return }
+                // It was started again.
+                if now !== view {
+                    (feed, view) = (ScreenFeed(), now)
+                    lend()
+                }
+                let (next, message) = await Self.look(feed, now)
+                guard !Task.isCancelled else { return }
+                feed = next
+                if let message {
+                    quietLooks = 0
+                    guard await send(["event": .string("screen"), "tab": .string(Self.id(tab!)), "value": message]) else { return }
+                } else { quietLooks += 1 }
+                try? await Task.sleep(for: .milliseconds(quietLooks < 50 ? 40 : 200))
+            }
+        }
+    }
+
+    @concurrent private static func look(_ feed: ScreenFeed, _ view: TerminalView) async -> (ScreenFeed, JSONValue?) {
+        var feed = feed
+        let message = feed.next(view)
+        return (feed, message)
+    }
+
+    private func leaveTab() {
+        screenTask?.cancel()
+        screenTask = nil
+        lent?.takeBack(from: ObjectIdentifier(self))
+        lent = nil
+        tab = nil
+    }
+
+    /// Terminals were turned off.
+    func leaveTerminal() { if tab is TerminalViewController { leaveTab() } }
+
+    private func close(_ message: JSONValue) throws -> JSONValue {
+        guard let found = try find(message) else { return .null }
+        if let terminal = found as? TerminalViewController, terminal.hasRunningCommand, message["isSure"] != .bool(true) { return .string("busy") }
+        if found === tab { leaveTab() }
+        if let chat = found as? ClaudeTab { try shown().rightPane.close(chat) } else { try shown().panel.close(found) }
+        return .null
+    }
+
+    private func key(_ message: JSONValue) {
+        guard !isSending, let view = Self.terminal(of: tab) else { return }
+        quietLooks = 0
+        switch message["key"]?.stringValue {
+        case "up": view.sendKeyUp()
+        case "down": view.sendKeyDown()
+        case "left": view.sendKeyLeft()
+        case "right": view.sendKeyRight()
+        case "home": view.sendKeyHome()
+        case "end": view.sendKeyEnd()
+        default:
+            guard let text = message["text"]?.stringValue, text.utf8.count <= 100_000 else { return }
+            guard message["isPaste"] == .bool(true) else { return view.send(txt: text) }
+            let clean = Self.withoutControls(text)
+            view.send(txt: view.terminalInputStateSnapshot()?.bracketedPasteMode == true ? "\u{1B}[200~" + clean + "\u{1B}[201~" : clean.replacing("\n", with: "\r"))
+        }
+    }
+
+    /// Return follows only when the terminal shows the text: a question of Claude Code would take it for a yes.
+    private func submit(_ given: String) async throws -> Bool {
+        guard !isSending, let view = Self.terminal(of: tab) else { throw Problem(text: "It was closed on the Mac.") }
+        let text = Self.withoutControls(given)
+        guard text.contains(where: { !$0.isWhitespace }) else { return false }
+        isSending = true
+        defer { isSending = false }
+        quietLooks = 0
+        guard tab is ClaudeTab else {
+            view.send(txt: text.replacing("\n", with: "\r") + "\r")
+            return true
+        }
+        let last = text.filter { !$0.isWhitespace }.suffix(8), before = Self.screen(view), pasted = "[Pastedtext"
+        let counts = (before.ranges(of: last).count, before.ranges(of: pasted).count)
+        let isBracketed = view.terminalInputStateSnapshot()?.bracketedPasteMode == true
+        view.send(txt: isBracketed ? "\u{1B}[200~" + text + "\u{1B}[201~" : text.replacing("\n", with: " "))
+        for _ in 0..<25 {
+            try await Task.sleep(for: .milliseconds(50))
+            let now = Self.screen(view)
+            guard now.ranges(of: last).count > counts.0 || now.ranges(of: pasted).count > counts.1 else { continue }
+            try await Task.sleep(for: .milliseconds(80))
+            view.send(txt: "\r")
+            return true
+        }
+        return false
+    }
+
+    private static func withoutControls(_ text: String) -> String {
+        var clean = String.UnicodeScalarView()
+        clean.append(contentsOf: text.replacing("\r\n", with: "\n").unicodeScalars.filter { $0 == "\n" || $0 == "\t" || $0.properties.generalCategory != .control })
+        return String(clean)
+    }
+
+    /// Without spaces and line breaks, which depend on the width.
+    private static func screen(_ view: ProjectTerminalView) -> String {
+        view.visibleRowsText(0..<view.terminalDimensions.rows).joined().filter { !$0.isWhitespace && $0 != "\u{2502}" }
+    }
+}

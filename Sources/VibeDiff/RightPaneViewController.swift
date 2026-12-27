@@ -77,6 +77,15 @@ final class RightPaneViewController: NSViewController {
         return chat
     }
 
+    /// For a browser: behind the shown one, and without the keyboard.
+    func addChat(continuingLast: Bool) -> ClaudeTab {
+        let chat = makeChat(nil)
+        add(chat)
+        if continuingLast { chat.continueLast() }
+        showTabs()
+        return chat
+    }
+
     /// In the shown chat while it has not started, else in a new tab.
     func continueLast() {
         if !current.hasStarted { current.continueLast() } else { newChat(continuingLast: true) }
@@ -103,7 +112,7 @@ final class RightPaneViewController: NSViewController {
     }
 
     /// The neighbour takes its place; the last one is replaced by a new chat. Claude Code keeps the conversation for `/resume`.
-    private func close(_ chat: ClaudeTab) {
+    func close(_ chat: ClaudeTab) {
         guard let index = chats.firstIndex(where: { $0 === chat }) else { return }
         let hadFocus = hasFocus
         chats.remove(at: index)
@@ -124,7 +133,7 @@ final class RightPaneViewController: NSViewController {
         showTabs()
     }
 
-    private func title(_ chat: ClaudeTab) -> String {
+    func title(_ chat: ClaudeTab) -> String {
         let words = chat.conversationTitle.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !words.isEmpty, words != "Claude Code" else { return "New Chat" }
         return words.count > 40 ? words.prefix(40) + "\u{2026}" : words

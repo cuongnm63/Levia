@@ -22,6 +22,18 @@ public enum LiveProcesses {
         return path.isEmpty ? nil : URL(fileURLWithPath: path, isDirectory: true)
     }
 
+    /// What a process of this user was started with, its own name first.
+    static func arguments(of pid: pid_t) -> [String]? {
+        var name = [CTL_KERN, KERN_PROCARGS2, pid], size = 0
+        guard pid > 1, sysctl(&name, 3, nil, &size, nil, 0) == 0, size > 4 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: size)
+        guard sysctl(&name, 3, &bytes, &size, nil, 0) == 0, size > 4 else { return nil }
+        let count = bytes.withUnsafeBytes { Int($0.load(as: Int32.self)) }
+        // The path of the program, filled up with zeros, comes before them.
+        let rest = bytes[4..<size].drop { $0 != 0 }.drop { $0 == 0 }
+        return rest.split(separator: 0, omittingEmptySubsequences: false).prefix(max(0, count)).map { String(decoding: $0, as: UTF8.self) }
+    }
+
     /// The group's members that still run, at most 256.
     public static func members(of group: pid_t) -> [pid_t] {
         guard group > 1 else { return [] }

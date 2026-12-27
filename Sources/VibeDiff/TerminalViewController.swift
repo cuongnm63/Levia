@@ -159,12 +159,11 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
         terminal.terminalDelegate = delegate
         terminal.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(terminal)
+        terminal.paneEdges = [terminal.trailingAnchor.constraint(equalTo: host.trailingAnchor), terminal.bottomAnchor.constraint(equalTo: host.bottomAnchor)]
         NSLayoutConstraint.activate([
             terminal.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: leftInset),
-            terminal.trailingAnchor.constraint(equalTo: host.trailingAnchor),
             terminal.topAnchor.constraint(equalTo: host.topAnchor, constant: topInset),
-            terminal.bottomAnchor.constraint(equalTo: host.bottomAnchor),
-        ])
+        ] + terminal.paneEdges)
         return terminal
     }
 
@@ -200,6 +199,14 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
     private func startIfPossible() {
         guard mayStart, !started, !isShutDown, view.window != nil, view.bounds.width >= 100,
               let terminalView else { return }
+        started = true
+        start(terminalView)
+    }
+
+    /// For a browser, also in a pane that was never open.
+    func startUnseen() {
+        mayStart = true
+        guard !started, !isShutDown, let terminalView else { return }
         started = true
         start(terminalView)
     }
@@ -245,6 +252,9 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
     }
 
     @objc private func reopen(_ sender: Any?) { reopenTerminal() }
+
+    /// For a browser: after the shell has ended.
+    func startAgain() { if isReopenBarVisible { reopenTerminal() } }
 
     func reopenTerminal() {
         terminalView?.removeFromSuperview()

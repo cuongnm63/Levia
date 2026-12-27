@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = MainMenu.make(recent: recentMenu)
         Shortcuts.shared.storage = storage
         NSApp.activate()
+        remote.startIfOn()
         // An open event from Finder or `open -a` arrives around launch; wait for it before showing anything else.
         DispatchQueue.main.async { [self] in Task { await openAgain() } }
     }
@@ -63,6 +64,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         given.forEach { $0.makeKeyAndOrderFront(nil) }
         if controllers.isEmpty { showWelcome(nil) }
         showTutorialOnce()
+    }
+
+    // MARK: The browser
+
+    private(set) lazy var remote: RemoteHub = {
+        let hub = RemoteHub(storage: storage)
+        hub.windows = { [weak self] in self?.controllers ?? [:] }
+        hub.recent = { [weak self] in self?.recent }
+        hub.open = { [weak self] in self?.open(URL(fileURLWithPath: $0, isDirectory: true), isQuiet: true) }
+        return hub
+    }()
+    private var remoteWindow: RemoteWindowController?
+
+    @objc func showRemote(_ sender: Any?) {
+        let shown = remoteWindow ?? RemoteWindowController(remote)
+        remoteWindow = shown
+        shown.showWindow(nil)
+        shown.window?.makeKeyAndOrderFront(nil)
     }
 
     // MARK: Tutorial and shortcuts
@@ -129,6 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         isTerminating = true
+        remote.stop()
         ProcessTeardown.finishAll(including: controllers.values.flatMap { $0.shutdown() })
     }
 
@@ -199,7 +219,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for url in panel.urls { open(url) }
     }
 
-    func open(_ url: URL) {
+    /// `isQuiet`: for a browser, behind the other windows and without the keyboard.
+    func open(_ url: URL, isQuiet: Bool = false) {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
             NSSound.beep()
@@ -211,6 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSDocumentController.shared.noteNewRecentDocumentURL(url)
         defer { welcome?.close() }
         if let existing = controllers[key] {
+            guard !isQuiet else { return }
             existing.showWindow(nil)
             existing.window?.makeKeyAndOrderFront(nil)
             return
@@ -234,6 +256,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let others = controllers.values.compactMap(\.window).filter { $0 !== controller.window && $0.isVisible }
         if !hadFrame, let front = NSApp.orderedWindows.first(where: { window in others.contains { $0 === window } }) {
             controller.cascade(from: front)
+        }
+        guard !isQuiet else {
+            controller.window?.orderBack(nil)
+            return
         }
         controller.showWindow(nil)
         if hasOpenedAgain { showTutorialOnce() }

@@ -93,6 +93,16 @@ final class BottomPanelViewController: NSViewController {
         show(terminal)
     }
 
+    /// For a browser: behind the shown one, in a panel that stays as it is.
+    func addTerminal() -> TerminalViewController {
+        let added = makeTerminal(nil)
+        terminalCount += 1
+        added.title = terminalCount == 1 ? "Terminal" : "Terminal \(terminalCount)"
+        tabs.append(added)
+        place()
+        return added
+    }
+
     func show(_ tab: NSViewController) {
         if tab is GitLogViewController, !tabs.contains(where: { $0 === tab }) { tabs.append(tab) }
         shown = tab
@@ -136,7 +146,7 @@ final class BottomPanelViewController: NSViewController {
         focus()
     }
 
-    private func close(_ tab: NSViewController) {
+    func close(_ tab: NSViewController) {
         let hadFocus = hasFocus
         if let run = tab as? ScriptRun {
             runner.close(run)

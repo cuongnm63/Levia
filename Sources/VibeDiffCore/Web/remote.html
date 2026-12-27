@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>VibeDiff</title>
+<link rel="icon" href="/remote.png">
+<link rel="apple-touch-icon" href="/remote.png">
+<link rel="manifest" href="/remote.webmanifest">
+<link rel="stylesheet" href="/remote.css">
+<script src="/remote.js" defer></script>
+</head>
+<body>
+<noscript>This page needs JavaScript.</noscript>
+
+<main id="login" hidden>
+  <form id="login-form">
+    <img src="/remote.png" alt="" width="64" height="64">
+    <h1>VibeDiff</h1>
+    <label>User name<input name="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <label>Code from your authenticator app<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
+    <p id="login-problem" role="alert"></p>
+    <button class="main">Log In</button>
+  </form>
+</main>
+
+<main id="projects" hidden>
+  <header><h1>Projects</h1><button id="logout" class="quiet">Log Out</button></header>
+  <div class="scroll"><ul id="open-projects" class="list"></ul><h2 id="recent-title" hidden>Recent</h2><ul id="recent-projects" class="list"></ul></div>
+</main>
+
+<div id="project" data-view="chat" hidden>
+  <section id="changes" aria-label="Changes">
+    <header>
+      <button class="back" data-go="chat" aria-label="Back to the chat"></button>
+      <div class="title"><strong>Changes</strong><span class="place"></span></div>
+      <button class="chip only-narrow" data-go="chat">Chat</button>
+    </header>
+    <div class="scroll">
+      <p id="no-changes" class="empty" hidden>Nothing has changed</p>
+      <button id="all-files" class="all" role="checkbox" aria-checked="true"></button>
+      <ul id="files" class="list"></ul>
+    </div>
+    <footer>
+      <textarea id="message" rows="2" placeholder="Commit message" aria-label="Commit message"></textarea>
+      <div class="pair"><button id="commit">Commit</button><button id="commit-push" class="main">Commit and Push</button></div>
+      <button id="push" class="wide">Push</button>
+    </footer>
+  </section>
+
+  <section id="diff" aria-label="Diff">
+    <header>
+      <button class="back" data-go="changes" aria-label="Back to the changes"></button>
+      <div class="title"><strong id="diff-name"></strong><span id="diff-place"></span></div>
+      <span id="diff-count" class="count"></span>
+    </header>
+    <div class="scroll" id="diff-scroll"><p id="diff-empty" class="empty">Choose a file to see its changes</p><div id="diff-rows"></div></div>
+    <footer class="pair"><button id="ask">Ask Claude</button><button id="next" class="main">Next File</button></footer>
+  </section>
+
+  <section id="chat" aria-label="Chats and terminals">
+    <header>
+      <button class="back" id="leave" aria-label="Back to the projects"></button>
+      <div class="title"><strong id="name"></strong><span class="place"></span></div>
+      <button id="to-changes" class="chip only-narrow" data-go="changes"></button>
+    </header>
+    <nav><div id="tabs" role="tablist"></div><button id="add" aria-label="New chat or terminal" aria-haspopup="menu">+</button></nav>
+    <div id="screen" tabindex="0" role="log" aria-label="Terminal"><div id="rows"></div><div id="cursor" hidden></div></div>
+    <div id="ended" hidden><span></span><button id="again">Start Again</button></div>
+    <footer>
+      <div id="keys">
+        <button data-text="&#27;">esc</button><button data-text="&#9;">tab</button><button data-text="&#27;[Z">⇧tab</button><button id="ctrl" aria-pressed="false">ctrl</button><button data-key="left" class="only-wide" aria-label="Left">←</button><button data-key="up" aria-label="Up">↑</button><button data-key="down" aria-label="Down">↓</button><button data-key="right" class="only-wide" aria-label="Right">→</button><button data-text="&#13;" aria-label="Return">⏎</button>
+      </div>
+      <form id="composer"><textarea id="text" rows="1" placeholder="Message Claude" aria-label="Message"></textarea><button class="send" aria-label="Send">↑</button></form>
+    </footer>
+  </section>
+</div>
+
+<dialog id="dialog"><h2></h2><p></p><ul></ul><div class="pair"><button value="no">Cancel</button><button value="yes" class="main"></button></div></dialog>
+<dialog id="menu"><ul></ul></dialog>
+<div id="note" role="status"></div>
+<template id="tab"><span class="tab"><button role="tab"></button><button class="close" aria-label="Close">×</button></span></template>
+</body>
+</html>

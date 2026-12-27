@@ -118,6 +118,13 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         start()
     }
 
+    /// For a browser, also in a pane that was never open.
+    func startUnseen() {
+        guard !hasStarted, !isShutDown, terminalView != nil else { return }
+        hasStarted = true
+        start()
+    }
+
     private func start() {
         let session = session, account = account
         Task { [weak self, launcher] in
@@ -180,6 +187,12 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     }
 
     @objc private func startAgain(_ sender: Any?) {
+        startAgain()
+        focus()
+    }
+
+    func startAgain() {
+        guard !isShutDown, !isRunning else { return }
         bar.isHidden = true
         terminalView?.removeFromSuperview()
         terminalView = nil
@@ -187,7 +200,6 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         // The conversation it had goes on.
         session = .continueLast
         start()
-        focus()
     }
 
     private func fail(_ message: String) {
