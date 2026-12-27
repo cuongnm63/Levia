@@ -2,13 +2,13 @@ import AppKit
 import CoreImage.CIFilterBuiltins
 import VibeDiffCore
 
-/// Remote access: the login, the way through the user's server, and the browsers that are logged in.
+/// Remote access: the way through the user's server, and the phones that are paired.
 final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
     private let hub: RemoteHub
     private let onSwitch = NSSwitch()
     private let status = NSTextField(wrappingLabelWithString: "")
-    private let loginLabel = NSTextField(labelWithString: "")
-    private let loginButton = NSButton(title: "", target: nil, action: nil)
+    private let addButton = NSButton(title: "Add Phone\u{2026}", target: nil, action: nil)
+    private let pinBox = NSButton(checkboxWithTitle: "Ask for a 6-digit PIN on the phone", target: nil, action: nil)
     private let domain = NSTextField(), server = NSTextField()
     private let setUpButton = NSButton(title: "Copy Setup Command", target: nil, action: nil)
     private let terminalsBox = NSButton(checkboxWithTitle: "Allow terminals", target: nil, action: nil)
@@ -24,7 +24,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         window.hidesOnDeactivate = false
         super.init(window: window)
 
-        for (button, action) in [(loginButton, #selector(setUpLogin(_:))), (setUpButton, #selector(copySetUp(_:))), (terminalsBox, #selector(terminalsClicked(_:))), (awakeBox, #selector(awakeClicked(_:)))] {
+        for (button, action) in [(addButton, #selector(addPhone(_:))), (pinBox, #selector(pinClicked(_:))), (setUpButton, #selector(copySetUp(_:))), (terminalsBox, #selector(terminalsClicked(_:))), (awakeBox, #selector(awakeClicked(_:)))] {
             button.target = self
             button.action = action
         }
@@ -49,9 +49,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         top.widthAnchor.constraint(equalToConstant: 480).isActive = true
         status.preferredMaxLayoutWidth = 480
         status.isSelectable = true
-        loginLabel.lineBreakMode = .byTruncatingTail
         let grid = NSGridView(views: [
-            [label("Login:"), NSStackView(views: [loginLabel, loginButton])],
             [label("Address:"), domain],
             [NSGridCell.emptyContentView, note("A name that you own and that points to your server.")],
             [label("Server:"), server],
@@ -60,7 +58,10 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             [label("Options:"), terminalsBox],
             [NSGridCell.emptyContentView, awakeBox],
             [NSGridCell.emptyContentView, note("The Mac can be locked. It still sleeps when you close its lid.")],
-            [label("Browsers:"), devices],
+            [NSGridCell.emptyContentView, pinBox],
+            [NSGridCell.emptyContentView, note("Again after 15 minutes away. For a phone that others may hold unlocked.")],
+            [label("Phones:"), devices],
+            [NSGridCell.emptyContentView, addButton],
         ])
         grid.rowSpacing = 8
         grid.columnSpacing = 10
@@ -76,6 +77,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         domain.stringValue = hub.domain
         server.stringValue = hub.serverName
         hub.onChange = { [weak self] in self?.show() }
+        hub.onRequest = { [weak self] in self?.ask($0) }
         show()
         window.center()
     }
@@ -99,16 +101,15 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
 
     private func show() {
         onSwitch.state = hub.isOn ? .on : .off
-        let account = hub.account
-        loginLabel.stringValue = account.map(\.user) ?? "None yet"
-        loginButton.title = account == nil ? "Set Up\u{2026}" : "Change\u{2026}"
+        pinBox.state = hub.hasPIN ? .on : .off
+        addButton.isEnabled = hub.isServing
         terminalsBox.state = hub.allowsTerminals ? .on : .off
         awakeBox.state = hub.keepsAwake ? .on : .off
         let (text, color): (String, NSColor) = if let problem = hub.problem { (problem, .systemRed) } else {
             switch hub.tunnel.state {
-            case .off: ("Use this Mac\u{2019}s projects from a browser, through a server of your own.", .secondaryLabelColor)
+            case .off: ("Use this Mac\u{2019}s projects from your phone, through a server of your own.", .secondaryLabelColor)
             case .connecting: ("Connecting\u{2026} The certificate can take a minute the first time.", .secondaryLabelColor)
-            case .connected: ("Open https://\(hub.domain) in a browser.", .systemGreen)
+            case .connected: ("Phones reach this Mac at https://\(hub.domain).", .systemGreen)
             case .failed(let reason): (reason, .systemRed)
             }
         }
@@ -121,7 +122,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
     private func enable() {
         let isComplete = RemoteTunnel.Place(domain: domain.stringValue, server: server.stringValue) != nil
         setUpButton.isEnabled = isComplete
-        onSwitch.isEnabled = !isSwitching && (hub.isOn || isComplete && hub.account != nil)
+        onSwitch.isEnabled = !isSwitching && (hub.isOn || isComplete)
         for field in [domain, server] { field.isEnabled = !hub.isOn }
     }
 
@@ -129,7 +130,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         let all = await hub.login.devices(), formatter = RelativeDateTimeFormatter()
         devices.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if all.isEmpty {
-            let none = NSTextField(labelWithString: "None is logged in")
+            let none = NSTextField(labelWithString: "None yet")
             none.textColor = .secondaryLabelColor
             devices.addArrangedSubview(none)
         }
@@ -184,50 +185,96 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         alert.beginSheetModal(for: window)
     }
 
-    // MARK: The login
+    // MARK: Phones
 
-    @objc private func setUpLogin(_ sender: Any?) { askForLogin(codes: .random(), user: hub.account?.user ?? "", problem: nil) }
+    private var pairingSheet: NSWindow?
+    private var pairingEnd: Task<Void, Never>?
 
-    private func askForLogin(codes: OneTimeCode, user: String, problem: String?) {
+    @objc private func addPhone(_ sender: Any?) {
+        Task { [weak self, hub] in
+            guard let self, let window, window.attachedSheet == nil else { return }
+            let code = await hub.login.startPairing()
+            // Another sheet may have come in the meantime.
+            guard window.attachedSheet == nil else { return }
+            let alert = NSAlert()
+            alert.messageText = "Add a Phone"
+            alert.informativeText = "Scan this with the camera of the phone. On another computer, open https://\(hub.domain) and type the code. It is good for one phone and ten minutes."
+            let picture = NSImageView(image: Self.picture(hub.address(code: code))), text = NSTextField(labelWithString: "\(code.prefix(4)) \(code.suffix(4))")
+            picture.setAccessibilityLabel("QR code with the address and the code")
+            text.font = .monospacedSystemFont(ofSize: 20, weight: .medium)
+            text.isSelectable = true
+            let views = NSStackView(views: [picture, text])
+            views.orientation = .vertical
+            views.frame.size = views.fittingSize
+            alert.accessoryView = views
+            alert.addButton(withTitle: "Cancel")
+            pairingSheet = alert.window
+            pairingEnd = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(600))
+                if !Task.isCancelled { self?.endPairingSheet() }
+            }
+            alert.beginSheetModal(for: window) { [weak self] _ in
+                // Not when a phone was faster.
+                guard let self, pairingSheet === alert.window else { return }
+                pairingSheet = nil
+                pairingEnd?.cancel()
+                Task { await self.hub.login.stopPairing() }
+            }
+        }
+    }
+
+    private func endPairingSheet() { if let pairingSheet { window?.endSheet(pairingSheet) } }
+
+    private func ask(_ request: RemoteLogin.Request) {
+        guard let window, let shown = pairingSheet else { return }
+        pairingSheet = nil
+        pairingEnd?.cancel()
+        window.endSheet(shown)
+        let alert = NSAlert()
+        alert.messageText = "Allow \u{201C}\(request.name)\u{201D}?"
+        alert.informativeText = "Its screen has to show \(request.number). It can then use your projects, Claude Code and terminals on this Mac until you remove it."
+        alert.addButton(withTitle: "Allow")
+        alert.addButton(withTitle: "Don\u{2019}t Allow")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self else { return }
+            Task {
+                await self.hub.login.answer(request.id, isAllowed: response == .alertFirstButtonReturn)
+                self.show()
+            }
+        }
+    }
+
+    @objc private func pinClicked(_ sender: Any?) {
+        if pinBox.state == .on { askForPIN(problem: nil) } else { Task { await hub.setPIN(nil) } }
+    }
+
+    private func askForPIN(problem: String?) {
         guard let window, window.attachedSheet == nil else { return }
         let alert = NSAlert()
-        alert.messageText = "Set Up the Login"
-        alert.informativeText = problem ?? "Scan the picture with an authenticator app, such as Google Authenticator, and type the code it shows. All browsers have to log in again."
-        let name = NSTextField(string: user), password = NSSecureTextField(), again = NSSecureTextField(), code = NSTextField()
-        let secret = NSTextField(wrappingLabelWithString: codes.secret)
-        secret.isSelectable = true
-        secret.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-        secret.preferredMaxLayoutWidth = 230
-        let picture = NSImageView(image: Self.picture(codes.address(user: user.isEmpty ? "me" : user, issuer: "VibeDiff")))
-        picture.setAccessibilityLabel("QR code for the authenticator app")
-        password.placeholderString = "At least \(RemoteAccount.shortestPassword) characters"
-        for (field, text) in [(name, "User name"), (password, "Password"), (again, "Password again"), (code, "Code")] as [(NSTextField, String)] {
+        alert.messageText = "Choose a PIN"
+        alert.informativeText = problem ?? "Six digits, which every phone has to type to get in."
+        let pin = NSSecureTextField(), again = NSSecureTextField()
+        for (field, text) in [(pin, "PIN"), (again, "PIN again")] {
             field.setAccessibilityLabel(text)
-            field.widthAnchor.constraint(equalToConstant: 230).isActive = true
+            field.widthAnchor.constraint(equalToConstant: 120).isActive = true
         }
-        let grid = NSGridView(views: [[label("User name:"), name], [label("Password:"), password], [label("Again:"), again],
-                                      [NSGridCell.emptyContentView, picture], [label("Or type:"), secret], [label("Code:"), code]])
+        let grid = NSGridView(views: [[label("PIN:"), pin], [label("Again:"), again]])
         grid.column(at: 0).xPlacement = .trailing
         grid.rowSpacing = 8
         grid.frame.size = grid.fittingSize
         alert.accessoryView = grid
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")
-        alert.window.initialFirstResponder = user.isEmpty ? name : password
+        alert.window.initialFirstResponder = pin
         alert.beginSheetModal(for: window) { [weak self] response in
-            let user = name.stringValue.trimmingCharacters(in: .whitespaces), typed = password.stringValue, isSame = typed == again.stringValue
-            password.stringValue = ""
-            again.stringValue = ""
-            guard response == .alertFirstButtonReturn, let self else { return }
-            let problem: String? = if user.isEmpty { "Choose a user name." }
-                else if typed.count < RemoteAccount.shortestPassword { "The password needs at least \(RemoteAccount.shortestPassword) characters. Whoever has it and your codes can run commands on this Mac." }
-                else if !isSame { "The two passwords are not the same." }
-                else if !codes.accepts(code.stringValue) { "This code does not fit. Scan the picture and type the code that the app shows now." }
-                else { nil }
+            guard let self else { return }
+            let typed = pin.stringValue, isSame = typed == again.stringValue
             // After this sheet is gone.
             Task {
-                if let problem { return self.askForLogin(codes: codes, user: user, problem: problem) }
-                do { try await self.hub.setAccount(user: user, password: typed, codes: codes) } catch { self.report((error as? ReviewProblem)?.text ?? error.localizedDescription) }
+                guard response == .alertFirstButtonReturn else { return self.show() }
+                guard RemoteLogin.isPIN(typed) else { return self.askForPIN(problem: "A PIN has six digits.") }
+                guard isSame else { return self.askForPIN(problem: "The two PINs are not the same.") }
+                await self.hub.setPIN(typed)
             }
         }
     }
@@ -235,7 +282,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
     private static func picture(_ text: String) -> NSImage {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
-        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 4, y: 4)) else { return NSImage() }
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 6, y: 6)) else { return NSImage() }
         // Cameras need the white border, also in a dark window.
         let edge: CGFloat = 14, code = NSCIImageRep(ciImage: output)
         return NSImage(size: NSSize(width: output.extent.width + 2 * edge, height: output.extent.height + 2 * edge), flipped: false) { area in

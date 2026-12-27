@@ -81,7 +81,7 @@ dmg: app
 icon:
 	rm -rf build/AppIcon.iconset
 	mkdir -p build
-	swift Resources/make-icon.swift build/AppIcon.iconset
+	swift Resources/make-icon.swift build/AppIcon.iconset Sources/VibeDiffCore/Web
 	iconutil -c icns -o Resources/AppIcon.icns build/AppIcon.iconset
 
 # Once on each Mac. macOS remembers permissions by the signature, and an ad hoc one is new with every build.

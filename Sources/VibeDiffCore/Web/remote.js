@@ -27,10 +27,10 @@ function ask(action, values = {}) {
 
 async function connect() {
   clearTimeout(retry)
-  if (!isWanted || socket) return
+  if (!isWanted || !me || socket) return
   let answer
   try { answer = await fetch("/api/session") } catch { return later() }
-  if (answer.status === 401) return showLogin()
+  if (answer.status === 401) return logIn()
   if (!answer.ok || !isWanted || socket) return socket || later()
   const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/socket`)
   mine.onopen = () => { tries = 0; heard = Date.now(); document.body.classList.remove("offline"); connected() }
@@ -47,6 +47,7 @@ async function connect() {
 
 function later() {
   document.body.classList.add("offline")
+  if (tries > 1 && !project && !$("open-projects").children.length) gate("away")
   clearTimeout(retry)
   retry = setTimeout(connect, Math.min(15000, 500 * 2 ** tries++))
 }
@@ -57,8 +58,13 @@ setInterval(() => {
   // A phone that changes its network does not say that the old connection is dead.
   if (Date.now() - heard > 25000) { const old = socket; old.onclose(); old.close() }
 }, 10000)
+let hiddenAt = 0
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return
+  if (document.hidden) return void (hiddenAt = Date.now())
+  if (localStorage.getItem("hasPIN") && isWanted && Date.now() - hiddenAt > 900000) {
+    gate("away")
+    if (socket) { const old = socket; old.onclose(); old.close() }
+  }
   tries = 0
   if (socket) { heard = Math.max(heard, Date.now() - 20000); tell({ do: "ping" }) } else connect()
 })
@@ -119,55 +125,163 @@ $("menu").onclick = event => { if (event.target === $("menu")) $("menu").close()
 let path = sessionStorage.getItem("path"), project = null
 
 function page(id) {
-  for (const name of ["login", "projects", "project"]) $(name).hidden = name !== id
+  for (const name of ["gate", "projects", "project"]) $(name).hidden = name !== id
 }
 
-function showLogin() {
-  isWanted = false
-  page("login")
-  $("login-form").user.focus()
+function gate(step, problem = "") {
+  page("gate")
+  $("gate").dataset.step = step
+  $("gate-problem").textContent = problem
+  if (step === "pin") $("pin").focus()
+  if (step === "pair") lookForPairing()
 }
 
-$("login-form").onsubmit = async event => {
-  event.preventDefault()
-  const form = event.target, button = form.querySelector("button"), problem = $("login-problem")
-  problem.textContent = ""
-  button.disabled = true
-  try {
-    const answer = await fetch("/api/login", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user: form.user.value, password: form.password.value, code: form.code.value }),
-    })
-    if (answer.ok) {
-      form.reset()
-      start()
-    } else {
-      form.code.value = ""
-      problem.textContent = answer.status === 429 ? `Too many attempts. Try again in ${wait((await answer.json()).seconds)}.` : "The name, the password or the code is wrong. A code works only once."
+// This phone
+
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1
+const isApp = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches
+let me = null
+
+/// The key stays in the browser: not even this page can read it.
+function keep(change) {
+  return new Promise((resolve, reject) => {
+    const opening = indexedDB.open("vibediff", 1)
+    opening.onupgradeneeded = () => opening.result.createObjectStore("phone")
+    opening.onerror = () => reject(opening.error)
+    opening.onsuccess = () => {
+      const action = opening.result.transaction("phone", change === undefined ? "readonly" : "readwrite"), store = action.objectStore("phone")
+      const request = change === undefined ? store.get("me") : change ? store.put(change, "me") : store.delete("me")
+      action.oncomplete = () => { opening.result.close(); resolve(request.result) }
+      action.onerror = () => { opening.result.close(); reject(action.error) }
     }
-  } catch { problem.textContent = "The Mac does not answer. Check that it is awake and VibeDiff is open." }
-  button.disabled = false
+  })
+}
+
+const post = (address, values) => fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) })
+const base64 = buffer => btoa(String.fromCharCode(...new Uint8Array(buffer)))
+const pause = time => new Promise(resolve => setTimeout(resolve, time))
+
+async function boot() {
+  const code = new URLSearchParams(location.search).get("pair")
+  if (code) $("manifest").href = `/remote.webmanifest?pair=${encodeURIComponent(code)}`
+  try { me = await keep() } catch { return gate("start", "This browser keeps nothing for the page. Is it a private window?") }
+  if (me?.isWaiting) return waitForMac()
+  if (me) { history.replaceState(null, "", "/"); return start() }
+  if (isApple && !isApp) {
+    $("install-code").hidden = !code
+    $("install-code").querySelector("b").textContent = code ? `${code.slice(0, 4)} ${code.slice(4)}` : ""
+    return gate("install")
+  }
+  if (code) pair(code); else gate("pair")
+}
+$("stay").onclick = () => { const code = new URLSearchParams(location.search).get("pair"); if (code) pair(code); else gate("pair") }
+
+async function pair(code) {
+  try {
+    const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"])
+    const answer = await post("/api/pair", { code, key: base64(await crypto.subtle.exportKey("raw", keys.publicKey)) })
+    if (!answer.ok) return gate("pair", "This code is wrong or no longer good. Choose Add Phone on the Mac for a new one.")
+    me = { ...await answer.json(), keys, isWaiting: true }
+    await keep(me)
+    waitForMac()
+  } catch { gate("pair", "The Mac does not answer. Try again in a moment.") }
+}
+
+async function waitForMac() {
+  $("number").textContent = me.number
+  gate("wait")
+  for (;;) {
+    let status = 0
+    try { status = (await post("/api/pair/state", { id: me.id })).status } catch {}
+    if (status === 204) break
+    if (status === 403) return forget("The Mac did not allow this phone.")
+    await pause(1200)
+  }
+  delete me.isWaiting
+  await keep(me)
+  navigator.storage?.persist?.()
+  history.replaceState(null, "", "/")
+  start()
+}
+
+async function forget(problem) {
+  isWanted = false
+  me = null
+  localStorage.clear()
+  sessionStorage.clear()
+  path = null
+  await keep(null)
+  gate("pair", problem)
+}
+
+let pairingTimer = 0
+async function lookForPairing() {
+  clearTimeout(pairingTimer)
+  if ($("gate").hidden || $("gate").dataset.step !== "pair") return
+  try { $("pair-form").hidden = !(await fetch("/api/pair")).ok } catch {}
+  pairingTimer = setTimeout(lookForPairing, 2500)
+}
+$("pair-form").onsubmit = event => {
+  event.preventDefault()
+  pair(event.target.code.value)
+  event.target.reset()
+}
+
+let isLoggingIn = false
+async function logIn(pin = "") {
+  if (isLoggingIn) return
+  isLoggingIn = true
+  try {
+    const challenge = await (await fetch("/api/challenge")).text()
+    const text = new TextEncoder().encode(`VibeDiff login\n${location.host}\n${challenge}`)
+    const signature = base64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, me.keys.privateKey, text))
+    const answer = await post("/api/login", { id: me.id, challenge, signature, pin })
+    if (answer.ok) {
+      if (pin) localStorage.setItem("hasPIN", "1")
+      connect()
+    } else if (answer.status === 404) await forget("This phone was removed on the Mac.")
+    else if (answer.status === 401) {
+      localStorage.setItem("hasPIN", "1")
+      gate("pin", (await answer.json()).isWrong ? "This PIN is wrong." : "")
+    } else if (answer.status === 429) gate("pin", `Too many wrong PINs. Try again in ${wait((await answer.json()).seconds)}.`)
+    else later()
+  } catch { later() }
+  isLoggingIn = false
 }
 const wait = seconds => seconds < 90 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`
 
-$("logout").onclick = async () => {
-  if (!await question("Log out?", "This browser will need your password and a new code.", "Log Out")) return
-  isWanted = false
-  try { await fetch("/api/logout", { method: "POST" }) } catch {}
-  socket?.close()
-  sessionStorage.clear()
-  location.reload()
+$("pin").oninput = () => { if (/^[0-9]{6}$/.test($("pin").value)) $("pin-form").requestSubmit() }
+$("pin-form").onsubmit = event => {
+  event.preventDefault()
+  const pin = $("pin").value
+  $("pin").value = ""
+  $("gate-problem").textContent = ""
+  logIn(pin)
 }
+
+$("unpair").onclick = async () => {
+  if (!await question("Unpair this phone?", "It needs a new code from the Mac to come back.", "Unpair")) return
+  isWanted = false
+  try { await fetch("/api/unpair", { method: "POST" }) } catch {}
+  await forget("")
+}
+
+let installer = null
+addEventListener("beforeinstallprompt", event => {
+  event.preventDefault()
+  installer = event
+  $("install").hidden = false
+})
+$("install").onclick = () => { installer?.prompt(); installer = null; $("install").hidden = true }
 
 function start() {
   isWanted = true
   tries = 0
-  if (path) page("project"); else page("projects")
   connect()
 }
 
 function connected() {
-  if (path) enter(path); else loadProjects()
+  if (path) enter(path); else { page("projects"); loadProjects() }
 }
 
 let projectTimer = 0
@@ -611,4 +725,5 @@ $("screen").addEventListener("paste", event => {
 })
 
 enable()
-start()
+boot()
+navigator.serviceWorker?.register("/worker.js").catch(() => {})

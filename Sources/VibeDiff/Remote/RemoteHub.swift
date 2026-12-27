@@ -3,12 +3,11 @@ import VibeDiffCore
 
 /// Lets a browser in: who may log in, the page and its connections, and the way to the user's server.
 final class RemoteHub {
-    static let sessionCookie = "__Host-vibediff", knownCookie = "__Host-vibediff-known"
+    static let sessionCookie = "__Host-vibediff"
     static let port: UInt16 = 47820
 
     private let storage: KeyValueStorage
     let login: RemoteLogin
-    private let secret: KeychainToken
     let tunnel: RemoteTunnel
     private var server: WebServer?
     private(set) var webPort: UInt16 = 0
@@ -24,21 +23,22 @@ final class RemoteHub {
     var recent: () -> RecentProjects? = { nil }
     var open: (String) -> Void = { _ in }
 
-    init(storage: KeyValueStorage, secret: KeychainToken = KeychainToken(name: "VibeDiff Remote Codes"),
-         folder: URL = .applicationSupportDirectory.appending(path: "VibeDiff/remote")) {
+    /// A phone sent the right code and waits for an answer.
+    var onRequest: (RemoteLogin.Request) -> Void = { _ in }
+
+    init(storage: KeyValueStorage, folder: URL = .applicationSupportDirectory.appending(path: "VibeDiff/remote")) {
         self.storage = storage
-        self.secret = secret
-        let state = (storage.read(Self.loginKey) as? Data).flatMap { try? PropertyListDecoder().decode(RemoteLoginState.self, from: $0) }
-        account = state?.account
+        let state = (storage.read(Self.loginKey) as? Data).flatMap { try? PropertyListDecoder().decode(RemoteLoginState.self, from: $0) } ?? RemoteLoginState()
+        hasPIN = state.hasPIN
         let keeper = Keeper(storage)
-        login = RemoteLogin(state: state ?? RemoteLoginState(), secret: { await secret.read() }) { state in
+        login = RemoteLogin(state: state) { state in
             // In the order of the changes.
             DispatchQueue.main.async { MainActor.assumeIsolated { keeper.save(state) } }
         }
         tunnel = RemoteTunnel(folder: folder)
         tunnel.onChange = { [weak self] in self?.onChange() }
         Task { [weak self, login] in
-            await login.onRemove { ids in Task { @MainActor in self?.end(ids) } }
+            await login.observe(request: { request in Task { @MainActor in self?.onRequest(request) } }, end: { ids in Task { @MainActor in self?.end(ids) } })
         }
     }
 
@@ -53,7 +53,7 @@ final class RemoteHub {
     private static let loginKey = "VibeDiff.remote.login", onKey = "VibeDiff.remote.isOn", domainKey = "VibeDiff.remote.domain", serverKey = "VibeDiff.remote.server"
     private static let terminalsKey = "VibeDiff.remote.terminals", awakeKey = "VibeDiff.remote.keepsAwake"
 
-    private(set) var account: RemoteAccount?
+    private(set) var hasPIN: Bool
     var isOn: Bool { storage.read(Self.onKey) as? Bool ?? false }
     var domain: String { storage.read(Self.domainKey) as? String ?? "" }
     var serverName: String { storage.read(Self.serverKey) as? String ?? "" }
@@ -77,13 +77,17 @@ final class RemoteHub {
         storage.write(server, Self.serverKey)
     }
 
-    func setAccount(user: String, password: String, codes: OneTimeCode) async throws {
-        let account = await Task.detached { RemoteAccount(user: user, password: password) }.value
-        try await secret.write(codes.secret)
-        self.account = account
-        await login.setAccount(account)
+    func setPIN(_ digits: String?) async {
+        await login.setPIN(digits)
+        hasPIN = digits != nil
         onChange()
     }
+
+    /// Whether a phone could reach the page to be paired.
+    var isServing: Bool { server != nil }
+
+    /// What the QR code says.
+    func address(code: String) -> String { "https://\(domain)/?pair=\(code)" }
 
     var sessionCount: Int { sessions.count }
 
@@ -98,9 +102,9 @@ final class RemoteHub {
 
     private func start() async {
         stop()
-        guard account != nil, let place = RemoteTunnel.Place(domain: domain, server: serverName) else {
+        guard let place = RemoteTunnel.Place(domain: domain, server: serverName) else {
             storage.write(false, Self.onKey)
-            problem = "Set up the login, the address and the server first."
+            problem = "Fill in the address and the server first."
             return onChange()
         }
         do {
@@ -168,35 +172,57 @@ final class RemoteHub {
         case ("GET", "/api/session"):
             guard let device = await login.device(session: request.cookie(Self.sessionCookie)) else { return .response(WebResponse(401)) }
             return .response(.json(.object(["device": .string(device.name)])))
-        case ("POST", "/api/login"): return .response(isOurs ? await logIn(request) : WebResponse(403))
-        case ("POST", "/api/logout"):
-            guard isOurs else { return .response(WebResponse(403)) }
-            if let device = await login.device(session: request.cookie(Self.sessionCookie)) { await login.remove(device.id) }
-            return .response(WebResponse(204, headers: [("Set-Cookie", Self.cookie(Self.sessionCookie, "", days: 0))]))
+        case ("GET", "/api/challenge"): return .response(WebResponse(200, Data(await login.challenge().utf8)))
+        case ("POST", "/api/login"): return .response(isOurs ? await logIn(request, host: host) : WebResponse(403))
+        // Only while the Mac shows a code; the page has nothing to type it in otherwise.
+        case ("GET", "/api/pair"): return .response(WebResponse(await login.isPairing() ? 204 : 404))
+        case ("POST", "/api/pair"): return .response(isOurs ? await pair(request) : WebResponse(403))
+        case ("POST", "/api/pair/state"):
+            guard isOurs, let id = Self.fields(request)?["id"] else { return .response(WebResponse(403)) }
+            let status = switch await login.pairing(id) {
+            case .waiting: 202
+            case .accepted: 204
+            case .refused: 403
+            }
+            return .response(WebResponse(status))
+        case ("POST", "/api/unpair"):
+            guard isOurs, let device = await login.device(session: request.cookie(Self.sessionCookie)) else { return .response(WebResponse(403)) }
+            await login.remove(device.id)
+            return .response(WebResponse(204, headers: [("Set-Cookie", Self.cookie("", seconds: 0))]))
         case ("GET", "/api/socket"):
             guard isOurs else { return .response(WebResponse(403)) }
             let token = request.cookie(Self.sessionCookie)
             guard let device = await login.device(session: token) else { return .response(WebResponse(401)) }
             return .socket { [weak self] socket in await self?.serve(socket, device, token) }
+        case ("GET", "/remote.webmanifest"): return .response(WebPage.manifest(code: request.parameter("pair")))
         case ("GET", let path): return .response(WebPage.file(path) ?? WebResponse(404))
         default: return .response(WebResponse(405))
         }
     }
 
-    private func logIn(_ request: WebRequest) async -> WebResponse {
-        guard let sent = try? JSONDecoder().decode([String: String].self, from: request.body), let user = sent["user"], let password = sent["password"], let code = sent["code"] else { return WebResponse(400) }
-        let answer = await login.logIn(user: user, password: password, code: code, known: request.cookie(Self.knownCookie), device: Self.deviceName(request.headers["user-agent"] ?? ""))
-        switch answer {
-        case .accepted(let session, let known):
+    private static func fields(_ request: WebRequest) -> [String: String]? { try? JSONDecoder().decode([String: String].self, from: request.body) }
+
+    private func pair(_ request: WebRequest) async -> WebResponse {
+        guard let sent = Self.fields(request), let code = sent["code"], let key = sent["key"].flatMap({ Data(base64Encoded: $0) }) else { return WebResponse(400) }
+        guard let asked = await login.pair(code: code, key: key, name: Self.deviceName(request.headers["user-agent"] ?? "")) else { return WebResponse(403) }
+        return .json(.object(["id": .string(asked.id), "number": .string(asked.number)]))
+    }
+
+    private func logIn(_ request: WebRequest, host: String) async -> WebResponse {
+        guard let sent = Self.fields(request), let id = sent["id"], let challenge = sent["challenge"], let signature = sent["signature"].flatMap({ Data(base64Encoded: $0) }) else { return WebResponse(400) }
+        switch await login.logIn(device: id, challenge: challenge, signature: signature, pin: sent["pin"], host: host) {
+        case .accepted(let session):
             onChange()
-            return WebResponse(204, headers: [("Set-Cookie", Self.cookie(Self.sessionCookie, session, days: 30)), ("Set-Cookie", Self.cookie(Self.knownCookie, known, days: 365))])
-        case .refused: return WebResponse(401)
+            return WebResponse(204, headers: [("Set-Cookie", Self.cookie(session, seconds: 86400))])
+        case .unknown: return WebResponse(404)
+        case .refused: return WebResponse(403)
+        case .needsPIN(let isWrong): return .json(.object(["isWrong": .bool(isWrong)]), status: 401)
         case .wait(let seconds): return .json(.object(["seconds": .number(Double(seconds))]), status: 429)
         }
     }
 
-    private static func cookie(_ name: String, _ value: String, days: Int) -> String {
-        "\(name)=\(value); Path=/; Max-Age=\(days * 86400); Secure; HttpOnly; SameSite=Strict"
+    private static func cookie(_ value: String, seconds: Int) -> String {
+        "\(sessionCookie)=\(value); Path=/; Max-Age=\(seconds); Secure; HttpOnly; SameSite=Strict"
     }
 
     static func deviceName(_ agent: String) -> String {

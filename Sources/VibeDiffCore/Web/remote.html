@@ -5,30 +5,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#191a1c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VibeDiff">
 <title>VibeDiff</title>
 <link rel="icon" href="/remote.png">
 <link rel="apple-touch-icon" href="/remote.png">
-<link rel="manifest" href="/remote.webmanifest">
+<link rel="manifest" id="manifest" href="/remote.webmanifest">
 <link rel="stylesheet" href="/remote.css">
 <script src="/remote.js" defer></script>
 </head>
 <body>
 <noscript>This page needs JavaScript.</noscript>
 
-<main id="login" hidden>
-  <form id="login-form">
-    <img src="/remote.png" alt="" width="64" height="64">
-    <h1>VibeDiff</h1>
-    <label>User name<input name="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
-    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-    <label>Code from your authenticator app<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
-    <p id="login-problem" role="alert"></p>
-    <button class="main">Log In</button>
-  </form>
+<main id="gate" data-step="start">
+  <img src="/remote.png" alt="" width="72" height="72">
+  <section data-for="install">
+    <h1>Put VibeDiff on your Home Screen</h1>
+    <ol><li>Tap Share <svg viewBox="0 0 20 24" width="16" height="19" aria-hidden="true"><path d="M10 15V2M6 6l4-4 4 4M6 9H3v13h14V9h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> below, then Add to Home Screen.</li><li>Open VibeDiff there.</li><li id="install-code" hidden>If it asks for a code, type <b></b></li></ol>
+    <button id="stay" class="quiet">Use it in Safari instead</button>
+  </section>
+  <section data-for="pair">
+    <h1>Pair this phone</h1>
+    <p>On the Mac, open VibeDiff › Remote Access and choose Add Phone.</p>
+    <form id="pair-form" hidden><input name="code" placeholder="Code on the Mac" aria-label="Code on the Mac" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" required><button class="main">Pair</button></form>
+  </section>
+  <section data-for="wait">
+    <h1>Allow it on the Mac</h1>
+    <p>The Mac has to show the same number.</p>
+    <strong id="number"></strong>
+  </section>
+  <section data-for="pin">
+    <h1>Enter your PIN</h1>
+    <form id="pin-form"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="PIN" required></form>
+  </section>
+  <section data-for="away">
+    <h1>The Mac does not answer</h1>
+    <p>It has to be awake, with VibeDiff open and Remote Access on. This page goes on trying.</p>
+  </section>
+  <p id="gate-problem" role="alert"></p>
 </main>
 
 <main id="projects" hidden>
-  <header><h1>Projects</h1><button id="logout" class="quiet">Log Out</button></header>
+  <header><h1>Projects</h1><span><button id="install" class="quiet" hidden>Install</button><button id="unpair" class="quiet">Unpair</button></span></header>
   <div class="scroll"><ul id="open-projects" class="list"></ul><h2 id="recent-title" hidden>Recent</h2><ul id="recent-projects" class="list"></ul></div>
 </main>
 

@@ -1,4 +1,4 @@
-// Draws the app icon. Usage: swift make-icon.swift <folder.iconset>
+// Draws the app icon. Usage: swift make-icon.swift <folder.iconset> <folder for the web page>
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -58,14 +58,16 @@ let tiny = Drawing(units: 16, inset: 1, window: CGRect(x: 3, y: 3, width: 10, he
                    titleHeight: 2, dots: [], row: CGRect(x: 3, y: 5, width: 10, height: 3),
                    removed: CGRect(x: 5, y: 6, width: 4, height: 1), added: CGRect(x: 5, y: 9, width: 6, height: 1))
 
-func icon(points: Int, pixels: Int) -> CGImage {
+/// `isFull`: without margins and corners, for phones, which cut their icons themselves.
+func icon(points: Int, pixels: Int, isFull: Bool = false) -> CGImage {
     let drawing = points == 16 ? tiny : points == 32 ? simple : detailed, isSmall = points <= 32
     let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     let scale = CGFloat(pixels) / drawing.units, side = drawing.units - 2 * drawing.inset
     context.translateBy(x: 0, y: CGFloat(pixels))
     context.scaleBy(x: scale, y: -scale)
-    let frame = CGRect(x: drawing.inset, y: drawing.inset, width: side, height: side), shape = plate(frame)
+    let frame = isFull ? CGRect(x: 0, y: 0, width: drawing.units, height: drawing.units) : CGRect(x: drawing.inset, y: drawing.inset, width: side, height: side)
+    let shape = isFull ? CGPath(rect: frame, transform: nil) : plate(frame)
     /// Shadows ignore the transform, so their size is in pixels.
     func shadow(_ offset: CGFloat, _ blur: CGFloat, _ shade: CGColor) {
         if !isSmall { context.setShadow(offset: CGSize(width: 0, height: -offset * scale), blur: blur * scale, color: shade) }
@@ -113,7 +115,7 @@ func icon(points: Int, pixels: Int) -> CGImage {
         if pixels > 32 { context.addPath(CGPath(roundedRect: line, cornerWidth: line.height / 2, cornerHeight: line.height / 2, transform: nil)) } else { context.addRect(line) }
         context.fillPath()
     }
-    if !isSmall {
+    if !isSmall && !isFull {
         context.addPath(plate(frame.insetBy(dx: 3, dy: 3)))
         context.setStrokeColor(color(0xFFFFFF, 0.22))
         context.setLineWidth(6)
@@ -122,17 +124,22 @@ func icon(points: Int, pixels: Int) -> CGImage {
     return context.makeImage()!
 }
 
-guard CommandLine.arguments.count == 2 else {
-    print("Usage: swift make-icon.swift <folder.iconset>")
+guard CommandLine.arguments.count == 3 else {
+    print("Usage: swift make-icon.swift <folder.iconset> <folder for the web page>")
     exit(1)
 }
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+func write(_ image: CGImage, _ file: URL) {
+    let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, image, nil)
+    guard CGImageDestinationFinalize(destination) else { fatalError("Could not write \(file.path)") }
+}
 for points in [16, 32, 128, 256, 512] {
     for (pixels, suffix) in [(points, ""), (points * 2, "@2x")] {
-        let file = folder.appendingPathComponent("icon_\(points)x\(points)\(suffix).png")
-        let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)!
-        CGImageDestinationAddImage(destination, icon(points: points, pixels: pixels), nil)
-        guard CGImageDestinationFinalize(destination) else { fatalError("Could not write \(file.path)") }
+        write(icon(points: points, pixels: pixels), folder.appendingPathComponent("icon_\(points)x\(points)\(suffix).png"))
     }
 }
+let web = URL(fileURLWithPath: CommandLine.arguments[2])
+write(icon(points: 512, pixels: 192, isFull: true), web.appendingPathComponent("remote.png"))
+write(icon(points: 512, pixels: 512, isFull: true), web.appendingPathComponent("remote-512.png"))

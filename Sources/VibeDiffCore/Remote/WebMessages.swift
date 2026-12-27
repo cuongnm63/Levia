@@ -5,6 +5,8 @@ public struct WebRequest: Equatable, Sendable {
     public let method: String
     /// Without what follows a question mark.
     public let path: String
+    /// What follows it.
+    let query: String
     /// By lower case names; of several with one name the last counts.
     public let headers: [String: String]
     public internal(set) var body = Data()
@@ -18,6 +20,7 @@ public struct WebRequest: Equatable, Sendable {
         guard first.count == 3, first[2] == "HTTP/1.1", first[1].hasPrefix("/") else { return nil }
         method = String(first[0])
         path = String(first[1].prefix { $0 != "?" })
+        query = String(first[1].dropFirst(path.count + 1))
         var headers: [String: String] = [:]
         for line in lines.dropFirst() where !line.isEmpty {
             guard let colon = line.firstIndex(of: ":"), colon != line.startIndex, !line[..<colon].contains(where: \.isWhitespace) else { return nil }
@@ -44,6 +47,10 @@ public struct WebRequest: Equatable, Sendable {
         return nil
     }
 
+    public func parameter(_ name: String) -> String? {
+        URLComponents(string: "?" + query)?.queryItems?.first { $0.name == name }?.value
+    }
+
     var webSocketKey: String? {
         guard method == "GET", headers["upgrade"]?.lowercased() == "websocket", headers["sec-websocket-version"] == "13" else { return nil }
         return headers["sec-websocket-key"]
@@ -65,7 +72,7 @@ public struct WebResponse: Sendable {
         WebResponse(status, type: "application/json", (try? JSONEncoder().encode(value)) ?? Data(), headers: headers)
     }
 
-    private static let names = [101: "Switching Protocols", 200: "OK", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
+    private static let names = [101: "Switching Protocols", 200: "OK", 202: "Accepted", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
                                 405: "Method Not Allowed", 413: "Content Too Large", 421: "Misdirected Request", 429: "Too Many Requests", 503: "Service Unavailable"]
 
     /// Nothing from elsewhere may run, and the page may not be shown within another.
