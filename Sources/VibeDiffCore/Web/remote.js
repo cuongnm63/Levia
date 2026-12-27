@@ -261,9 +261,7 @@ function showProject(next) {
 function showFiles() {
   const rows = [...project.files.map(file => fileRow(file, false))]
   if (project.others.length) {
-    const title = make("li", "", "")
-    title.append(make("span", "empty", "Not in git yet"))
-    rows.push(title, ...project.others.map(file => fileRow(file, true)))
+    rows.push(make("li", "group", "Not in git yet"), ...project.others.map(file => fileRow(file, true)))
   }
   $("files").replaceChildren(...rows)
   $("no-changes").hidden = rows.length > 0

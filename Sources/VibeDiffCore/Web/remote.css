@@ -59,7 +59,8 @@ footer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top
 [aria-checked=true] > i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } [aria-checked=true] > i::before { content: "✓"; }
 [aria-checked=mixed] > i::before { content: "–"; }
 .all { width: 100%; background: none; border-radius: 0; display: flex; align-items: center; gap: 14px; padding: 0 14px; color: var(--soft); font-size: 14px; }
-.check + button { padding-left: 0; }
+.list .check + button { padding-left: 0; }
+.group { color: var(--soft); font-size: 14px; padding: 18px 14px 8px; }
 .mark { font: 600 13px var(--mono); width: 26px; height: 26px; border-radius: 7px; background: var(--raised); display: grid; place-items: center; flex: none; color: var(--accent); }
 .mark.A { color: var(--added); } .mark.D, .mark.bad { color: var(--removed); } .mark.new { color: var(--soft); }
 
@@ -86,7 +87,7 @@ nav button { background: none; border-radius: 0; min-height: 42px; padding: 0 12
 dialog { margin: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--back); color: var(--text); padding: 18px; width: min(420px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; } dialog::backdrop { background: rgb(0 0 0 / .55); }
 #dialog p { color: var(--soft); margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; } #dialog ul { font: 13px/1.6 var(--mono); margin-bottom: 16px; overflow-wrap: anywhere; } #dialog h2 { font-size: 17px; overflow-wrap: anywhere; }
 #menu { padding: 6px; width: min(300px, calc(100vw - 32px)); } #menu button { width: 100%; text-align: left; background: none; } #menu button:hover { background: var(--raised); }
-#note { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--back); padding: 10px 16px; border-radius: 12px; max-width: min(440px, calc(100vw - 32px)); max-height: 40vh; overflow: auto; opacity: 0; pointer-events: none; transition: opacity .15s; white-space: pre-wrap; overflow-wrap: anywhere; } #note.on { opacity: 1; pointer-events: auto; }
+#note { position: fixed; left: 50%; top: calc(68px + env(safe-area-inset-top)); z-index: 1; width: max-content; transform: translateX(-50%); background: var(--text); color: var(--back); padding: 10px 16px; border-radius: 12px; max-width: min(440px, calc(100vw - 32px)); max-height: 40vh; overflow: auto; opacity: 0; pointer-events: none; transition: opacity .15s; white-space: pre-wrap; overflow-wrap: anywhere; } #note.on { opacity: 1; pointer-events: auto; }
 
 #project { height: 100%; }
 .only-wide { display: none; }
@@ -99,7 +100,6 @@ dialog { margin: auto; border: 1px solid var(--line); border-radius: 16px; backg
   #project > section + section { border-left: 1px solid var(--line); }
   .only-narrow, #changes .back, #diff .back, #next { display: none; } .only-wide { display: block; }
   #diff footer { grid-template-columns: 160px; }
-  #note { bottom: 32px; }
 }
 @media (hover: hover) { button:hover { background: var(--pressed); } button.main:hover { background: var(--accent); filter: brightness(1.08); } button.quiet:hover, nav button:hover, .back:hover, .all:hover { background: none; } .list li > button:hover { background: var(--raised); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
