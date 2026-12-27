@@ -6,8 +6,8 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 
 ## Decided by the user
 
-- A web page, no app to install. Their own server in between, no service of a third party.
-- Login with a user name, a password and a code from an authenticator app.
+- A web page that can be installed as an app (PWA), nothing from a store. Their own server in between, no service of a third party.
+- First a login with a user name, a password and a code from an authenticator app; then, before it was released: no password, the phone is paired by a QR code, and a 6-digit PIN is an option.
 - Terminals too, so that `ssh` works from there. It has to work while the Mac is locked.
 
 ## Approaches
@@ -27,13 +27,20 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 
 What stays: who controls the server or the domain can get a certificate of their own and show a false login page.
 
-## Login
+## Pairing and login
 
-- The password is kept as PBKDF2-SHA256 with 600,000 rounds, in the settings. The secret of the codes is in the keychain.
-- Name, password and code are checked together, with one message for all that can be wrong. A code works once.
-- Every request comes from 127.0.0.1, so attempts cannot be counted by address. After five wrong ones everybody waits, from one minute up to fifteen. A browser that has logged in before is counted by itself, so that nobody can lock the user out (call).
-- A session is a random 256-bit token in a `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`; the Mac keeps only its hash. It ends after 7 days without use and after 30 days (call). The Mac lists the devices and can remove each, which also cuts its connection.
+- An IMEI, which the user asked about, cannot be read by a web page, and it is no secret. A key that the phone makes does what was wanted: ECDSA P-256 from WebCrypto, not extractable, kept in IndexedDB.
+- The Mac shows a QR code with the address and eight characters (40 bits), good for one phone, ten minutes and ten wrong tries (call). The phone sends its public key with it. The Mac asks the user, and both show four digits made from the key, so that another phone that was faster is noticed.
+- Every login signs a challenge of the Mac, together with the name of the host. A challenge is good once and for a minute; it carries its own proof, so asking for many costs the Mac no memory.
+- Sessions are a random 256-bit token in a `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`. They are only in memory and end after a day without use; the phone then logs in again by itself.
+- With a PIN they end after 15 minutes without use (call), and the phone asks. After five wrong ones it waits, from one minute up to an hour. Only a phone with a valid signature gets that far, so nobody else can lock it.
+- A page that is not paired shows nothing to type in, except while the Mac shows a code.
 - Off by default. Terminals can be turned off by themselves; a chat with Claude Code can still run what the user allows there.
+
+## On the Home Screen
+
+- iOS keeps what Safari and an app on the Home Screen know apart, and Safari deletes the keys of a page after seven days without use. So on an iPhone the page asks to be installed before it pairs. The manifest takes the code along in `start_url`; if iOS drops it, the code can be typed.
+- A service worker keeps the page itself, and nothing of a project, so that it opens and says so when the Mac does not answer.
 
 ## Terminals and chats
 

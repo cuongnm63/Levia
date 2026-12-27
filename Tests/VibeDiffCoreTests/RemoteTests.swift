@@ -1,75 +1,105 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import VibeDiffCore
 
 struct RemoteTests {
-    private let codes = OneTimeCode(secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")!
     private let noon = Date(timeIntervalSince1970: 1_800_000_000)
+    private let host = "diff.example.com"
 
-    @Test func theCodesAreThoseOfTheStandard() {
-        #expect(codes.code(step: 59 / 30) == "287082")
-        #expect(codes.code(step: 1_111_111_109 / 30) == "081804")
-        #expect(codes.code(step: 20_000_000_000 / 30) == "353130")
-        #expect(OneTimeCode(secret: "not base32!") == nil)
-        #expect(OneTimeCode.random().secret != OneTimeCode.random().secret)
-        #expect(codes.address(user: "ana", issuer: "VibeDiff").hasPrefix("otpauth://totp/VibeDiff:ana?secret=GEZD"))
+    private func paired(_ login: RemoteLogin, _ key: P256.Signing.PrivateKey) async throws -> String {
+        let code = await login.startPairing(at: noon)
+        let request = try #require(await login.pair(code: code, key: key.publicKey.x963Representation, name: "Safari on iPhone", at: noon))
+        await login.answer(request.id, isAllowed: true, at: noon)
+        return request.id
     }
 
-    @Test func aCodeMayBeOneStepOffButNotUsedTwice() {
-        let now = OneTimeCode.step(at: noon)
-        #expect(codes.step(of: codes.code(step: now - 1), at: noon, after: 0) == now - 1)
-        #expect(codes.step(of: codes.code(step: now - 2), at: noon, after: 0) == nil)
-        #expect(codes.step(of: codes.code(step: now), at: noon, after: now) == nil)
+    private func logIn(_ login: RemoteLogin, _ id: String, _ key: P256.Signing.PrivateKey, pin: String? = nil, at now: Date) async throws -> RemoteLogin.Answer {
+        let challenge = await login.challenge(at: now)
+        let signature = try key.signature(for: RemoteLogin.text(challenge, host: host)).rawRepresentation
+        return await login.logIn(device: id, challenge: challenge, signature: signature, pin: pin, host: host, at: now)
     }
 
-    private func login() async -> RemoteLogin {
-        let secret = codes.secret, login = RemoteLogin(state: RemoteLoginState(), secret: { secret }) { _ in }
-        await login.setAccount(RemoteAccount(user: "ana", password: "a long password", rounds: 10))
-        return login
+    @Test func aPhoneIsPairedOnlyWithTheCodeAndTheUsersWord() async throws {
+        let login = RemoteLogin(state: RemoteLoginState()) { _ in }, key = P256.Signing.PrivateKey(), mine = key.publicKey.x963Representation
+        #expect(await login.pair(code: "ABCDEFGH", key: mine, name: "", at: noon) == nil)
+        let code = await login.startPairing(at: noon)
+        #expect(await login.pair(code: code, key: Data([1, 2]), name: "", at: noon) == nil)
+        #expect(await login.pair(code: code, key: mine, name: "", at: noon + 601) == nil)
+        let typed = code.prefix(4).lowercased() + " " + code.suffix(4)
+        let request = try #require(await login.pair(code: typed, key: mine, name: "Safari on iPhone", at: noon))
+        #expect(await login.pairing(request.id) == .waiting)
+        // Good for one phone.
+        #expect(await login.pair(code: code, key: mine, name: "", at: noon) == nil)
+        #expect(await login.devices().isEmpty)
+        await login.answer(request.id, isAllowed: false, at: noon)
+        #expect(await login.pairing(request.id) == .refused)
+        #expect(await login.devices().isEmpty)
+        let id = try await paired(login, key)
+        #expect(await login.pairing(id) == .accepted)
     }
 
-    private func code(_ date: Date) -> String { codes.code(step: OneTimeCode.step(at: date)) }
+    @Test func aCodeCannotBeGuessed() async {
+        let login = RemoteLogin(state: RemoteLoginState()) { _ in }, key = P256.Signing.PrivateKey().publicKey.x963Representation
+        let code = await login.startPairing(at: noon)
+        for _ in 0..<RemoteLogin.wrongCodes { _ = await login.pair(code: "00000000", key: key, name: "", at: noon) }
+        #expect(await login.pair(code: code, key: key, name: "", at: noon) == nil)
+    }
 
-    @Test func allThreeHaveToBeRight() async throws {
-        let login = await login()
-        #expect(await login.logIn(user: "ana", password: "wrong", code: code(noon), known: nil, device: "Safari", at: noon) == .refused)
-        #expect(await login.logIn(user: "bob", password: "a long password", code: code(noon), known: nil, device: "Safari", at: noon) == .refused)
-        #expect(await login.logIn(user: "ana", password: "a long password", code: "000000", known: nil, device: "Safari", at: noon) == .refused)
-        guard case .accepted(let session, _) = await login.logIn(user: "ana", password: "a long password", code: code(noon), known: nil, device: "Safari", at: noon) else {
-            Issue.record("the right ones were refused")
+    @Test func onlyThePhonesOwnKeyLetsItIn() async throws {
+        let login = RemoteLogin(state: RemoteLoginState()) { _ in }, key = P256.Signing.PrivateKey(), id = try await paired(login, key)
+        #expect(try await logIn(login, id, P256.Signing.PrivateKey(), at: noon) == .refused)
+        #expect(try await logIn(login, "another", key, at: noon) == .unknown)
+        let challenge = await login.challenge(at: noon), signature = try key.signature(for: RemoteLogin.text(challenge, host: host)).rawRepresentation
+        #expect(await login.logIn(device: id, challenge: challenge, signature: signature, pin: nil, host: "evil.example", at: noon) == .refused)
+        #expect(await login.logIn(device: id, challenge: challenge, signature: signature, pin: nil, host: host, at: noon + 61) == .refused)
+        guard case .accepted(let session) = await login.logIn(device: id, challenge: challenge, signature: signature, pin: nil, host: host, at: noon) else {
+            Issue.record("the right key was refused")
             return
         }
-        #expect(await login.device(session: session, at: noon)?.name == "Safari")
+        #expect(await login.logIn(device: id, challenge: challenge, signature: signature, pin: nil, host: host, at: noon) == .refused)
+        #expect(await login.device(session: session, at: noon)?.id == id)
         #expect(await login.device(session: session + "x", at: noon) == nil)
-        // Seen by somebody over the shoulder.
-        #expect(await login.logIn(user: "ana", password: "a long password", code: code(noon), known: nil, device: "Safari", at: noon) == .refused)
+        await login.remove(id)
+        #expect(await login.device(session: session, at: noon) == nil)
+        #expect(try await logIn(login, id, key, at: noon) == .unknown)
     }
 
-    @Test func aSessionEndsWhenItIsNotUsedOrRemoved() async {
-        let login = await login()
-        guard case .accepted(let session, _) = await login.logIn(user: "ana", password: "a long password", code: code(noon), known: nil, device: "Safari", at: noon) else { return }
-        #expect(await login.device(session: session, at: noon + 6 * 86400) != nil)
-        #expect(await login.device(session: session, at: noon + 14 * 86400) == nil)
-        let later = noon + 86400
-        guard case .accepted(let second, _) = await login.logIn(user: "ana", password: "a long password", code: code(later), known: nil, device: "Chrome", at: later),
-              let device = await login.device(session: second, at: later) else { return }
-        await login.remove(device.id)
-        #expect(await login.device(session: second, at: later) == nil)
+    @Test func aPINIsAskedForAndItsTriesAreCounted() async throws {
+        let login = RemoteLogin(state: RemoteLoginState()) { _ in }, key = P256.Signing.PrivateKey(), id = try await paired(login, key)
+        guard case .accepted(let before) = try await logIn(login, id, key, at: noon) else { return }
+        await login.setPIN("482913")
+        #expect(await login.device(session: before, at: noon) == nil)
+        #expect(try await logIn(login, id, key, at: noon) == .needsPIN(isWrong: false))
+        guard case .accepted(let session) = try await logIn(login, id, key, pin: "482913", at: noon) else {
+            Issue.record("the right PIN was refused")
+            return
+        }
+        #expect(await login.device(session: session, at: noon + 600) != nil)
+        #expect(await login.device(session: session, at: noon + 600 + RemoteLogin.idleWithPIN) == nil)
+        for _ in 0..<RemoteLogin.freeTries { #expect(try await logIn(login, id, key, pin: "000000", at: noon) == .needsPIN(isWrong: true)) }
+        #expect(try await logIn(login, id, key, pin: "482913", at: noon) == .wait(seconds: 60))
+        guard case .accepted = try await logIn(login, id, key, pin: "482913", at: noon + 61) else {
+            Issue.record("still kept out after the wait")
+            return
+        }
+        #expect(RemoteLogin.isPIN("012345") && !RemoteLogin.isPIN("12345") && !RemoteLogin.isPIN("12345a"))
     }
 
-    @Test func strangersWaitWhileAKnownBrowserDoesNot() async {
-        let login = await login()
-        guard case .accepted(_, let known) = await login.logIn(user: "ana", password: "a long password", code: code(noon), known: nil, device: "Safari", at: noon) else { return }
-        for _ in 0..<5 { _ = await login.logIn(user: "ana", password: "wrong", code: "000000", known: nil, device: "", at: noon) }
-        let later = noon + 40
-        guard case .wait = await login.logIn(user: "ana", password: "a long password", code: code(later), known: nil, device: "", at: later) else {
-            Issue.record("a stranger may go on trying")
+    @Test func pairedPhonesOutliveTheApp() async throws {
+        let login = RemoteLogin(state: RemoteLoginState()) { _ in }, key = P256.Signing.PrivateKey(), id = try await paired(login, key)
+        let kept = try PropertyListDecoder().decode(RemoteLoginState.self, from: PropertyListEncoder().encode(await login.state))
+        guard case .accepted = try await logIn(RemoteLogin(state: kept) { _ in }, id, key, at: noon) else {
+            Issue.record("the phone has to be paired again")
             return
         }
-        guard case .accepted = await login.logIn(user: "ana", password: "a long password", code: code(later), known: known, device: "Safari", at: later) else {
-            Issue.record("the known browser was kept out")
-            return
-        }
+    }
+
+    @Test func theManifestCarriesOnlyACode() {
+        func start(_ code: String?) -> JSONValue? { (try? JSONDecoder().decode(JSONValue.self, from: WebPage.manifest(code: code).body))?["start_url"] }
+        #expect(start("K7QF2M9X") == .string("/?pair=K7QF2M9X"))
+        #expect(start("a\"b") == .string("/"))
+        #expect(start(nil) == .string("/"))
     }
 
     @Test func aRequestIsReadStrictly() {
@@ -85,7 +115,7 @@ struct RemoteTests {
 
     @Test func thePageHasAllItsFiles() throws {
         let page = try #require(WebPage.file("/")), text = String(decoding: page.body, as: UTF8.self)
-        for match in text.matches(of: /(?:src|href)="(\/[^"]+)"/) { #expect(WebPage.file(String(match.1)) != nil, "\(match.1)") }
+        for match in text.matches(of: /(?:src|href)="(\/[^"]+)"/) where match.1 != "/remote.webmanifest" { #expect(WebPage.file(String(match.1)) != nil, "\(match.1)") }
         #expect(WebPage.file("/../remote.js") == nil)
     }
 

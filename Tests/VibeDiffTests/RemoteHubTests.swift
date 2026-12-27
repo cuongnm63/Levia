@@ -7,7 +7,7 @@ import Testing
 struct RemoteHubTests {
     private func hub(_ storage: MemoryStorage = MemoryStorage()) -> RemoteHub {
         let folder = FileManager.default.temporaryDirectory.appending(path: "vibediff-remote-\(UUID().uuidString)")
-        return RemoteHub(storage: storage, secret: KeychainToken(name: "VibeDiff test", keychain: folder.appending(path: "none.keychain").path), folder: folder)
+        return RemoteHub(storage: storage, folder: folder)
     }
 
     private func status(_ hub: RemoteHub, _ head: String) async -> Int? {
@@ -27,11 +27,15 @@ struct RemoteHubTests {
         #expect(await status(hub, "GET /api/socket HTTP/1.1\nHost: diff.example.com\nOrigin: https://evil.example") == 403)
         #expect(await status(hub, "POST /api/login HTTP/1.1\nHost: diff.example.com\nOrigin: https://evil.example") == 403)
         #expect(await status(hub, "POST /api/login HTTP/1.1\n" + own) == 400)
+        #expect(await status(hub, "POST /api/pair HTTP/1.1\nHost: diff.example.com\nOrigin: https://evil.example") == 403)
+        #expect(await status(hub, "GET /api/pair HTTP/1.1\nHost: diff.example.com") == 404)
+        _ = await hub.login.startPairing()
+        #expect(await status(hub, "GET /api/pair HTTP/1.1\nHost: diff.example.com") == 204)
     }
 
-    @Test func itStaysOffWithoutALogin() async {
+    @Test func itStaysOffWithoutAnAddress() async {
         let storage = MemoryStorage(), hub = hub(storage)
-        hub.setPlace(domain: "diff.example.com", server: "203.0.113.7")
+        hub.setPlace(domain: "diff", server: "")
         await hub.turn(on: true)
         #expect(!hub.isOn && hub.problem != nil && hub.webPort == 0)
     }

@@ -69,20 +69,22 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Uses the Claude Code that is installed, so a new chat always has its latest version; a chat that is open keeps the one it began with.
 - Continues the last conversation of the project (File › Continue Last Conversation, which starts `claude --continue`), or any earlier one with Claude Code's `/resume`.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
-- Opens your projects in a browser, on a phone or another computer, through a small server of your own: the chats with Claude, terminals, the changes, commit and push. See [Remote access](#remote-access).
+- Opens your projects on your phone, or in a browser on another computer, through a small server of your own: the chats with Claude, terminals, the changes, commit and push. See [Remote access](#remote-access).
 - Follows the light or dark appearance of macOS. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
 
 ## Remote access
 
-VibeDiff › Remote Access… lets you reach the Mac from a browser, also while it is locked. It is off until you turn it on.
+VibeDiff › Remote Access… lets you reach the Mac from your phone, also while it is locked: an app for the Home Screen that needs no store. It is off until you turn it on.
 
 You need a Linux server with systemd and a public address, a domain name that points to it, and [Caddy](https://caddyserver.com) on the Mac (`brew install caddy`). Then:
 
-1. Set up the login: a user name, a password, and an authenticator app that scans the code.
-2. Fill in the address and the server, click Copy Setup Command, and paste it once on the server, as root. It makes a user there that may only listen for this Mac, and opens port 443.
-3. Turn the switch on, and open the address in a browser.
+1. Fill in the address and the server, click Copy Setup Command, and paste it once on the server, as root. It makes a user there that may only listen for this Mac, and opens port 443.
+2. Turn the switch on.
+3. Click Add Phone…, scan the code with the phone, and allow the phone on the Mac when both show the same number. On an iPhone the page first asks you to put it on the Home Screen, because Safari can forget pages that are not there. On another computer, open the address and type the code.
 
-The Mac connects to the server; nothing at home has to be opened. The connection is encrypted between the browser and the Mac, where the certificate is, so the server only passes on what it cannot read. Whoever controls the server or the domain could still show a false login page, so keep both safe. A login gives as much power as sitting at the Mac: use a long password, and remove browsers that you no longer use in the same window. Terminals can be turned off by themselves, but Claude Code can still run what you allow it to.
+There is no password: the phone makes a key of its own that cannot leave it, and the Mac answers only to phones that it knows. Others see a page without anything to type in. If somebody may hold your phone unlocked, turn on the 6-digit PIN, which is asked for again after 15 minutes away. Remove a phone in the same window, and it is out at once.
+
+The Mac connects to the server; nothing at home has to be opened. The connection is encrypted between the phone and the Mac, where the certificate is, so the server only passes on what it cannot read. Whoever controls the server or the domain could still put a false page there, so keep both safe. A paired phone can do almost as much as somebody at the Mac. Terminals can be turned off by themselves, but Claude Code can still run what you allow it to.
 
 The Mac has to be awake. VibeDiff keeps it from falling asleep by itself, but not when its lid closes.
 
