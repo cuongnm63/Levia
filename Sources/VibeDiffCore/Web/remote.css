@@ -100,6 +100,7 @@ dialog { margin: auto; border: 1px solid var(--line); border-radius: 16px; backg
   #project > section + section { border-left: 1px solid var(--line); }
   .only-narrow, #changes .back, #diff .back, #next { display: none; } .only-wide { display: block; }
   #diff footer { grid-template-columns: 160px; }
+  #changes .pair { grid-template-columns: auto 1fr; } #changes footer button { font-size: 14px; }
 }
 @media (hover: hover) { button:hover { background: var(--pressed); } button.main:hover { background: var(--accent); filter: brightness(1.08); } button.quiet:hover, nav button:hover, .back:hover, .all:hover { background: none; } .list li > button:hover { background: var(--raised); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

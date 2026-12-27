@@ -65,6 +65,10 @@ import Foundation
     public static func setUp(publicKey: String) -> String {
         """
         set -e
+        if ! systemctl is-active --quiet vibediff-remote.socket && ss -Hltn 'sport = :443' | grep -q .; then
+        echo "Something else on this server uses port 443 already. Nothing was changed."
+        exit 1
+        fi
         id \(user) >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin \(user)
         usermod -p '*' \(user)
         install -d -m 700 -o \(user) -g \(user) ~\(user)/.ssh
@@ -108,6 +112,7 @@ import Foundation
         """
         {
         	admin off
+        	persist_config off
         	auto_https disable_redirects
         	https_port \(tlsPort)
         	storage file_system "\(storage)"

@@ -72,6 +72,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         content.spacing = 14
         content.edgeInsets = NSEdgeInsets(top: 18, left: 20, bottom: 20, right: 20)
         window.contentView = content
+        content.widthAnchor.constraint(equalToConstant: 520).isActive = true
         domain.stringValue = hub.domain
         server.stringValue = hub.serverName
         hub.onChange = { [weak self] in self?.show() }
@@ -235,8 +236,12 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 4, y: 4)) else { return NSImage() }
-        let image = NSImage(size: output.extent.size)
-        image.addRepresentation(NSCIImageRep(ciImage: output))
-        return image
+        // Cameras need the white border, also in a dark window.
+        let edge: CGFloat = 14, code = NSCIImageRep(ciImage: output)
+        return NSImage(size: NSSize(width: output.extent.width + 2 * edge, height: output.extent.height + 2 * edge), flipped: false) { area in
+            NSColor.white.setFill()
+            area.fill()
+            return code.draw(in: area.insetBy(dx: edge, dy: edge))
+        }
     }
 }
