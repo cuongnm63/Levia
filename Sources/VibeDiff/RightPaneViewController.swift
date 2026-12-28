@@ -27,7 +27,12 @@ final class RightPaneViewController: NSViewController {
 
     private func add(_ chat: ClaudeTab) {
         chats.append(chat)
+        connect(chat)
+    }
+
+    private func connect(_ chat: ClaudeTab) {
         chat.onChange = { [weak self] in self?.showTabs() }
+        chat.openElsewhere = { [weak self, weak chat] in Set(self?.chats.filter { $0 !== chat }.compactMap(\.conversationID) ?? []) }
     }
 
     override func loadView() {
@@ -69,6 +74,12 @@ final class RightPaneViewController: NSViewController {
     /// A new chat next to the others, with the keyboard; or one that continues the project's last conversation.
     @discardableResult
     func newChat(continuingLast: Bool = false) -> ClaudeTab {
+        // The page that asks is already there.
+        if !continuingLast, current.past != nil {
+            current.choose(.new)
+            focus()
+            return current
+        }
         let chat = makeChat(nil)
         add(chat)
         if continuingLast { chat.continueLast() }
@@ -132,7 +143,7 @@ final class RightPaneViewController: NSViewController {
         if let index = chats.firstIndex(where: { $0 === chat }) {
             chats[index] = next
             chat.onChange = nil
-            next.onChange = { [weak self] in self?.showTabs() }
+            connect(next)
             if current === chat { show(next) } else { showTabs() }
             drop(chat)
             if hadFocus { focus() }

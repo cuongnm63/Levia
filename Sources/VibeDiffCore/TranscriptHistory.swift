@@ -27,7 +27,55 @@ public enum TranscriptHistory {
     /// Something was said in it; without that Claude Code does not find it.
     public static func hasMessage(_ file: URL) -> Bool { isConversation(file, in: nil, needsCwd: false) }
 
-    private static func id(of file: URL) -> String { file.deletingPathExtension().lastPathComponent }
+    /// A conversation that can be resumed.
+    public struct Past: Equatable, Sendable {
+        public let id, title: String, date: Date, branch: String
+    }
+
+    static let headLength = 256 << 10, tailLength = 128 << 10
+
+    /// The newest first, as `/resume` lists them. Files can have hundreds of megabytes: only both ends are read.
+    @concurrent public static func all(configDirectory: URL, cwd: URL, limit: Int = 50) async -> [Past] {
+        let (paths, files) = recorded(configDirectory, cwd)
+        var found: [Past] = []
+        for one in files where found.count < limit {
+            if Task.isCancelled { break }
+            if let past = past(one.file, one.date, in: paths, needsCwd: one.isCut) { found.append(past) }
+        }
+        return found
+    }
+
+    private static func past(_ file: URL, _ date: Date, in paths: [String], needsCwd: Bool) -> Past? {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? handle.close() }
+        guard var data = try? handle.read(upToCount: headLength), let end = try? handle.seekToEnd() else { return nil }
+        if end > UInt64(headLength) {
+            let start = max(UInt64(headLength), end - min(end, UInt64(tailLength)))
+            data.append(0x0A)
+            guard (try? handle.seek(toOffset: start)) != nil, let tail = try? handle.readToEnd() else { return nil }
+            data.append(tail)
+        }
+        var cwd: String?, branch = "", first: String?, titles: [String: String] = [:], hasMessage = false
+        for line in lines(data) {
+            guard let value = (try? JSONSerialization.jsonObject(with: data[line])) as? [String: Any], let type = value["type"] as? String else { continue }
+            for (kind, key) in [("custom-title", "customTitle"), ("ai-title", "aiTitle"), ("last-prompt", "lastPrompt")] where type == kind { titles[kind] = value[key] as? String }
+            guard type == "user" || type == "assistant", value["isSidechain"] as? Bool != true else { continue }
+            // Made by a program and not by a person, as `claude -p` does.
+            if (value["entrypoint"] as? String)?.hasPrefix("sdk") == true { return nil }
+            hasMessage = true
+            if cwd == nil { cwd = value["cwd"] as? String }
+            if let given = value["gitBranch"] as? String { branch = given }
+            guard first == nil, type == "user", value["isMeta"] as? Bool != true, let content = (value["message"] as? [String: Any])?["content"] else { continue }
+            let text = content as? String ?? (content as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? ""
+            for case .you(let said, _) in ChatConversation.typed(text, images: 0) where !said.isEmpty { first = first ?? said }
+        }
+        guard cwd.map(paths.contains) ?? !needsCwd, hasMessage || titles["last-prompt"] != nil else { return nil }
+        let title = [titles["custom-title"], titles["ai-title"], first, titles["last-prompt"]].lazy.compactMap { $0 }
+            .map { String($0.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(200)) }.first { !$0.isEmpty }
+        return Past(id: id(of: file), title: title ?? "Conversation without a text", date: date, branch: branch == "HEAD" ? "" : branch)
+    }
+
+    static func id(of file: URL) -> String { file.deletingPathExtension().lastPathComponent }
 
     /// Files that can belong to `cwd`, newest first. `isCut`: their folder's name can also be another one's, so they have to name `cwd` themselves.
     private static func recorded(_ configDirectory: URL, _ cwd: URL) -> (paths: [String], files: [(date: Date, file: URL, isCut: Bool)]) {

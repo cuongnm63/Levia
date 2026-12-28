@@ -6,6 +6,8 @@ public enum ClaudeLaunchError: Error, Equatable, Sendable { case notFound }
 public struct ClaudeLaunch: Equatable, Sendable {
     public enum Session: Equatable, Sendable {
         case new, continueLast
+        /// The conversation with this id, which goes on in its own file.
+        case resume(String)
         /// A copy of the conversation in this file, which can belong to another account and stays as it is.
         case copy(of: URL)
     }
@@ -20,6 +22,7 @@ public struct ClaudeLaunch: Equatable, Sendable {
         let start = switch session {
         case .new: [String]()
         case .continueLast: ["--continue"]
+        case .resume(let id): ["--resume", id]
         case .copy(let file): ["--resume", file.path(percentEncoded: false), "--fork-session"]
         }
         return start + (record?.arguments ?? [])

@@ -781,10 +781,10 @@ function attach(id) {
 }
 
 $("add").onclick = () => {
-  const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id); $("text").focus() }))
+  const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id); if (!isTouch.matches || action !== "newChat") $("text").focus() }))
   if (side === "terminals") return add("newTerminal")()
   const choices = [["New chat", add("newChat")], ["Continue last conversation", add("newChat", { continues: true })]]
-  if (tab && isChat) choices.push(isRaw ? ["Show this chat as messages", () => showRaw(false)] : ["Show Claude Code’s terminal", () => showRaw(true)])
+  if (tab && isChat && !past) choices.push(isRaw ? ["Show this chat as messages", () => showRaw(false)] : ["Show Claude Code’s terminal", () => showRaw(true)])
   choose(choices)
 }
 
@@ -903,7 +903,7 @@ $("again").onclick = () => attempt(ask("again", { tab }))
 
 // A chat as messages
 
-let items = [], asked = null, panel = null, isBusy = false, sent = [], isTalkAtEnd = true
+let items = [], asked = null, panel = null, isBusy = false, sent = [], isTalkAtEnd = true, past = null
 $("talk").onscroll = () => { const box = $("talk"); isTalkAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60 }
 const toLatest = () => { $("talk").scrollTop = $("talk").scrollHeight }
 new ResizeObserver(() => { if (isTalkAtEnd) toLatest() }).observe($("talk"))
@@ -913,12 +913,25 @@ function clearTalk() {
   sent = []
   asked = null
   panel = null
+  showPast(null)
   isBusy = false
   isTalkAtEnd = true
   $("messages").replaceChildren()
   $("pending").replaceChildren()
   $("hint").hidden = true
   $("working").hidden = true
+}
+
+/// A chat begins with a new conversation or an earlier one of the project. A message begins a new one, too.
+function showPast(next) {
+  const box = $("past"), key = JSON.stringify(next)
+  past = next
+  box.hidden = !next
+  if (box.shown === key) return
+  box.shown = key
+  const begin = (chat, resume) => () => attempt(ask("begin", { tab: chat, resume }))
+  box.replaceChildren(...next ? [line("New chat", "Or write a message below", null, begin(tab, null), icon("plus")), make("li", "group", "Earlier conversations"),
+    ...next.map(one => line(one.title, one.branch, ago(one.date), begin(tab, one.id)))] : [])
 }
 
 function showRaw(isOn) {
@@ -947,6 +960,7 @@ function talk(next) {
     const said = next.items.filter(item => item.kind === "you").map(item => plain(item.text))
     sent = sent.filter(one => !said.includes(plain(one.text)) && !(one.outcome && next.items.length))
   }
+  if (past || next.past) { showPast(next.past ?? null); isTalkAtEnd = !past }
   isBusy = next.isWorking
   if (wasBusy && !isBusy) sent = []
   const isNewQuestion = next.question && next.question.number !== asked?.number
@@ -958,7 +972,7 @@ function talk(next) {
   showSent()
   $("working").hidden = !isBusy
   if (project) showDoing()
-  $("hint").hidden = items.length > 0 || sent.length > 0 || isBusy || !!asked || !!panel
+  $("hint").hidden = !!past || items.length > 0 || sent.length > 0 || isBusy || !!asked || !!panel
   $("hint").textContent = next.isStarting ? "Starting Claude Code" : "Nothing said yet"
   if (isNewQuestion) showQuestion()
   showMode()

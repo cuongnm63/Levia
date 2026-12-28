@@ -75,6 +75,39 @@ struct TranscriptHistoryTests {
         #expect(latest.file.resolvingSymlinksInPath() == newer.resolvingSymlinksInPath())
     }
 
+    @Test func earlierConversationsAreListedWithTheirTitles() async throws {
+        let config = ConfigFolder(), cwd = "/x/my-app", name = TranscriptHistory.folderName(for: cwd)
+        func id(_ number: Int) -> String { "aaaaaaaa-0000-4000-8000-00000000000\(number)" }
+        func write(_ number: Int, _ change: (inout TranscriptLines) -> Void) throws {
+            var lines = TranscriptLines()
+            change(&lines)
+            try config.write(lines.data, folderName: name, session: id(number), modified: Date(timeIntervalSinceNow: Double(-60 * number)))
+        }
+        try write(1) {
+            $0.add("user", "<command-name>/clear</command-name>", extra: ["cwd": cwd, "isMeta": true])
+            $0.add("user", "Fix the\ncoupon", extra: ["cwd": cwd, "gitBranch": "main"])
+        }
+        // Its title is far from its beginning, behind more than is read.
+        try write(2) {
+            $0.add("user", "Long", extra: ["cwd": cwd])
+            $0.raw(["type": "ai-title", "aiTitle": "Old"])
+            for _ in 0..<5 { $0.raw(["type": "blob", "text": String(repeating: "x", count: 200_000)]) }
+            $0.raw(["type": "ai-title", "aiTitle": "Tea shop"])
+        }
+        try write(3) { $0.add("user", "By a program", extra: ["cwd": cwd, "entrypoint": "sdk-cli"]) }
+        try write(4) { $0.add("user", "Of another folder", extra: ["cwd": "/x/my_app"]) }
+        try write(5) { $0.raw(["type": "mode"]) }
+        try write(6) {
+            $0.raw(["type": "ai-title", "aiTitle": "Given by Claude"])
+            $0.raw(["type": "custom-title", "customTitle": "Given by me"])
+            $0.add("user", "x", extra: ["cwd": cwd])
+        }
+        let all = await TranscriptHistory.all(configDirectory: config.url, cwd: URL(fileURLWithPath: cwd))
+        #expect(all.map(\.title) == ["Fix the coupon", "Tea shop", "Given by me"])
+        #expect(all.map(\.id) == [id(1), id(2), id(6)] && all[0].branch == "main")
+        #expect(await TranscriptHistory.all(configDirectory: config.url, cwd: URL(fileURLWithPath: cwd), limit: 1).count == 1)
+    }
+
     @Test func noTranscript() {
         let config = ConfigFolder()
         #expect(TranscriptHistory.latest(configDirectory: config.url, cwd: URL(fileURLWithPath: "/Users/user/none")) == nil)

@@ -12,6 +12,7 @@ struct ClaudeLaunchTests {
     @Test func arguments() throws {
         #expect(try launch().arguments == [])
         #expect(try launch(.continueLast).arguments == ["--continue"])
+        #expect(try launch(.resume("a-1")).arguments == ["--resume", "a-1"])
     }
 
     // The login environment has no nesting variables; the user's own CLAUDE_CODE_* settings must arrive.

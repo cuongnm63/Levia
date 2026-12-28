@@ -6,7 +6,9 @@ import VibeDiffCore
 /// One chat: Claude Code in its own terminal window, run in the project with one account, which it keeps.
 /// It starts when the tab is first shown in an open pane.
 final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
-    var account: ClaudeAccount?
+    var account: ClaudeAccount? {
+        didSet { if past != nil, account?.id != oldValue?.id { lookAgain() } }
+    }
     private(set) var session: ClaudeLaunch.Session
     private let launcher: ClaudeLaunch.Launcher
     /// The chat whose place it took, which a page may still show.
@@ -24,7 +26,13 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     private var isShutDown = false
     /// What was put in before Claude Code could take it.
     private var waiting: [String] = []
-    private var isReady = false
+    private(set) var isReady = false
+    /// What can be resumed, while the person has not chosen yet.
+    private(set) var past: [TranscriptHistory.Past]?
+    private var isChosen = false
+    private var startPage: ChatStartView?
+    /// Conversations that other tabs have.
+    var openElsewhere: () -> Set<String> = { [] }
     private(set) var isRunning = false
     private(set) var problem: String?
     /// What its hooks say, for the page of a phone.
@@ -95,11 +103,14 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     }
 
     var hasFocus: Bool {
-        guard isViewLoaded, let terminalView, !terminalView.isHiddenOrHasHiddenAncestor, let responder = view.window?.firstResponder as? NSView else { return false }
+        guard isViewLoaded, let responder = view.window?.firstResponder as? NSView else { return false }
+        if let startPage { return responder.isDescendant(of: startPage) }
+        guard let terminalView, !terminalView.isHiddenOrHasHiddenAncestor else { return false }
         return responder === terminalView || responder.isDescendant(of: terminalView)
     }
 
     func focus() {
+        if let startPage { view.window?.makeFirstResponder(startPage.list); return }
         guard isViewLoaded, let terminalView, !terminalView.isHiddenOrHasHiddenAncestor else { return }
         view.window?.makeFirstResponder(terminalView)
     }
@@ -115,6 +126,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     /// Before the first start only: a running conversation stays what it is.
     func continueLast() {
         guard !hasStarted else { return }
+        if past != nil { return choose(.continueLast) }
         session = .continueLast
     }
 
@@ -124,18 +136,65 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         session = .copy(of: file)
     }
 
+    // MARK: What it begins with
+
+    /// The id of the conversation it has or is about to go on with.
+    var conversationID: String? {
+        if let file = record?.conversation { return file.deletingPathExtension().lastPathComponent }
+        return if case .resume(let id) = session { id } else { nil }
+    }
+
+    private func offer(_ found: [TranscriptHistory.Past]) {
+        let hadFocus = hasFocus
+        past = found
+        hasStarted = false
+        let page = ChatStartView(found) { [weak self] id in self?.choose(id.map { .resume($0) } ?? .new) }
+        startPage = page
+        host.isHidden = true
+        (host.superview as? NSStackView)?.insertArrangedSubview(page, at: 0)
+        if hadFocus { focus() }
+        onChange?()
+    }
+
+    private func leaveStartPage() {
+        past = nil
+        startPage?.removeFromSuperview()
+        startPage = nil
+        host.isHidden = false
+    }
+
+    func choose(_ session: ClaudeLaunch.Session) {
+        guard past != nil, !isShutDown else { return }
+        // Another tab went on with it in the meantime.
+        if case .resume(let id) = session, openElsewhere().contains(id) { return lookAgain() }
+        let hadFocus = hasFocus
+        leaveStartPage()
+        view.layoutSubtreeIfNeeded()
+        (self.session, isChosen, hasStarted) = (session, true, true)
+        start()
+        if hadFocus { focus() }
+    }
+
+    private func lookAgain() {
+        let hadFocus = hasFocus
+        leaveStartPage()
+        hasStarted = true
+        start()
+        if hadFocus { focus() }
+    }
+
     /// The file of its conversation, once something was said.
     var conversation: URL? { record?.conversation.flatMap { TranscriptHistory.hasMessage($0) ? $0 : nil } }
 
     private func startIfPossible() {
-        guard mayStart, !hasStarted, !isShutDown, isViewLoaded, view.window != nil, view.bounds.width >= 100, terminalView != nil else { return }
+        guard mayStart, !hasStarted, past == nil, !isShutDown, isViewLoaded, view.window != nil, view.bounds.width >= 100, terminalView != nil else { return }
         hasStarted = true
         start()
     }
 
     /// For a browser, also in a pane that was never open.
     func startUnseen() {
-        guard !hasStarted, !isShutDown, terminalView != nil else { return }
+        guard !hasStarted, past == nil, !isShutDown, terminalView != nil else { return }
         hasStarted = true
         start()
     }
@@ -148,6 +207,13 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
             switch result {
             case .success(let launch):
                 let launch = launch.using(account)
+                if session == .new, !isChosen, waiting.isEmpty {
+                    let found = await TranscriptHistory.all(configDirectory: launch.configDirectory, cwd: launch.folder)
+                    guard !isShutDown, self.terminalView === terminalView else { return }
+                    guard self.account?.id == account?.id else { return start() }
+                    let others = openElsewhere(), free = found.filter { !others.contains($0.id) }
+                    if !free.isEmpty, waiting.isEmpty { return offer(free) }
+                }
                 (terminalView as? ProjectTerminalView)?.folder = launch.folder
                 isReady = false
                 record?.end()
@@ -195,6 +261,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
 
     /// Into the input, as a paste: a line break does not send it.
     func paste(_ text: String) {
+        if past != nil { choose(.new) }
         if isReady { type(text) } else { waiting.append(text) }
     }
 
@@ -216,7 +283,11 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         terminalView = nil
         installTerminalView()
         // The conversation it had goes on.
-        if case .copy = session, conversation == nil {} else { session = .continueLast }
+        switch session {
+        case .copy where conversation == nil: break
+        case .resume: if let conversationID { session = .resume(conversationID) }
+        default: session = .continueLast
+        }
         start()
     }
 
@@ -230,6 +301,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     /// Releases the terminal; the caller hangs up Claude Code with the teardown, and escalates for what survives.
     func shutdown() -> [ProcessTeardown] {
         isShutDown = true
+        leaveStartPage()
         record?.end()
         guard let terminalView else { return [] }
         var teardowns: [ProcessTeardown] = []

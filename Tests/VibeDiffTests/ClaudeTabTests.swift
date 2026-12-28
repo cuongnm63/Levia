@@ -72,6 +72,52 @@ struct ClaudeTabTests {
         #expect(probe.controller.rightPane.chats.count == 1)
     }
 
+    /// Two earlier conversations of the project, the newer one first.
+    private func remember(_ probe: ClaudeProbe) throws -> [String] {
+        let root = probe.fixture.folder, path = root.withUnsafeFileSystemRepresentation { realpath($0!, nil) }.map { pointer in defer { free(pointer) }; return String(cString: pointer) } ?? root.path
+        let folder = root.appending(path: ".claude/projects/\(TranscriptHistory.folderName(for: path))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return try ["Tea", "Coffee"].enumerated().map { index, text in
+            let id = "aaaaaaaa-0000-4000-8000-00000000000\(index)", file = folder.appending(path: "\(id).jsonl")
+            let line: [String: Any] = ["type": "user", "uuid": id, "cwd": path, "message": ["role": "user", "content": text]]
+            try JSONSerialization.data(withJSONObject: line).write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: Double(-60 * index))], ofItemAtPath: file.path)
+            return id
+        }
+    }
+
+    @Test func aChatAsksWhichConversationGoesOn() async throws {
+        let probe = try ClaudeProbe(hidesPane: true)
+        defer { probe.tearDown() }
+        let ids = try remember(probe)
+        probe.controller.showSidePane(nil)
+        #expect(await waitUntil { probe.chat.past != nil })
+        #expect(probe.chat.past?.map(\.title) == ["Tea", "Coffee"] && probe.arguments == nil && !probe.chat.hasStarted)
+        let list = try #require(find(FilterListView.self, in: probe.chat.view))
+        #expect(list.shown.map(\.title) == ["New chat", "Tea", "Coffee"] && probe.chat.hasFocus)
+        list.onChoose(list.shown[2])
+        #expect(await waitUntil { probe.arguments == ["--resume", ids[1]] })
+        #expect(probe.chat.past == nil && probe.chat.hasFocus)
+
+        // What is open in one tab is not offered in the next.
+        probe.controller.newChat(nil)
+        #expect(await waitUntil { probe.chat.past?.map(\.title) == ["Tea"] })
+        // New Chat again means a new one.
+        probe.controller.newChat(nil)
+        #expect(await waitUntil { probe.arguments == [] })
+        #expect(probe.controller.rightPane.chats.count == 2)
+    }
+
+    @Test func codeForAChatThatAsksBeginsANewOne() async throws {
+        let probe = try ClaudeProbe(hidesPane: true)
+        defer { probe.tearDown() }
+        _ = try remember(probe)
+        probe.controller.showSidePane(nil)
+        #expect(await waitUntil { probe.chat.past != nil })
+        probe.chat.paste("@a.ts ")
+        #expect(await waitUntil { probe.arguments == [] && probe.input == "@a.ts " })
+    }
+
     @Test func codeAndFilesArePutInItsInput() async throws {
         let probe = try ClaudeProbe()
         defer { probe.tearDown() }

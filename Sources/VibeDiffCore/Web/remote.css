@@ -97,6 +97,7 @@ mark { color: inherit; border-radius: 3px; }
 #screen.fixed-size { overflow-x: auto; }
 #talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 0; font-size: 15.5px; line-height: 1.5; } .offline #talk { opacity: .5; }
 #talk .empty { padding: 30vh 24px 0; font-size: 15px; }
+#past { list-style: none; padding: 0; margin: 0 -16px 14px; } #past .icon { color: var(--accent); flex: none; }
 #messages > div, #pending > div { margin-bottom: 14px; overflow-wrap: anywhere; }
 .you p { background: var(--raised); border-radius: 0 8px 8px 0; box-shadow: inset 2px 0 var(--accent); padding: 9px 12px 9px 13px; white-space: pre-wrap; } .you small { display: block; color: var(--soft); font-size: 13px; }
 #pending .you:not(.done) { opacity: .6; }

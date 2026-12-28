@@ -106,6 +106,12 @@ final class RemoteSession {
         case "newChat":
             let chat = try shown().rightPane.addChat(continuingLast: message["continues"] == .bool(true))
             return .string(Self.id(chat))
+        case "begin":
+            let chat = try chat(message), id = message["resume"]?.stringValue
+            guard let past = chat.past else { return .null }
+            if let id { guard past.contains(where: { $0.id == id }) else { throw Problem(text: "This conversation is not in the list any more.") } }
+            chat.choose(id.map { .resume($0) } ?? .new)
+            return .null
         case "accounts": return try await accounts(message)
         case "accountChange":
             let (window, chat, account) = try chosen(message), change = window.change(of: chat, to: account)
@@ -144,6 +150,12 @@ final class RemoteSession {
             let paths = try names.map { name in
                 guard let path = pictures.path(of: name.stringValue ?? "") else { throw Problem(text: "A picture is not on the Mac any more. Add it again.") }
                 return path
+            }
+            // A message is a new chat, too.
+            if let chat = tab as? ClaudeTab {
+                chat.choose(.new)
+                for _ in 0..<200 where !chat.isReady && chat.problem == nil { try await Task.sleep(for: .milliseconds(100)) }
+                guard chat === tab else { throw Problem(text: "It was closed on the Mac.") }
             }
             return .bool(try await submit(message["text"]?.stringValue ?? "", pictures: paths))
         case "picture":
@@ -444,6 +456,9 @@ final class RemoteSession {
                 let panel = asked == nil ? ChatPanel(rows: screen) : nil
                 let isWorking = chat.isRunning && asked == nil && panel == nil && !next.isInterrupted && (record?.isWorking == true || screen.contains { $0.contains("esc to interrupt") })
                 var state: [String: JSONValue] = ["isWorking": .bool(isWorking), "isStarting": .bool(!chat.isRunning && chat.problem == nil)]
+                if let past = chat.past {
+                    state["past"] = .list(past) { .object(["id": .string($0.id), "title": .string($0.title), "date": .date($0.date), "branch": .string($0.branch)]) }
+                }
                 if let question { state["question"] = Self.value(question.value, question.number) }
                 if let panel { state["panel"] = .string(panel.rows.joined(separator: "\n")) }
                 if isNew || last != .object(state) {
