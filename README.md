@@ -87,6 +87,8 @@ There is no password: the phone makes a key of its own that cannot leave it, and
 
 The connection is encrypted between the phone and the Mac, also where Tailscale has to pass it on, and nothing at home has to be opened. Only the devices in your Tailscale account reach the page at all. VibeDiff uses `tailscale serve`, never `funnel`, which would open it to everybody. Tailscale knows your devices and could add one to your network, but that one would still not be paired.
 
+A chat is shown as messages, with Claude's questions as buttons, and leaves the terminal on the Mac as wide as it is. For the menus of commands such as `/config`, choose Show Claude Code's Terminal with +.
+
 A paired phone can do almost as much as somebody at the Mac. Terminals can be turned off by themselves, but Claude Code can still run what you allow it to.
 
 The Mac has to be awake. VibeDiff keeps it from falling asleep by itself, but not when its lid closes.

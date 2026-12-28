@@ -797,6 +797,9 @@ function draw(next) {
     line.remove()
     screen.lines.delete(number)
   }
+  // As tall as on the Mac, it ends in empty rows.
+  let isEmpty = isChat
+  for (const line of [...box.children].reverse()) line.hidden = isEmpty = isEmpty && !line.textContent.trim()
   const cursor = $("cursor"), line = screen.lines.get(next.cursor[0]), one = shownTab()
   // Claude Code draws its own.
   cursor.hidden = !line || !one || one.isChat

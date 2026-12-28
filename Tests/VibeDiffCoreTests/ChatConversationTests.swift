@@ -1,0 +1,142 @@
+import Foundation
+import Testing
+import VibeDiffTestSupport
+@testable import VibeDiffCore
+
+struct ChatConversationTests {
+    private let folder = try! TemporaryFolder()
+    private var file: URL { folder.url.appending(path: "a.jsonl") }
+
+    private func page(_ lines: TranscriptLines) throws -> [JSONValue] {
+        try (lines.data + Data("\n".utf8)).write(to: file)
+        var conversation = ChatConversation(root: URL(filePath: "/shop"))
+        let isNew = conversation.read(file)
+        #expect(isNew)
+        return conversation.page()
+    }
+
+    private func texts(_ items: [JSONValue]) -> [String] {
+        items.map { item in
+            if let text = item["text"]?.stringValue { return text }
+            guard case .array(let blocks)? = item["blocks"], case .array(let pieces)? = blocks.first?["text"] else { return "" }
+            return pieces.compactMap(\.stringValue).joined()
+        }
+    }
+
+    private func call(_ id: String, _ name: String, _ input: [String: Any], parent: String, message: String = "m") -> [String: Any] {
+        ["type": "assistant", "uuid": "a\(id)", "parentUuid": parent, "message": ["id": message, "role": "assistant", "content": [["type": "tool_use", "id": id, "name": name, "input": input]]]]
+    }
+
+    private func result(_ id: String, isError: Bool = false) -> [String: Any] {
+        ["type": "user", "uuid": "r\(id)", "parentUuid": "a\(id)", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id, "content": "x", "is_error": isError]]]]
+    }
+
+    @Test func aFileIsReadAsItGrows() throws {
+        var lines = TranscriptLines()
+        lines.add("user", "Hello")
+        try (lines.data + Data("\n{\"type\":\"assis".utf8)).write(to: file)
+        var conversation = ChatConversation(root: URL(filePath: "/shop"))
+        let first = conversation.read(file), again = conversation.read(file)
+        #expect(first && !again)
+        #expect(texts(conversation.page()) == ["Hello"])
+        lines.add("assistant", "Hi **you**")
+        try (lines.data + Data("\n".utf8)).write(to: file)
+        let more = conversation.read(file)
+        #expect(more)
+        #expect(texts(conversation.page()) == ["Hello", "Hi "])
+        let other = conversation.read(nil)
+        #expect(other && conversation.page().isEmpty)
+    }
+
+    @Test func callsMadeAtOnceStayTogether() throws {
+        var lines = TranscriptLines()
+        lines.add("user", "Go", uuid: "u")
+        lines.raw(call("1", "Read", ["file_path": "/shop/a.ts"], parent: "u"))
+        lines.raw(call("2", "Bash", ["command": "npm test\nx"], parent: "a1"))
+        lines.raw(call("3", "Edit", ["file_path": "/shop/src/b.ts"], parent: "a2"))
+        lines.raw(result("1"))
+        lines.raw(result("2", isError: true))
+        let open = try page(lines)
+        #expect(texts(open) == ["Go", "Read 1 file, ran 1 command, edited 1 file"])
+        guard case .array(let calls)? = open.last?["calls"] else { return }
+        #expect(calls.map { $0["state"]?.stringValue } == ["done", "failed", "open"])
+        #expect(calls.map { $0["title"]?.stringValue } == ["Read a.ts", "npm test", "Edit src/b.ts"])
+        #expect(calls.map { $0["path"]?.stringValue } == [nil, nil, "src/b.ts"])
+        lines.add("assistant", "Done", parent: "r1")
+        #expect(try texts(page(lines)) == ["Go", "Read 1 file, ran 1 command, edited 1 file", "Done"])
+    }
+
+    @Test func whatWasTakenBackIsNotShown() throws {
+        var lines = TranscriptLines()
+        lines.add("user", "One", uuid: "1")
+        lines.add("assistant", "First", uuid: "2")
+        lines.add("user", "Two", uuid: "3")
+        lines.add("user", "Three", uuid: "4", parent: "2")
+        lines.add("user", "Aside", parent: "4", extra: ["isSidechain": true])
+        lines.add("user", "Hidden", uuid: "5", parent: "4", extra: ["isMeta": true])
+        #expect(try texts(page(lines)) == ["One", "First", "Three"])
+    }
+
+    @Test func whatClaudeCodePutsAroundATextIsLeftOut() {
+        #expect(ChatConversation.typed("<command-name>/review</command-name><command-args>a b</command-args>", images: 0) == [.you("/review a b", images: 0)])
+        #expect(ChatConversation.typed("<system-reminder>x</system-reminder>Hi", images: 1) == [.you("Hi", images: 1)])
+        #expect(ChatConversation.typed("<local-command-stdout>\u{1B}[1mSet\u{1B}[22m</local-command-stdout>", images: 0) == [.note("Set", isProblem: false)])
+        #expect(ChatConversation.typed("<task-notification>x</task-notification>", images: 0).isEmpty)
+    }
+
+    @Test func anInterruptionEndsTheWork() throws {
+        var lines = TranscriptLines()
+        lines.add("user", "Go")
+        lines.add("user", "[Request interrupted by user]")
+        try (lines.data + Data("\n".utf8)).write(to: file)
+        var conversation = ChatConversation(root: URL(filePath: "/shop"))
+        _ = conversation.read(file)
+        #expect(conversation.isInterrupted && texts(conversation.page()) == ["Go", "Interrupted"])
+    }
+
+    @Test func aQuestionIsFoundOnTheScreen() throws {
+        let rule = String(repeating: "\u{2500}", count: 40)
+        let rows = ["old text", rule, " Bash command", "", "   npm test", " Do you want to proceed?", " ❯ 1. Yes", "   2. Yes, and don't ask again for", "      npm test", "   3. No (esc)", "", " Esc to cancel", ""]
+        let question = try #require(ChatQuestion(rows: rows))
+        #expect(question.text == [" Bash command", "", "   npm test", " Do you want to proceed?"])
+        #expect(question.answers.map(\.title) == ["Yes", "Yes, and don't ask again for", "No (esc)"])
+        #expect(question.answers[1].detail == "npm test" && question.free == nil)
+        var moved = rows
+        moved[6] = "   1. Yes"
+        moved[9] = " ❯ 3. No (esc)"
+        #expect(ChatQuestion(rows: moved) == question)
+    }
+
+    @Test func aListThatIsTypedIsNoQuestion() {
+        let rule = String(repeating: "\u{2500}", count: 40)
+        #expect(ChatQuestion(rows: [rule, "❯ 1. one", "  2. two", rule, "  ? for shortcuts"]) == nil)
+        #expect(ChatQuestion(rows: [rule, "❯ 1. one", "  2. two", rule, "  esc to interrupt"]) == nil)
+        #expect(ChatQuestion(rows: ["1. one", "2. two", "Press esc"]) == nil)
+    }
+
+    @Test func theHooksSayWhichConversationItIs() async throws {
+        let record = ChatRecord(in: folder.url.appending(path: "it's here"))
+        record.begin()
+        defer { record.end() }
+        #expect(record.conversation == nil && !record.isWorking)
+        let given = try #require(record.arguments.last), hooks = try JSONDecoder().decode(JSONValue.self, from: Data(given.utf8))["hooks"]
+        func run(_ name: String) throws -> Data {
+            guard case .array(let groups)? = hooks?[name], case .array(let all)? = groups.first?["hooks"], let command = all.first?["command"]?.stringValue else { return Data("missing".utf8) }
+            let process = Process(), input = Pipe(), output = Pipe()
+            process.executableURL = URL(filePath: "/bin/sh")
+            process.arguments = ["-c", command]
+            (process.standardInput, process.standardOutput, process.standardError) = (input, output, output)
+            try process.run()
+            input.fileHandleForWriting.write(Data(#"{"transcript_path":"/c/projects/a/b.jsonl","source":"startup"}"#.utf8))
+            try input.fileHandleForWriting.close()
+            process.waitUntilExit()
+            return output.fileHandleForReading.readDataToEndOfFile()
+        }
+        #expect(try run("SessionStart").isEmpty)
+        #expect(record.conversation?.path == "/c/projects/a/b.jsonl")
+        #expect(try run("UserPromptSubmit").isEmpty && record.isWorking)
+        #expect(try run("Stop").isEmpty && !record.isWorking)
+        ChatRecord.clean(record.folder.deletingLastPathComponent())
+        #expect(record.conversation != nil)
+    }
+}

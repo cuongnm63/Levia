@@ -57,6 +57,10 @@ What stays: who controls the server or the domain can get a certificate of their
 
 - The browser does not get the bytes. The Mac already has the screen in SwiftTerm, so it sends rows with their colors, only those that changed, and the browser draws them. So a page that connects again shows the truth at once, and the page needs no library.
 - One process has one size. A terminal that is open in a browser has the width of the browser; it gets back the size of its pane when the browser leaves it, or with a click in it on the Mac.
+- **A chat is messages, not a picture of its terminal** (2026-12-28). Its terminal keeps the size it has on the Mac, whatever the phone shows; `Show Claude Code's Terminal` shows it as wide as it is there, for menus that messages cannot show.
+- The messages come from Claude Code's own file of the conversation, read while it grows, only its last 4 MB. Which file that is, and whether Claude is working, say three hooks (`ChatRecord`) that every chat gets with `--settings`, for this run only and besides the user's own: guessing by the newest file would mix up two tabs, `/clear` and `/resume`. They write into a folder of the app and nothing to their output.
+- The format of the file is internal to Claude Code. What cannot be read is left out, and the terminal still shows it.
+- A question is read from the screen, because the file does not have it: numbered answers, one of them marked, and below them how to leave with Esc. The page shows them as buttons. An answer names the question that was shown, and the Mac looks at the screen again before it types the number.
 - **Send must never answer a question of Claude Code.** The text is pasted, and Return follows only when the terminal shows it. Otherwise nothing is sent and the page says so. The keys below the text go through as they are.
 
 ## Changes
