@@ -67,7 +67,8 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Holds several chats at once, a tab each, each with its own `claude`, so one can work while you write in another. When Claude Code ends, Start Again continues its conversation.
 - Uses another Claude account for each project if you like: the button beside the tabs of the chats lists them with the email of each login, chooses one for the project, and adds, renames and removes them. Before it switches it asks: the conversation can go on with the other account, as a copy, while the original stays where it was, or a new chat begins. The phone has the same button and asks the same. Each account has a config folder of its own, such as `~/.claude-work`. Folders like that which your terminal already uses are found by themselves, `~/.claude` as Main, and a project begins with the one it has conversations in.
 - Uses the Claude Code that is installed, so a new chat always has its latest version; a chat that is open keeps the one it began with.
-- Continues the last conversation of the project (File › Continue Last Conversation, which starts `claude --continue`), or any earlier one with Claude Code's `/resume`.
+- Lists the earlier conversations of the project when you open a chat, to go on with one of them or begin a new one; typing searches them. File › Continue Last Conversation takes the last one, which starts `claude --continue`.
+- Notifies you when Claude asks something, or is done after 30 seconds or more, unless you are looking at that chat. VibeDiff › Notify When Claude Asks or Is Done turns it off.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
 - Opens your projects on your phone, or in a browser on another computer, through Tailscale, a Cloudflare Tunnel or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. The projects can be searched there and are in the same groups as on the Mac, and code can fill the screen sideways. See [Remote access](#remote-access).
 - Follows the light or dark appearance of macOS. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
@@ -96,6 +97,8 @@ A chat is shown as messages: what Claude did as a line for each step, with what 
 At the top right of a chat is its account with how much of its plan is used, for 5 hours and for 7 days. A tap lists all accounts with their limits, and when these begin again. The numbers need a Claude subscription, and can be up to 5 minutes old.
 
 A paired phone can do almost as much as somebody at the Mac. Terminals and scripts can be turned off by themselves, but Claude Code can still run what you allow it to.
+
+The phone can notify you too when Claude asks or is done, also while the page is closed: open the menu of the list of projects and choose Turn on notifications. They go through the push service of the phone's browser, such as Apple's. It learns when one is sent; the text is encrypted, and names no more than the project.
 
 The Mac has to be awake. VibeDiff keeps it from falling asleep by itself, but not when its lid closes.
 
