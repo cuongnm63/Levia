@@ -218,6 +218,32 @@ struct RemoteTests {
         tunnel.stop()
     }
 
+    @Test func whatIsSentIsPacked() throws {
+        let long = Data(String(repeating: "giỏ hàng ", count: 9000).utf8), hello = Data([0xF2, 0x48, 0xCD, 0xC9, 0xC9, 0x07, 0x00])
+        for data in [long, Data(), Data("a".utf8), Data((0..<70_000).map { _ in UInt8.random(in: 0...255) })] {
+            let small = try #require(Deflate.message(data))
+            #expect(Deflate.unpack(message: small, limit: 1 << 20) == data)
+        }
+        #expect(try #require(Deflate.message(long)).count < long.count / 20)
+        // The example of RFC 7692.
+        #expect(Deflate.unpack(message: hello, limit: 5) == Data("Hello".utf8) && Deflate.unpack(message: hello, limit: 4) == nil)
+        #expect(Deflate.unpack(message: Data([0xFF, 0xFF, 0xFF]), limit: 100) == nil)
+        #expect(Deflate.unpack(message: try #require(Deflate.message(Data(count: 5 << 20))), limit: 4 << 20) == nil)
+
+        func request(_ line: String) throws -> WebRequest { try #require(WebRequest(head: Data("GET / HTTP/1.1\r\n\(line)".utf8))) }
+        #expect(try request("Sec-WebSocket-Extensions: permessage-deflate; client_max_window_bits").packsMessages)
+        #expect(try !request("Sec-WebSocket-Extensions: permessage-deflate; server_max_window_bits=10").packsMessages && !request("Host: a").packsMessages)
+        let page = try #require(WebPage.file("/remote.js")), packed = page.packed(for: try request("Accept-Encoding: gzip, deflate, br"))
+        #expect(packed.body.starts(with: [0x1F, 0x8B]) && packed.body.count < page.body.count / 2 && packed.headers.contains { $0 == ("Content-Encoding", "gzip") })
+        for line in ["Accept-Encoding: gzip;q=0, br", "Host: a"] { #expect(page.packed(for: try request(line)).body == page.body) }
+        #expect(WebPage.file("/remote.png")?.packed(for: try request("Accept-Encoding: gzip")).headers.contains { $0.0 == "Content-Encoding" } == false)
+
+        var bytes = Data([0xC1, 0x87, 0, 0, 0, 0]) + hello
+        var same = bytes
+        #expect(throws: WebFrame.Broken.self) { try WebFrame.take(from: &same) }
+        #expect(try WebFrame.take(from: &bytes, mayBePacked: true) == WebFrame(isPacked: true, code: .text, payload: hello))
+    }
+
     @Test func theServerAnswersAndASocketTalksBack() async throws {
         let server = try WebServer(port: 0) { request in
             guard request.path == "/socket" else { return .response(WebResponse(200, Data(request.body.reversed()))) }
@@ -230,6 +256,9 @@ struct RemoteTests {
         request.httpBody = Data("abc".utf8)
         let (data, _) = try await URLSession.shared.data(for: request)
         #expect(String(decoding: data, as: UTF8.self) == "cba")
+        request.httpBody = Data(String(repeating: "abc", count: 9000).utf8)
+        let (much, answer) = try await URLSession.shared.data(for: request)
+        #expect(much.count == 27_000 && much.starts(with: Data("cba".utf8)) && (answer as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Encoding") == "gzip")
         let task = URLSession.shared.webSocketTask(with: try #require(URL(string: "ws://127.0.0.1:\(port)/socket")))
         task.resume()
         defer { task.cancel() }

@@ -101,6 +101,7 @@ Run `make test` before every commit. `Tests/VibeDiffTests/RealRepoChecks.swift` 
 - The colors of the page are the variables at the top of `remote.css`, for dark and light: use only those. Its texts are in sentence case. Nothing that can be tapped may be made anew while a finger is on it.
 - The outcome of a step (`ChatConversation.Outcome`) is read from `toolUseResult`, which Claude Code documents nowhere: whatever is missing there is just not shown.
 - A new place of the page is an entry in `stacks`, with a `key` and a `fill`. With 900 points of width three columns show the list, what was opened from it and the chat: try both.
+- What goes to the page is packed (`Deflate`): its files with gzip, messages of its socket from 512 bytes on with `permessage-deflate`, each for itself, so nothing is kept for a page between them. Neither Tailscale nor Cloudflare does it for us.
 - A push from the page does only what the page showed (`plan`), and never a forced one.
 - Text for a chat is followed by Return only when the terminal shows it: a question of Claude Code would take it for a yes.
 - A chat is messages on the page (`ChatConversation`), and its terminal keeps the size it has on the Mac. An answer to a question names the one that was shown, and is typed only while that is still on the screen (`answerQuestion`).

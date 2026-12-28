@@ -55,6 +55,20 @@ public struct WebRequest: Equatable, Sendable {
         guard method == "GET", headers["upgrade"]?.lowercased() == "websocket", headers["sec-websocket-version"] == "13" else { return nil }
         return headers["sec-websocket-key"]
     }
+
+    /// Whether the messages of the socket may be packed (RFC 7692). An offer that asks for a smaller window is passed over.
+    var packsMessages: Bool {
+        (headers["sec-websocket-extensions"] ?? "").split(separator: ",").contains { offer in
+            let words = offer.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            return words.first == "permessage-deflate" && words.dropFirst().allSatisfy {
+                ["server_no_context_takeover", "client_no_context_takeover", "client_max_window_bits"].contains($0) || $0.hasPrefix("client_max_window_bits=")
+            }
+        }
+    }
+
+    var takesGzip: Bool {
+        (headers["accept-encoding"] ?? "").lowercased().split(separator: ",").contains { $0.trimmingCharacters(in: .whitespaces).wholeMatch(of: /gzip(\s*;\s*q=(1(\.0*)?|0\.\d*[1-9]\d*))?/) != nil }
+    }
 }
 
 public struct WebResponse: Sendable {
@@ -82,15 +96,29 @@ public struct WebResponse: Sendable {
         ("Cross-Origin-Opener-Policy", "same-origin"), ("Cross-Origin-Resource-Policy", "same-origin"), ("Cache-Control", "no-store, no-transform"),
     ]
 
+    /// Text gets much smaller; a picture is packed already.
+    func packed(for request: WebRequest) -> WebResponse {
+        let type = headers.first { $0.0 == "Content-Type" }?.1 ?? ""
+        guard body.count >= Deflate.least, type.hasPrefix("text/") || type.hasPrefix("application/") else { return self }
+        var packed = self
+        packed.headers.append(("Vary", "Accept-Encoding"))
+        guard request.takesGzip, let small = Deflate.gzip(body), small.count < body.count else { return packed }
+        packed.body = small
+        packed.headers.append(("Content-Encoding", "gzip"))
+        return packed
+    }
+
     func data(closes: Bool) -> Data {
         var head = "HTTP/1.1 \(status) \(Self.names[status] ?? "Status")\r\n"
         for (name, value) in Self.guards + headers + [("Content-Length", "\(body.count)"), ("Connection", closes ? "close" : "keep-alive")] { head += "\(name): \(value)\r\n" }
         return Data((head + "\r\n").utf8) + body
     }
 
-    static func upgrade(key: String) -> Data {
+    static func upgrade(key: String, packs: Bool = false) -> Data {
+        // Each message for itself: what was said before would have to be kept for every page.
+        let extensions = packs ? "Sec-WebSocket-Extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover\r\n" : ""
         let accept = Data(Insecure.SHA1.hash(data: Data((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8))).base64EncodedString()
-        return Data("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(accept)\r\n\r\n".utf8)
+        return Data("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(accept)\r\n\(extensions)\r\n".utf8)
     }
 }
 
@@ -102,15 +130,18 @@ struct WebFrame: Equatable {
     static let longest = 4 << 20
 
     var isLast = true
+    /// Said by the first frame of a message for all of them.
+    var isPacked = false
     var code: Code
     var payload: Data
 
     /// Takes the first whole frame off `buffer`; nil when more bytes are needed.
-    static func take(from buffer: inout Data) throws -> WebFrame? {
+    static func take(from buffer: inout Data, mayBePacked: Bool = false) throws -> WebFrame? {
         let bytes = buffer.prefix(14).map { $0 }
         guard bytes.count >= 2 else { return nil }
-        // Browsers always mask, and nothing here uses extensions.
-        guard bytes[0] & 0x70 == 0, let code = Code(rawValue: bytes[0] & 0x0F), bytes[1] & 0x80 != 0 else { throw Broken() }
+        // Browsers always mask.
+        let isPacked = bytes[0] & 0x40 != 0
+        guard bytes[0] & 0x30 == 0, let code = Code(rawValue: bytes[0] & 0x0F), bytes[1] & 0x80 != 0, !isPacked || mayBePacked && [.text, .binary].contains(code) else { throw Broken() }
         var length = Int(bytes[1] & 0x7F), start = 2
         if length >= 126 {
             let count = length == 126 ? 2 : 8
@@ -126,12 +157,12 @@ struct WebFrame: Equatable {
         var payload = Data(buffer[first..<(first + length)])
         payload.withUnsafeMutableBytes { bytes in for index in bytes.indices { bytes[index] ^= mask[index & 3] } }
         buffer = Data(buffer[(first + length)...])
-        return WebFrame(isLast: isLast, code: code, payload: payload)
+        return WebFrame(isLast: isLast, isPacked: isPacked, code: code, payload: payload)
     }
 
     /// As a server sends it, without a mask.
     var data: Data {
-        var data = Data([(isLast ? 0x80 : 0) | code.rawValue])
+        var data = Data([(isLast ? 0x80 : 0) | (isPacked ? 0x40 : 0) | code.rawValue])
         switch payload.count {
         case ..<126: data.append(UInt8(payload.count))
         case ..<65536: data.append(contentsOf: [126, UInt8(payload.count >> 8), UInt8(payload.count & 255)])

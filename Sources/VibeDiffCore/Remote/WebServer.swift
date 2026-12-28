@@ -79,10 +79,11 @@ public final class WebServer: Sendable {
             switch await handler(request) {
             case .response(let response):
                 let closes = request.headers["connection"]?.lowercased() == "close"
-                guard (try? await connection.sendAll(response.data(closes: closes))) != nil, !closes else { return }
+                guard (try? await connection.sendAll(response.packed(for: request).data(closes: closes))) != nil, !closes else { return }
             case .socket(let work):
-                guard let key = request.webSocketKey, (try? await connection.sendAll(WebResponse.upgrade(key: key))) != nil else { return }
-                let socket = WebSocket(stream)
+                let packs = request.packsMessages
+                guard let key = request.webSocketKey, (try? await connection.sendAll(WebResponse.upgrade(key: key, packs: packs))) != nil else { return }
+                let socket = WebSocket(stream, packs: packs)
                 await work(socket)
                 await socket.close()
                 return
@@ -149,9 +150,10 @@ public final class WebSocket: Sendable {
     static let silence: Duration = .seconds(60)
 
     private let stream: WebStream
+    private let packs: Bool
     private let lastSign = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
 
-    init(_ stream: WebStream) { self.stream = stream }
+    init(_ stream: WebStream, packs: Bool) { (self.stream, self.packs) = (stream, packs) }
 
     /// nil when the browser is gone. For one reader only.
     public func receive() async -> Data? {
@@ -162,10 +164,10 @@ public final class WebSocket: Sendable {
             }
         }
         defer { watch.cancel() }
-        var message = Data(), isOpen = false
+        var message = Data(), isOpen = false, isPacked = false
         while true {
             let next: WebFrame?
-            do { next = try WebFrame.take(from: &stream.buffer) } catch { return nil }
+            do { next = try WebFrame.take(from: &stream.buffer, mayBePacked: packs) } catch { return nil }
             guard let frame = next else {
                 guard await stream.read() else { return nil }
                 lastSign.withLock { $0 = .now }
@@ -177,16 +179,22 @@ public final class WebSocket: Sendable {
             case .close: return nil
             case .text, .binary, .more:
                 guard (frame.code == .more) == isOpen, message.count + frame.payload.count <= WebFrame.longest else { return nil }
+                if !isOpen { isPacked = frame.isPacked }
                 message.append(frame.payload)
                 isOpen = !frame.isLast
-                if frame.isLast { return message }
+                if frame.isLast { return isPacked ? Deflate.unpack(message: message, limit: WebFrame.longest) : message }
             }
         }
     }
 
     /// Returns when the system took it, so whoever sends a lot goes no faster than the browser reads.
     @discardableResult
-    public func send(_ text: Data) async -> Bool { await send(WebFrame(code: .text, payload: text)) }
+    public func send(_ text: Data) async -> Bool {
+        if packs, text.count >= Deflate.least, let small = Deflate.message(text), small.count < text.count {
+            return await send(WebFrame(isPacked: true, code: .text, payload: small))
+        }
+        return await send(WebFrame(code: .text, payload: text))
+    }
 
     @discardableResult
     private func send(_ frame: WebFrame) async -> Bool { (try? await stream.connection.sendAll(frame.data)) != nil }
