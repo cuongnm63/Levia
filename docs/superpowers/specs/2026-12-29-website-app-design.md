@@ -1,0 +1,39 @@
+# The website, built like the app
+
+Decided on 29 December 2026. Lines marked (call) were decided while building and can be changed.
+
+## Why
+
+- About forty pages of similar apps were looked at: those that run coding agents, editors, git and diff tools, and a few well-known pages of Mac apps. Nearly all are dark, say in one line that they run many agents, and show a download button above a window that is cut off at the bottom.
+- The ones that stay in mind do one thing differently: very large type with a phone beside it, a single moving object, a page that shows the product on itself, a strong color.
+- None of them talks about reading what the agent wrote, and none about being light. Both are why VibeDiff exists.
+
+## Approaches
+
+Five were drawn, each as a first screen and as a whole page.
+
+1. The headline is a diff: "You write the code" becomes "You read the code", and every part below is such a pair of lines. Fewest words, easiest to build.
+2. The page is the app: three panes, its parts as files, the chat telling about them. It shows the product by being it. It is the most work, and a visitor has to see at once what it is.
+3. A centered headline above a window that plays by itself: what the best pages of the kind do, and the least different.
+4. A poster on the pink of the icon, with black type.
+5. The page as a git log, a commit for each part.
+
+The owner chose 2, and asked that every button can be clicked and moves.
+
+## What was built
+
+- Seven files: read, light, accounts, pull-requests, issues, phone, install. They scroll as one list in the middle pane, as the app shows all changes at once. So links work without JavaScript, and a narrow window gets an ordinary page.
+- The headline of the first file is there in the first tenth of a second. The rest of the start is written around it by the chat in about four seconds, and any key, click or scroll ends it. `+` beside the chat plays it again. (call)
+- The chat tells about the file on screen, takes typed questions about VibeDiff, and gets what Ask Claude and Send to Claude put in its input, as in the app. It speaks about VibeDiff in the third person: it is the page, not Claude. The disclaimer stays at the end.
+- "Download VibeDiff for macOS?" looks like a question of Claude Code beside the code, and like the buttons of the phone page below 1000 pixels.
+- A checkbox means read. Reading a file ticks it, and when all seven are ticked the question comes back. (call)
+- The panes of a pull request and of an issue are pictures of the real window, cut to the pane, 780 points wide. At 1440 points the middle pane has that width, so they stand there at their own size. A click shows any picture larger. (call)
+- The changes of `cart.ts` are drawn in HTML: one column or side by side, and the unchanged lines open with a click.
+- Nothing looks like a control without being one. Without JavaScript, what needs it is not drawn.
+- The measured figures are those of the README.
+
+## Not done
+
+- No release notes on the page: Releases leads to GitHub.
+- The figures were not measured again with the window as it is since its header got tabs.
+- The clicks were checked with a script that drives a browser; it is not in the repository.

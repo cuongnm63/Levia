@@ -3,200 +3,428 @@
   const root = document.documentElement;
   const $ = (q, el = document) => el.querySelector(q);
   const $$ = (q, el = document) => [...el.querySelectorAll(q)];
+  const wide = matchMedia("(min-width: 1000px)");
   const moves = root.classList.contains("anim");
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  const again = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
 
-  // Accounts
-  const pick = $(".pick"), rows = $$("[role=radio]", pick), acct = $(".acct");
-  let touched = false;
-  function choose(i, focus) {
-    rows.forEach((row, k) => { row.setAttribute("aria-checked", k === i); row.tabIndex = k === i ? 0 : -1; });
-    pick.style.setProperty("--i", i);
-    const badge = $(".badge", acct);
-    badge.className = "badge " + rows[i].dataset.kind;
-    badge.textContent = rows[i].dataset.letter;
-    $("b", acct).textContent = $(".name", rows[i]).textContent;
-    acct.classList.remove("swap"); void acct.offsetWidth; acct.classList.add("swap");
-    if (focus) rows[i].focus();
+  const code = $("#code"), files = $$(".file"), ids = files.map((file) => file.id);
+  const rows = $$(".files li"), boxes = rows.map((row) => $("input", row)), all = $("#all");
+  const strip = $(".ft"), fileTabs = $$("a", strip), tabBar = $(".tabs"), tabs = $$("a[data-for]", tabBar);
+  const chat = $("#chat"), term = $("#term"), ask = $("#ask"), form = $("#say"), input = $("#input"), ghost = $("#ghost"), chips = $("#chips");
+  const next = $("#next"), asksButton = $("#asks"), acct = $("#acct"), diff = $("#diff");
+  const count = $("#count"), badge = $("#badge");
+  const download = $("[data-dl]").href, first = term.innerHTML, firstChips = chips.innerHTML;
+  let current = -1, told = new Set([0]), token = 0, playing = false, allRead = false, dwell = 0;
+
+  // Which file is on screen
+
+  function slide(bar, el) {
+    const ind = $(".ind", bar);
+    if (!el || !el.offsetWidth) { ind.style.opacity = 0; return; }
+    ind.style.width = el.offsetWidth + "px";
+    ind.style.transform = `translateX(${el.offsetLeft}px)`;
+    ind.style.opacity = 1;
   }
-  rows.forEach((row, i) => {
-    row.addEventListener("click", () => { touched = true; choose(i); });
-    row.addEventListener("keydown", (e) => {
-      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault(); touched = true;
-      choose((i + step + rows.length) % rows.length, true);
-    });
+
+  function place() {
+    slide(strip, fileTabs[current]);
+    slide(tabBar, tabs.find((tab) => tab.classList.contains("on")));
+  }
+
+  function show(i) {
+    if (i === current || i < 0) return;
+    current = i;
+    rows.forEach((row, k) => row.classList.toggle("on", k === i));
+    fileTabs.forEach((tab, k) => tab.classList.toggle("on", k === i));
+    tabs.forEach((tab) => tab.classList.toggle("on", tab.dataset.for.split(" ").includes(ids[i])));
+    place();
+    $("#pos").textContent = `${i + 1}/${ids.length}`;
+    strip.scrollTo({ left: fileTabs[i].offsetLeft - (strip.clientWidth - fileTabs[i].offsetWidth) / 2 });
+    const last = i === ids.length - 1;
+    next.href = last ? download : "#" + ids[i + 1];
+    next.toggleAttribute("data-dl", last);
+    $("span", next).textContent = last ? "Download for macOS" : "Next file";
+    $("code", next).textContent = last ? "" : ids[i + 1] + ".md";
+    again(next, "swap");
+    clearTimeout(dwell);
+    dwell = setTimeout(() => {
+      if (playing) return;
+      read(i);
+      if (wide.matches) tell(i);
+    }, 650);
+  }
+
+  function go(id) {
+    document.getElementById(id).scrollIntoView({ behavior: moves ? "smooth" : "auto", block: "start" });
+    history.replaceState(null, "", "#" + id);
+  }
+
+  // What was read
+
+  function tally() {
+    const n = boxes.filter((box) => box.checked).length;
+    all.checked = n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+    $("#readn").textContent = `${n} of ${boxes.length} read`;
+    if (n < boxes.length || allRead) return;
+    allRead = true;
+    line("m sys").textContent = `All ${n} read. Your turn.`;
+    asking(true);
+    again($("[data-dl]", $(".commit")), "pulse");
+  }
+
+  function read(i) {
+    if (boxes[i].checked) return;
+    boxes[i].checked = true;
+    tally();
+  }
+
+  boxes.forEach((box) => box.addEventListener("change", tally));
+  all.addEventListener("change", () => {
+    boxes.forEach((box) => { box.checked = all.checked; });
+    tally();
   });
 
-  // Resolve and Reopen
-  const resolve = $(".resolve"), resolved = $(".file .tag");
-  resolve.addEventListener("click", () => {
-    resolved.hidden = !resolved.hidden;
-    resolve.textContent = resolved.hidden ? "Resolve" : "Reopen";
+  // The chat
+
+  const stick = () => { term.scrollTop = term.scrollHeight; };
+
+  function line(kind) {
+    const p = document.createElement("p"), words = document.createElement("span");
+    const mark = document.createElement(kind === "you" ? "span" : "i");
+    p.className = kind;
+    mark.textContent = kind === "you" ? ">" : "\u23FA";
+    if (kind !== "you") mark.className = "dot";
+    p.append(mark, " ", words);
+    term.append(p);
+    stick();
+    return words;
+  }
+
+  async function fill(words, text, pace, my, byLetter) {
+    if (moves && my === token) {
+      const parts = byLetter ? [...text] : text.match(/\S+\s*/g);
+      let shown = "";
+      words.classList.add("caret");
+      for (const part of parts) {
+        if (my !== token) break;
+        shown += part;
+        words.textContent = shown;
+        stick();
+        await sleep(pace);
+      }
+      words.classList.remove("caret");
+    }
+    words.textContent = text;
+    stick();
+  }
+
+  function forget(id) {
+    $$(`a[href="#${id}"]`, chips).forEach((chip) => chip.classList.add("gone"));
+    if (!ask.hidden || !$("a:not(.gone)", chips)) chips.hidden = true;
+  }
+
+  async function tell(i) {
+    if (told.has(i)) return;
+    told.add(i);
+    const file = files[i], my = ++token;
+    forget(file.id);
+    const question = line("you"), answer = line("m");
+    answer.parentNode.hidden = true;
+    await fill(question, file.dataset.ask, 26, my, true);
+    answer.parentNode.hidden = false;
+    await fill(answer, file.dataset.answer, 24, my);
+  }
+
+  function asking(on) {
+    ask.hidden = !on;
+    form.hidden = on;
+    asksButton.hidden = !on;
+    chips.hidden = on || !$("a:not(.gone)", chips);
+    if (on && moves) again(ask, "rise");
+    stick();
+  }
+
+  $("#later").addEventListener("click", () => asking(false));
+  asksButton.addEventListener("click", () => {
+    asking(true);
+    $(".opt", ask).focus({ preventScroll: true });
+    if (!wide.matches) chat.scrollIntoView({ behavior: moves ? "smooth" : "auto", block: "start" });
+  });
+  ask.addEventListener("keydown", (e) => {
+    const options = $$(".opt", ask), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (/^[1-3]$/.test(e.key)) { e.preventDefault(); options[e.key - 1].click(); }
+    if (step) { e.preventDefault(); options[(options.indexOf(document.activeElement) + step + options.length) % options.length].focus(); }
   });
 
-  // Folding a parent, and the merge menu
-  $$(".fold, .mbtn").forEach((button) => button.addEventListener("click", () => {
-    const open = button.getAttribute("aria-expanded") !== "true";
-    button.setAttribute("aria-expanded", open);
-    document.getElementById(button.getAttribute("aria-controls")).hidden = !open;
+  const topics = [
+    ["light", /light|\bram\b|memory|\bmb\b|small|fast|heavy/],
+    ["accounts", /account|login|log in|personal/],
+    ["pull-requests", /pull|\bprs?\b|review|github|gitlab|bitbucket|merge|approve/],
+    ["issues", /issue|linear|ticket/],
+    ["phone", /phone|mobile|remote|iphone|android|tailscale|cloudflare/],
+    ["install", /install|download|build|notariz|open it|get it/],
+    ["read", /what|this|read|change|diff|hello|^hi\b|help|\?/],
+  ];
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const said = input.value.trim(), low = said.toLowerCase();
+    if (!said) return;
+    input.value = "";
+    if (/^\/?(clear|new)$/.test(low)) return replay();
+    const my = ++token, hit = topics.find(([, words]) => words.test(low));
+    line("you").textContent = said;
+    const answer = line("m");
+    if (!hit) return fill(answer, "This chat only knows VibeDiff. Try: how light? accounts? pull requests? issues? from my phone? install", 24, my);
+    const i = ids.indexOf(hit[0]);
+    told.add(i);
+    forget(ids[i]);
+    fill(answer, files[i].dataset.answer, 24, my);
+    go(ids[i]);
+  });
+
+  async function put(text) {
+    asking(false);
+    if (!wide.matches) chat.scrollIntoView({ behavior: moves ? "smooth" : "auto", block: "start" });
+    const my = ++token;
+    input.value = "";
+    if (moves) for (let i = 3; i < text.length; i += 3) {
+      if (my !== token) break;
+      input.value = text.slice(0, i);
+      await sleep(12);
+    }
+    input.value = text;
+    input.focus({ preventScroll: true });
+    input.scrollLeft = input.scrollWidth;
+  }
+
+  function flash(button, text) {
+    const label = $("span", button) || button, was = label.textContent;
+    label.textContent = text;
+    button.classList.add("did");
+    setTimeout(() => { label.textContent = was; button.classList.remove("did"); }, 1600);
+  }
+
+  $("#askbtn").addEventListener("click", () => put(`@tour/${ids[Math.max(0, current)]}.md `));
+  $$(".send").forEach((button) => button.addEventListener("click", () => {
+    put(button.dataset.say);
+    flash(button, "In the chat");
   }));
 
-  // The states of the issues
-  const states = $$(".states button");
-  function show(i, focus) {
-    states.forEach((tab, k) => {
-      tab.setAttribute("aria-selected", k === i); tab.tabIndex = k === i ? 0 : -1;
-      document.getElementById(tab.getAttribute("aria-controls")).classList.toggle("on", k === i);
-    });
-    if (focus) states[i].focus();
-  }
-  states.forEach((tab, i) => {
-    tab.addEventListener("click", () => show(i));
-    tab.addEventListener("keydown", (e) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault(); show((i + step + states.length) % states.length, true);
-    });
+  // The buttons of the page
+
+  document.addEventListener("click", (e) => {
+    const ver = $(".ver");
+    if (ver.open && !ver.contains(e.target)) ver.open = false;
+    if (e.target.closest("[data-dl]")) setTimeout(() => { asking(false); go("install"); }, 500);
+    const picture = e.target.closest("a.zoom");
+    if (picture && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); enlarge(picture); }
   });
 
-  // Copy
-  const copy = $(".copy");
-  if (navigator.clipboard) {
-    copy.hidden = false;
-    copy.addEventListener("click", () => navigator.clipboard.writeText($(".shell code").textContent + "\n").then(() => {
-      copy.textContent = "Copied";
-      setTimeout(() => { copy.textContent = "Copy"; }, 1600);
-    }));
+  let box = null, opener = null;
+
+  function enlarge(link) {
+    opener = link;
+    box = document.createElement("div");
+    box.className = "lb";
+    box.tabIndex = -1;
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "The picture, larger");
+    const picture = document.createElement("img");
+    picture.src = link.href;
+    picture.alt = $("img", link).alt;
+    box.append(picture);
+    box.addEventListener("click", shrink);
+    document.body.append(box);
+    box.focus();
   }
 
-  if (!moves) return;
-
-  // Typing: every letter keeps its place, the cursor has no width
-  function prepare(el) {
-    const said = document.createElement("span"), shown = document.createElement("span");
-    said.className = "sr"; said.innerHTML = el.innerHTML.replace(/<br[^>]*>/g, " "); said.textContent = said.textContent.replace(/\s+/g, " ");
-    shown.setAttribute("aria-hidden", "true");
-    shown.append(...el.childNodes);
-    const chars = [];
-    (function split(node) {
-      [...node.childNodes].forEach((child) => {
-        if (child.nodeType !== 3) return split(child);
-        const letters = [...child.textContent].map((letter) => { const c = document.createElement("span"); c.className = "c"; c.textContent = letter; return c; });
-        chars.push(...letters); child.replaceWith(...letters);
-      });
-    })(shown);
-    el.append(said, shown);
-    el.typing = { chars, cur: $(".cur", el) };
-    chars[0].before(el.typing.cur);
-    el.classList.add("typed");
-  }
-  function type(el, ms, instant) {
-    const { chars, cur } = el.typing;
-    cancelAnimationFrame(el.frame);
-    let shown = 0;
-    const show = (n) => { while (shown < n) chars[shown++].classList.add("on"); chars[shown - 1].after(cur); };
-    if (instant) { el.classList.remove("typing"); return show(chars.length); }
-    el.classList.add("typing");
-    const start = performance.now();
-    const tick = (now) => {
-      show(Math.max(1, Math.min(chars.length, 1 + Math.floor((now - start) / ms * chars.length))));
-      if (shown < chars.length) el.frame = requestAnimationFrame(tick); else el.classList.remove("typing");
-    };
-    el.frame = requestAnimationFrame(tick);
-  }
-  function untype(el) {
-    cancelAnimationFrame(el.frame);
-    el.typing.chars.forEach((c) => c.classList.remove("on"));
-    el.typing.chars[0].before(el.typing.cur);
-  }
-  $$("[data-type]").forEach(prepare);
-
-  function count(el, to, ms, instant) {
-    cancelAnimationFrame(el.frame);
-    if (instant) { el.textContent = to; return; }
-    const start = performance.now();
-    const tick = (now) => {
-      const n = Math.max(0, Math.min(to, Math.ceil((now - start) / ms * to)));
-      el.textContent = n;
-      if (n < to) el.frame = requestAnimationFrame(tick);
-    };
-    el.frame = requestAnimationFrame(tick);
+  function shrink() {
+    if (!box) return;
+    const old = box;
+    box = null;
+    old.classList.add("out");
+    setTimeout(() => old.remove(), 170);
+    if (opener) opener.focus({ preventScroll: true });
   }
 
-  // A scene is a list of [milliseconds, class or function]
-  const scenes = {
-    hero: (el) => [[0, (i) => type($("h1", el), 1100, i)], [1250, "s1"], [1500, "s2"], [1750, "s3"]],
-    window: () => [[0, "s1"], [650, "s2"], [1600, "s3"], [2400, "s4"], [2560, "s5"]],
-    accounts: () => [[900, () => { if (!touched) choose(1); }]],
-    light: (el) => [[0, "s1"], [0, (i) => count($(".count", el), 35, 900, i)], [1050, "s2"], [1950, "s3"]],
-    list: (el) => [[0, "s1"], [0, (i) => badge(1, i)], [220, "s2"], [220, (i) => badge(2, i)], [440, "s3"], [660, "s4"], [1100, "s5"]],
-    glance: () => [[0, "s1"], [800, "s2"], [1900, "s3"], [3000, "s4"], [4100, "s5"], [5400, "s6"]],
-    diff: () => [[0, "s1"]],
-    pulls: () => [[0, "s1"], [1100, "s2"], [1900, "s3"], [2700, "s4"]],
-    decide: () => [[500, "s1"], [1000, "s2"], [1700, "s3"], [2400, "s4"], [3000, "s5"], [3600, "s6"]],
-    send: (el) => [[300, () => $(".send", el).classList.add("down")], [480, () => $(".send", el).classList.remove("down")], [480, (i) => type($(".line", el), 900, i)]],
-    tree: () => [[0, "s1"], [450, "s2"], [1000, "s3"], [1600, "s4"]],
-    issue: () => [[0, "s1"], [450, "s2"]],
-    issues: (el) => [[350, () => $(".send", el).classList.add("down")], [530, () => $(".send", el).classList.remove("down")],
-      [530, "s2"], [690, "s3"], [1140, "s4"], [1300, (i) => type($(".out", el), 1300, i)]],
-    phone: () => [[0, "s1"], [900, "s2"], [1500, "s3"], [2400, "s4"]],
-    end: (el) => [[200, (i) => type($("h2", el), 450, i)]],
-  };
-  // On a wide window several scenes come into view together: these wait for the one beside them
-  const waits = matchMedia("(min-width: 1000px)").matches ? { window: 700, light: 400, glance: 500, decide: 600, send: 900, issue: 700, issues: 1500 } : {};
-  function apply(el, step, instant) {
-    if (typeof step[1] === "string") el.classList.add(step[1]); else step[1](instant);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (box) return shrink();
+    if ($(".ver").open) { $(".ver").open = false; return; }
+    if (!ask.hidden) { asking(false); if (wide.matches) input.focus({ preventScroll: true }); }
+  });
+
+  $$(".modes button").forEach((button) => button.addEventListener("click", () => {
+    $$(".modes button").forEach((other) => {
+      other.classList.toggle("on", other === button);
+      other.setAttribute("aria-pressed", other === button);
+    });
+    $$(".rows", diff).forEach((part) => { part.hidden = !part.classList.contains(button.dataset.mode); });
+    again(diff, "swap");
+  }));
+  $$(".fold", diff).forEach((fold) => fold.addEventListener("click", () => diff.classList.add("open")));
+
+  const accounts = $("#accts");
+
+  function pick(radio) {
+    $$("label", accounts).forEach((label) => label.classList.toggle("on", $("input", label) === radio));
+    const picture = $(".av", acct);
+    picture.className = "av " + radio.dataset.kind;
+    picture.textContent = radio.dataset.letter;
+    $("span", acct).textContent = radio.value;
+    again(acct, "flip");
   }
-  function play(el, instant) {
-    if (el.done || (el.started && !instant)) return;
-    el.steps = el.steps || scenes[el.dataset.scene](el).map((step) => [step[0] + (waits[el.dataset.scene] || 0), step[1]]);
-    el.at = el.at || 0;
-    if (instant) {
-      (el.timers || []).forEach(clearTimeout);
-      el.classList.add("instant");
-      while (el.at < el.steps.length) apply(el, el.steps[el.at++], true);
-      el.done = true;
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("instant")));
-      return;
+
+  accounts.addEventListener("change", (e) => pick(e.target));
+  $("#addacct").addEventListener("click", (e) => {
+    const label = document.createElement("label");
+    const radio = Object.assign(document.createElement("input"), { type: "radio", name: "acct", value: "Client" });
+    radio.dataset.letter = "C";
+    radio.dataset.kind = "c";
+    label.className = "new";
+    label.append(radio,
+      Object.assign(document.createElement("i"), { className: "av c", textContent: "C" }),
+      Object.assign(document.createElement("b"), { textContent: "Client" }),
+      Object.assign(document.createElement("span"), { textContent: "mai@client.example" }));
+    e.currentTarget.before(label);
+    e.currentTarget.hidden = true;
+    radio.checked = true;
+    pick(radio);
+  });
+
+  $("#copy").addEventListener("click", async (e) => {
+    const button = e.currentTarget, lines = $("#build");
+    try {
+      await navigator.clipboard.writeText(lines.textContent);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(lines);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
     }
-    el.started = true;
-    el.timers = el.steps.map((step, k) => setTimeout(() => {
-      if (el.at !== k) return;
-      apply(el, step, false); el.at++;
-      if (el.at === el.steps.length) el.done = true;
-    }, step[0]));
-  }
+    flash(button, "Copied");
+  });
 
-  const num = $(".mark .num");
-  function badge(n) { num.textContent = n; }
-  num.textContent = 0;
-  const count35 = $(".count");
-  pick.classList.add("instant"); choose(0); count35.textContent = 0;
-  requestAnimationFrame(() => pick.classList.remove("instant"));
-
-  const watch = new IntersectionObserver((entries) => entries.forEach((entry) => {
-    const el = entry.target;
-    if (entry.isIntersecting) {
-      if (entry.intersectionRect.height >= Math.min(el.offsetHeight * 0.35, innerHeight * 0.3)) play(el);
-    } else if (entry.boundingClientRect.bottom < 0) play(el, true);
-  }), { threshold: [0, 0.1, 0.2, 0.35, 0.6] });
-  $$("[data-scene]").forEach((el) => watch.observe(el));
-
-  // Send to Claude plays its scene again
-  function again(el, typed, from, skip) {
-    $(".send", el).addEventListener("click", () => {
-      if (!el.done) return;
-      el.classList.add("instant");
-      el.classList.remove("s2", "s3", "s4");
-      untype($(typed, el));
-      void el.offsetWidth;
-      el.classList.remove("instant");
-      el.done = el.started = false; el.at = skip;
-      el.steps = scenes[el.dataset.scene](el).map((step) => [Math.max(0, step[0] - from), step[1]]);
-      play(el);
+  function countUp() {
+    $$("[data-n]").forEach((el, k) => {
+      const end = +el.dataset.n, start = performance.now() + 250 + k * 130;
+      const step = (now) => {
+        const t = Math.min(1, Math.max(0, (now - start) / 900));
+        el.textContent = Math.round(end * (1 - Math.pow(1 - t, 3)));
+        if (t < 1) requestAnimationFrame(step);
+      };
+      el.textContent = "0";
+      requestAnimationFrame(step);
     });
   }
-  again($(".linear"), ".out", 530, 2);
-  again($(".b-send"), ".line", 480, 2);
+
+  // The start: the chat writes the page, file by file
+
+  let timers = [];
+  const at = (ms, work) => timers.push(setTimeout(work, ms));
+  const skips = ["wheel", "touchstart", "keydown", "pointerdown"];
+  const come = (el) => el && el.classList.add("in");
+
+  function finish() {
+    if (!playing) return;
+    playing = false;
+    timers.forEach(clearTimeout);
+    timers = [];
+    skips.forEach((kind) => removeEventListener(kind, finish, true));
+    root.classList.remove("intro");
+    $$("[data-in]").forEach(come);
+    count.textContent = badge.textContent = ids.length;
+    ghost.textContent = "";
+    form.classList.remove("typing");
+    if (ask.hidden) asking(true);
+    clearTimeout(dwell);
+    dwell = setTimeout(() => read(Math.max(0, current)), 650);
+  }
+
+  function intro() {
+    playing = true;
+    token += 1;
+    root.classList.add("intro");
+    $$("[data-in]").forEach((el) => el.classList.remove("in"));
+    skips.forEach((kind) => addEventListener(kind, finish, { capture: true, passive: true }));
+    const lines = $$("[data-in]", term), tools = lines.slice(2);
+    // What it is stands there at once; the rest is written around it.
+    at(100, () => come($("#read .big")));
+    at(260, () => come($("#read .lead")));
+    if (!wide.matches) {
+      lines.forEach(come);
+      come(ask);
+      at(480, () => come(diff));
+      at(700, () => come($(".actions")));
+      return at(1900, finish);
+    }
+    const said = files[0].dataset.ask;
+    asking(false);
+    chips.hidden = true;
+    form.classList.add("typing");
+    count.textContent = badge.textContent = "0";
+    [...said].forEach((_, k) => at(520 + k * 52, () => { ghost.textContent = said.slice(0, k + 1); }));
+    let t = 520 + said.length * 52 + 240;
+    at(t, () => { ghost.textContent = ""; come(lines[0]); });
+    at(t += 240, () => come(lines[1]));
+    t += 420;
+    at(t, () => come(diff));
+    tools.forEach((tool, k) => at(t + k * 190, () => {
+      come(tool);
+      come(rows[k]);
+      count.textContent = badge.textContent = k + 1;
+      again(badge, "bump");
+      stick();
+    }));
+    t += tools.length * 190;
+    at(t, () => { come($(".commit")); come($(".actions")); });
+    at(t + 320, () => { form.classList.remove("typing"); asking(true); come(ask); });
+    at(t + 1100, finish);
+  }
+
+  function replay() {
+    finish();
+    token += 1;
+    term.innerHTML = first;
+    chips.innerHTML = firstChips;
+    told = new Set([0]);
+    (wide.matches ? code : window).scrollTo({ top: 0, behavior: "instant" });
+    if (moves) intro(); else asking(true);
+  }
+
+  $("#new").addEventListener("click", replay);
+
+  // Watching what is on screen
+
+  if ("IntersectionObserver" in window) {
+    const spy = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (entry.isIntersecting) show(files.indexOf(entry.target));
+    }), { rootMargin: "-40% 0px -55% 0px" });
+    const seen = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      seen.unobserve(entry.target);
+      entry.target.classList.add("seen");
+      if (entry.target.id === "light" && moves) countUp();
+    }), { rootMargin: "0px 0px -14% 0px" });
+    files.forEach((file) => { spy.observe(file); seen.observe(file); });
+  } else {
+    files.forEach((file) => file.classList.add("seen"));
+  }
+
+  // A link to one file: there at once, without the start.
+  const asked = files.find((file) => "#" + file.id === location.hash);
+  if (asked && asked !== files[0]) {
+    asked.scrollIntoView({ behavior: "instant", block: "start" });
+    show(files.indexOf(asked));
+  } else {
+    show(0);
+  }
+  tally();
+  addEventListener("resize", place);
+  wide.addEventListener("change", () => { finish(); place(); });
+  if (document.fonts) document.fonts.ready.then(place);
+  if (root.classList.contains("intro")) intro();
 })();

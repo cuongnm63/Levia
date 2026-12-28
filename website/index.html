@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VibeDiff: review what Claude Code wrote, in a light Mac app</title>
 <meta name="description" content="A small native macOS app for reviewing code: the changes Claude Code makes and your pull requests, with a Claude account for each project. 35 MB of memory after starting.">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#121316">
+<meta name="theme-color" content="#0f1012">
 <link rel="canonical" href="https://cuongnm63.github.io/VibeDiff/">
 <meta property="og:title" content="VibeDiff: review what Claude Code wrote, in a light Mac app">
 <meta property="og:description" content="Made for review, so it stays light. A Claude account for each project, and your pull requests in the same window.">
@@ -20,363 +20,309 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="wide.css" media="(min-width: 1000px)">
 <script>
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
-  document.documentElement.classList.add("anim");
-  setTimeout(function () { if (!window.vibediff) document.documentElement.classList.remove("anim"); }, 4000);
-}
+(function (root) {
+  root.classList.add("js");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+  root.classList.add("anim");
+  if (!location.hash) root.classList.add("intro");
+  setTimeout(function () { if (!window.vibediff) root.classList.remove("anim", "intro"); }, 4000);
+})(document.documentElement);
 </script>
 <script src="script.js" defer></script>
 </head>
-<body id="top">
+<body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4" cy="3.6" r="1.7"/><circle cx="4" cy="12.4" r="1.7"/><circle cx="12" cy="12.4" r="1.7"/><path d="M4 5.3v5.4M12 10.7V7a2 2 0 0 0-2-2H8.4m1.5-1.6L8.3 5l1.6 1.6"/></symbol>
-  <symbol id="i-ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8H5.6"/></symbol>
-  <symbol id="i-warn" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.6M8 11v.1"/></symbol>
-  <symbol id="i-bubble" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7.2h-6l-3 2.4v-2.4h-2z"/></symbol>
-  <symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" stroke="none"/><path d="M4.9 8.3 7 10.4l4.2-4.7" stroke="#121316" stroke-width="1.7"/></symbol>
-  <symbol id="i-people" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="5.6" cy="5.4" r="2.3"/><path d="M1.4 13c0-2.5 1.9-4.2 4.2-4.2S9.8 10.5 9.8 13z"/><circle cx="11.4" cy="5.9" r="1.9"/><path d="M11 13c0-1.5-.4-2.800-1.200-3.800.5-.2 1-.3 1.600-.3 2 0 3.400 1.5 3.400 4.100z"/></g></symbol>
-  <symbol id="i-cal" viewBox="0 0 16 16"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5 9.5h1M8 9.5h1M5 11.5h1"/></symbol>
-  <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 16 16"><rect x="2.5" y="2" width="11" height="12" rx="2"/><path d="M8 4.8v3.6M6.2 6.6h3.6M6.2 11h3.6"/></symbol>
+  <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4" cy="3.6" r="1.6"/><circle cx="4" cy="12.4" r="1.6"/><circle cx="12" cy="12.4" r="1.6"/><path d="M4 5.3v5.4M12 10.7V7a2 2 0 0 0-2-2H8.4m1.5-1.6L8.3 5l1.6 1.6"/></symbol>
+  <symbol id="i-issue" viewBox="0 0 16 16"><circle cx="3.6" cy="4.6" r="1.7"/><circle cx="3.6" cy="11.4" r="1.7"/><path d="M8 4.6h6M8 11.4h6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 16 16"><rect x="4.4" y="1.8" width="7.2" height="12.4" rx="1.8"/><path d="M7.2 11.9h1.6"/></symbol>
+  <symbol id="i-log" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v4M8 10.2v4"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="5" r="1.6"/><path d="M4.5 5.1v5.800M11.5 6.6c0 2.6-7 1.6-7 4.3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="m5 6.5 3 3 3-3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.5 3h11v8h-6L4.5 13.300V11h-2z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.500v9M3.5 8h9"/></symbol>
+  <symbol id="i-uni" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 8h12"/></symbol>
+  <symbol id="i-split" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 16 16"><path d="M8 2.500V10M4.6 7 8 10.4 11.4 7M3.2 13.500h9.6"/></symbol>
 </svg>
-<a class="skip" href="#accounts">Skip to what it does</a>
+<a class="skip" href="#read">Skip to what it does</a>
 
+<div class="app">
 <header class="bar">
-  <a class="brand" href="#top"><img src="media/icon.png" width="40" height="40" alt="">VibeDiff</a>
-  <nav aria-label="Site">
-    <a href="https://github.com/cuongnm63/VibeDiff">GitHub</a>
-    <a class="get" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.7.0/VibeDiff-1.7.0.dmg">Download</a>
+  <div class="id">
+    <a class="brand" href="#read"><img src="media/icon.png" width="26" height="26" alt=""><b>VibeDiff</b></a>
+    <details class="ver">
+      <summary aria-label="Version 1.7.0"><svg class="i" aria-hidden="true"><use href="#i-branch"/></svg>v1.7.0<svg class="i sm" aria-hidden="true"><use href="#i-down"/></svg></summary>
+      <div class="menu">
+        <a href="https://github.com/cuongnm63/VibeDiff/releases/tag/v1.7.0">What is new in 1.7.0</a>
+        <a href="https://github.com/cuongnm63/VibeDiff/releases">All releases</a>
+        <a href="https://github.com/cuongnm63/VibeDiff">The source on GitHub</a>
+      </div>
+    </details>
+  </div>
+  <nav class="tabs" aria-label="Parts of this page">
+    <i class="ind" aria-hidden="true"></i>
+    <a href="#read" class="on" data-for="read light accounts install"><svg class="i" aria-hidden="true"><use href="#i-diff"/></svg>Changes<b class="badge" id="badge">7</b></a>
+    <a href="#pull-requests" data-for="pull-requests"><svg class="i" aria-hidden="true"><use href="#i-pr"/></svg>Pull requests</a>
+    <a href="#issues" data-for="issues"><svg class="i" aria-hidden="true"><use href="#i-issue"/></svg>Issues</a>
+    <a href="#phone" data-for="phone"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg>Phone</a>
+    <a href="https://github.com/cuongnm63/VibeDiff/releases"><svg class="i" aria-hidden="true"><use href="#i-log"/></svg>Releases</a>
   </nav>
+  <div class="side">
+    <a class="gh" href="https://github.com/cuongnm63/VibeDiff">GitHub</a>
+    <a class="btn p" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.7.0/VibeDiff-1.7.0.dmg" data-dl>Download</a>
+  </div>
 </header>
 
-<main>
-<div class="opening">
-<section class="hero" data-scene="hero">
-  <h1 class="say" data-type>See every change<br>Claude makes.<i class="cur"></i></h1>
-  <p class="sub">A small Mac app beside Claude Code’s own terminal, with a page for your phone.</p>
-  <a class="btn" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.7.0/VibeDiff-1.7.0.dmg">Download for macOS</a>
-  <ul class="tools" aria-label="What Claude changed">
-    <li class="tool"><span>Update<i>(</i>src/cart.ts<i>)</i></span><b>+5</b><b>−7</b></li>
-    <li class="tool"><span>Update<i>(</i>src/receipt.ts<i>)</i></span><b>+4</b><b></b></li>
-    <li class="tool"><span>Write<i>(</i>test/cart.test.ts<i>)</i></span><b>+9</b><b></b></li>
-  </ul>
-</section>
+<nav class="files" aria-label="What it does, file by file">
+  <div class="head"><label class="ck" title="Mark all as read"><input type="checkbox" id="all" aria-label="Mark all as read"><i></i></label><b><span id="count">7</span> files changed</b><span class="cnt"><i class="pl">+18</i><i class="mi">−1</i></span></div>
+  <ol>
+    <li class="on" data-in><label class="ck"><input type="checkbox" aria-label="read.md is read"><i></i></label><a href="#read"><i class="md">MD</i><span class="nm">read.md</span><span class="cnt"><i class="pl">+1</i><i class="mi">−1</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="light.md is read"><i></i></label><a href="#light"><i class="md">MD</i><span class="nm">light.md</span><span class="cnt"><i class="pl">+3</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="accounts.md is read"><i></i></label><a href="#accounts"><i class="md">MD</i><span class="nm">accounts.md</span><span class="cnt"><i class="pl">+2</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="pull-requests.md is read"><i></i></label><a href="#pull-requests"><i class="md">MD</i><span class="nm">pull-requests.md</span><span class="cnt"><i class="pl">+6</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="issues.md is read"><i></i></label><a href="#issues"><i class="md">MD</i><span class="nm">issues.md</span><span class="cnt"><i class="pl">+2</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="phone.md is read"><i></i></label><a href="#phone"><i class="md">MD</i><span class="nm">phone.md</span><span class="cnt"><i class="pl">+3</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="install.md is read"><i></i></label><a href="#install"><i class="md">MD</i><span class="nm">install.md</span><span class="cnt"><i class="pl">+1</i></span></a></li>
+  </ol>
+  <div class="commit" data-in>
+    <p>Try it on the next thing Claude changes.</p>
+    <div class="row"><a class="btn p" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.7.0/VibeDiff-1.7.0.dmg" data-dl>Download for macOS</a><a class="btn" href="https://github.com/cuongnm63/VibeDiff">GitHub</a></div>
+  </div>
+</nav>
 
-<figure class="window" data-scene="window">
-  <div class="frame">
-    <div class="stage">
-      <img src="media/window-dark.webp" width="2160" height="1320" decoding="async" alt="The VibeDiff window: the changed files at the left, cart.ts in the middle with its changed lines marked and one change opened below them, and Claude Code at the right, saying what it changed.">
-      <div class="change" aria-hidden="true">
-        <div class="head"><b>Changed lines 11–12</b><span>2 of 3</span>
-          <svg viewBox="0 0 16 16"><path d="M3 10.5 8 5.5l5 5"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M3 5.5 8 10.5l5-5"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M5 4V2h8v10h-2M3 4h8v10H3z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M2 3h12v10H2zM2 8h12"/></svg>
-        </div>
-        <div class="was"><i>13</i><i></i><s>−</s><code>  <span class="k">const</span> paid = lines.<span class="f">every</span>((line) =&gt; line.<span class="p">price</span> &gt; <span class="n">0</span>);</code></div>
-        <div class="was"><i>14</i><i></i><s>−</s><code>  <span class="k">if</span> (coupon &amp;&amp; paid) {</code></div>
-        <div class="was"><i>15</i><i></i><s>−</s><code>    <span class="k">return</span> amount − <span class="f">discountFor</span>(coupon, amount);</code></div>
-        <div class="now"><i></i><i>11</i><s>+</s><code>  <span class="k">if</span> (!coupon) {</code></div>
-        <div class="now"><i></i><i>12</i><s>+</s><code>    <span class="k">return</span> amount;</code></div>
-      </div>
-      <svg class="ptr" viewBox="0 0 20 28" aria-hidden="true"><path d="M2 2v20l5.2-4.6 3.5 8 3-1.3-3.5-7.9H17z"/></svg>
+<main class="code" id="code">
+  <nav class="ft" aria-label="Files">
+    <i class="ind" aria-hidden="true"></i>
+    <a href="#read" class="on">read.md</a><a href="#light">light.md</a><a href="#accounts">accounts.md</a><a href="#pull-requests">pull-requests.md</a><a href="#issues">issues.md</a><a href="#phone">phone.md</a><a href="#install">install.md</a>
+    <span class="pos" id="pos" aria-hidden="true">1/7</span>
+  </nav>
+
+  <article class="file seen" id="read" data-ask="what is this?" data-answer="VibeDiff shows every change beside this terminal. Claude writes here, you read there.">
+    <div class="page">
+      <h1 class="big" data-in>See every change Claude makes.</h1>
+      <p class="lead" data-in>A small Mac app beside Claude Code’s own terminal. This page is built like it: read it the way you read a change.</p>
     </div>
-  </div>
-  <div class="pocket"><div class="phone"><img src="media/phone-diff.webp" width="780" height="1688" decoding="async" alt="The same change of cart.ts in VibeDiff on a phone."></div></div>
-</figure>
-</div>
-
-<div class="duo">
-<section id="accounts" data-scene="accounts">
-  <h2 class="say">A Claude account for each project.</h2>
-  <div class="where"><i class="cs" aria-hidden="true">cs</i>coffee-shop<span class="acct" aria-live="polite"><i class="badge s" aria-hidden="true">S</i><b>Studio</b></span></div>
-  <div class="pick" role="radiogroup" aria-label="The account of coffee-shop" style="--i: 1">
-    <div class="band" aria-hidden="true"></div>
-    <button type="button" class="row" role="radio" aria-checked="false" tabindex="-1" data-letter="M" data-kind="m"><span class="badge m" aria-hidden="true">M</span><span class="name">Main</span><span class="mail">mai@example.com</span></button>
-    <button type="button" class="row" role="radio" aria-checked="true" data-letter="S" data-kind="s"><span class="badge s" aria-hidden="true">S</span><span class="name">Studio</span><span class="mail">mai@studio.example</span></button>
-    <div class="row add" aria-hidden="true"><span>+</span>Add Account</div>
-  </div>
-</section>
-
-<section id="light" data-scene="light">
-  <h2 class="say">Made only for review, so it is light.</h2>
-  <p class="big"><span class="count">35</span><span class="unit">MB</span></p>
-  <div class="meter">
-    <div class="ticks t35"></div>
-    <p class="cap">after starting</p>
-    <div class="ticks t95"></div>
-    <p class="cap"><b>95 MB</b>with a 10,000-line file</p>
-    <div class="ticks t128"></div>
-    <p class="cap"><b>128 MB</b>in a repository of 100,000 files</p>
-  </div>
-</section>
-</div>
-
-<section id="pull-requests" class="chapter">
-  <div class="overview">
-  <h2 class="say">Pull requests, easy to review.</h2>
-  <p class="sub strong">GitHub, GitLab or Bitbucket: the project’s git remote says which.</p>
-
-  <div class="beat b-list" data-scene="list">
-    <h3 class="say">What waits for you.</h3>
-    <div class="prs">
-      <p class="grp"><span class="mark" aria-hidden="true"><svg class="ic"><use href="#i-pr"/></svg><b class="num">2</b></span>Waiting for your review <span>2</span></p>
-      <div class="pr sel"><svg class="ic open" aria-hidden="true"><use href="#i-pr"/></svg><b>Keep the coupon when an item is free</b><span class="st run"><svg class="ic" aria-hidden="true"><use href="#i-ring"/></svg>Waiting for you</span><span class="no">#128</span><span class="age">5d</span><i class="av m" aria-hidden="true">M</i></div>
-      <div class="pr"><svg class="ic open" aria-hidden="true"><use href="#i-pr"/></svg><b>Sizes for cold brew</b><span class="st run"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Checks running</span><span class="no">#126</span><span class="age">5d</span><i class="av a" aria-hidden="true">A</i></div>
-      <p class="grp">You’re reviewing <span>1</span></p>
-      <div class="pr"><svg class="ic open" aria-hidden="true"><use href="#i-pr"/></svg><b>Opening hours on the front page</b><span class="st"><svg class="ic" aria-hidden="true"><use href="#i-bubble"/></svg>You commented</span><span class="no">#121</span><span class="age">5d</span><i class="av b" aria-hidden="true">B</i></div>
-      <p class="grp">Your pull requests <span>1</span></p>
-      <div class="pr"><svg class="ic open" aria-hidden="true"><use href="#i-pr"/></svg><b>Print the receipt twice</b><span class="st ok"><svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>Approved</span><span class="no">#124</span><span class="age">5d</span><i class="av l" aria-hidden="true">L</i></div>
-    </div>
-  </div>
-
-  <div class="beat b-glance" data-scene="glance">
-    <h3 class="say">The whole pull request at a glance.</h3>
-    <figure class="shot">
-      <div class="frame"><div class="stage">
-        <img src="media/review-dark.webp" width="2160" height="1297" loading="lazy" decoding="async" alt="A pull request in VibeDiff: the list at the left, in the middle its status, reviewers, checks, changed files, description and comments, with Approve below, and Claude Code at the right.">
-        <div class="shade" aria-hidden="true"></div>
+    <figure class="diff" id="diff" data-in>
+      <figcaption><span class="path">src/<b>cart.ts</b></span><span class="cnt"><i class="pl">+5</i><i class="mi">−7</i></span><span class="modes js-only" role="group" aria-label="How to show the changes"><button type="button" class="on" data-mode="uni" aria-pressed="true" title="In one column" aria-label="In one column"><svg class="i" aria-hidden="true"><use href="#i-uni"/></svg></button><button type="button" data-mode="split" aria-pressed="false" title="Side by side" aria-label="Side by side"><svg class="i" aria-hidden="true"><use href="#i-split"/></svg></button></span></figcaption>
+      <div class="rows uni"><div class="w">
+<button type="button" class="fold" aria-label="Show the 2 unchanged lines">⋯ 2 unchanged lines ⋯</button>
+<div class="ln hid" style="--n:0"><u>1</u><u>1</u><s> </s><code><span class="hk">import</span> { <span class="ht">Coupon</span>, discountFor } <span class="hk">from</span> <span class="hs">"./coupon"</span>;</code></div>
+<div class="ln hid" style="--n:0"><u>2</u><u>2</u><s> </s><code> </code></div>
+<div class="ln" style="--n:0"><u>3</u><u>3</u><s> </s><code><span class="hk">export</span> <span class="hk">type</span> <span class="ht">Line</span> = { <span class="hp">name</span>: <span class="ht">string</span>; <span class="hp">price</span>: <span class="ht">number</span>; <span class="hp">quantity</span>: <span class="ht">number</span> };</code></div>
+<div class="ln" style="--n:1"><u>4</u><u>4</u><s> </s><code> </code></div>
+<div class="ln" style="--n:2"><u>5</u><u>5</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">subtotal</span>(lines: <span class="ht">Line</span>[]): <span class="ht">number</span> {</code></div>
+<div class="ln del" style="--n:3"><u>6</u><u></u><s>−</s><code>  <span class="hk">let</span> sum = <span class="hn">0</span>;</code></div>
+<div class="ln del" style="--n:4"><u>7</u><u></u><s>−</s><code>  <span class="hk">for</span> (<span class="hk">const</span> line <span class="hk">of</span> lines) sum += line.<span class="hp">price</span> * line.<span class="hp">quantity</span>;</code></div>
+<div class="ln del" style="--n:5"><u>8</u><u></u><s>−</s><code>  <span class="hk">return</span> sum;</code></div>
+<div class="ln add" style="--n:6"><u></u><u>6</u><s>+</s><code>  <span class="hk">return</span> lines.<span class="hf">reduce</span>((sum, line) =&gt; sum + line.<span class="hp">price</span> * line.<span class="hp">quantity</span>, <span class="hn">0</span>);</code></div>
+<div class="ln" style="--n:7"><u>9</u><u>7</u><s> </s><code>}</code></div>
+<div class="ln" style="--n:8"><u>10</u><u>8</u><s> </s><code> </code></div>
+<div class="ln" style="--n:9"><u>11</u><u>9</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">total</span>(lines: <span class="ht">Line</span>[], coupon?: <span class="ht">Coupon</span>): <span class="ht">number</span> {</code></div>
+<div class="ln" style="--n:10"><u>12</u><u>10</u><s> </s><code>  <span class="hk">const</span> amount = <span class="hf">subtotal</span>(lines);</code></div>
+<div class="ln del" style="--n:11"><u>13</u><u></u><s>−</s><code>  <span class="hk">const</span> paid = lines.<span class="hf">every</span>((line) =&gt; line.<span class="hp">price</span> &gt; <span class="hn">0</span>);</code></div>
+<div class="ln del" style="--n:12"><u>14</u><u></u><s>−</s><code>  <span class="hk">if</span> (coupon &amp;&amp; paid) {</code></div>
+<div class="ln del" style="--n:13"><u>15</u><u></u><s>−</s><code>    <span class="hk">return</span> amount - <span class="hf">discountFor</span>(coupon, amount);</code></div>
+<div class="ln add" style="--n:14"><u></u><u>11</u><s>+</s><code>  <span class="hk">if</span> (!coupon) {</code></div>
+<div class="ln add" style="--n:15"><u></u><u>12</u><s>+</s><code>    <span class="hk">return</span> amount;</code></div>
+<div class="ln" style="--n:16"><u>16</u><u>13</u><s> </s><code>  }</code></div>
+<div class="ln del" style="--n:17"><u>17</u><u></u><s>−</s><code>  <span class="hk">return</span> amount;</code></div>
+<div class="ln add" style="--n:18"><u></u><u>14</u><s>+</s><code>  <span class="hk">const</span> discount = <span class="hf">discountFor</span>(coupon, amount);</code></div>
+<div class="ln add" style="--n:19"><u></u><u>15</u><s>+</s><code>  <span class="hk">return</span> <span class="ht">Math</span>.<span class="hf">max</span>(<span class="hn">0</span>, amount - discount);</code></div>
+<div class="ln" style="--n:20"><u>18</u><u>16</u><s> </s><code>}</code></div>
+<div class="ln" style="--n:21"><u>19</u><u>17</u><s> </s><code> </code></div>
+<div class="ln" style="--n:22"><u>20</u><u>18</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">count</span>(lines: <span class="ht">Line</span>[]): <span class="ht">number</span> {</code></div>
+<button type="button" class="fold" aria-label="Show the 2 unchanged lines">⋯ 2 unchanged lines ⋯</button>
+<div class="ln hid" style="--n:23"><u>21</u><u>19</u><s> </s><code>  <span class="hk">return</span> lines.<span class="hf">reduce</span>((sum, line) =&gt; sum + line.<span class="hp">quantity</span>, <span class="hn">0</span>);</code></div>
+<div class="ln hid" style="--n:23"><u>22</u><u>20</u><s> </s><code>}</code></div>
+      </div></div>
+      <div class="rows split" hidden><div class="w">
+<button type="button" class="fold" aria-label="Show the 2 unchanged lines">⋯ 2 unchanged lines ⋯</button>
+<div class="ln hid" style="--n:0"><span class="h "><u>1</u><s> </s><code><span class="hk">import</span> { <span class="ht">Coupon</span>, discountFor } <span class="hk">from</span> <span class="hs">"./coupon"</span>;</code></span><span class="h "><u>1</u><s> </s><code><span class="hk">import</span> { <span class="ht">Coupon</span>, discountFor } <span class="hk">from</span> <span class="hs">"./coupon"</span>;</code></span></div>
+<div class="ln hid" style="--n:0"><span class="h "><u>2</u><s> </s><code> </code></span><span class="h "><u>2</u><s> </s><code> </code></span></div>
+<div class="ln" style="--n:0"><span class="h "><u>3</u><s> </s><code><span class="hk">export</span> <span class="hk">type</span> <span class="ht">Line</span> = { <span class="hp">name</span>: <span class="ht">string</span>; <span class="hp">price</span>: <span class="ht">number</span>; <span class="hp">quantity</span>: <span class="ht">number</span> };</code></span><span class="h "><u>3</u><s> </s><code><span class="hk">export</span> <span class="hk">type</span> <span class="ht">Line</span> = { <span class="hp">name</span>: <span class="ht">string</span>; <span class="hp">price</span>: <span class="ht">number</span>; <span class="hp">quantity</span>: <span class="ht">number</span> };</code></span></div>
+<div class="ln" style="--n:1"><span class="h "><u>4</u><s> </s><code> </code></span><span class="h "><u>4</u><s> </s><code> </code></span></div>
+<div class="ln" style="--n:2"><span class="h "><u>5</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">subtotal</span>(lines: <span class="ht">Line</span>[]): <span class="ht">number</span> {</code></span><span class="h "><u>5</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">subtotal</span>(lines: <span class="ht">Line</span>[]): <span class="ht">number</span> {</code></span></div>
+<div class="ln" style="--n:3"><span class="h del"><u>6</u><s>−</s><code>  <span class="hk">let</span> sum = <span class="hn">0</span>;</code></span><span class="h add"><u>6</u><s>+</s><code>  <span class="hk">return</span> lines.<span class="hf">reduce</span>((sum, line) =&gt; sum + line.<span class="hp">price</span> * line.<span class="hp">quantity</span>, <span class="hn">0</span>);</code></span></div>
+<div class="ln" style="--n:4"><span class="h del"><u>7</u><s>−</s><code>  <span class="hk">for</span> (<span class="hk">const</span> line <span class="hk">of</span> lines) sum += line.<span class="hp">price</span> * line.<span class="hp">quantity</span>;</code></span><span class="h no"><u></u><s> </s><code> </code></span></div>
+<div class="ln" style="--n:5"><span class="h del"><u>8</u><s>−</s><code>  <span class="hk">return</span> sum;</code></span><span class="h no"><u></u><s> </s><code> </code></span></div>
+<div class="ln" style="--n:6"><span class="h "><u>9</u><s> </s><code>}</code></span><span class="h "><u>7</u><s> </s><code>}</code></span></div>
+<div class="ln" style="--n:7"><span class="h "><u>10</u><s> </s><code> </code></span><span class="h "><u>8</u><s> </s><code> </code></span></div>
+<div class="ln" style="--n:8"><span class="h "><u>11</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">total</span>(lines: <span class="ht">Line</span>[], coupon?: <span class="ht">Coupon</span>): <span class="ht">number</span> {</code></span><span class="h "><u>9</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">total</span>(lines: <span class="ht">Line</span>[], coupon?: <span class="ht">Coupon</span>): <span class="ht">number</span> {</code></span></div>
+<div class="ln" style="--n:9"><span class="h "><u>12</u><s> </s><code>  <span class="hk">const</span> amount = <span class="hf">subtotal</span>(lines);</code></span><span class="h "><u>10</u><s> </s><code>  <span class="hk">const</span> amount = <span class="hf">subtotal</span>(lines);</code></span></div>
+<div class="ln" style="--n:10"><span class="h del"><u>13</u><s>−</s><code>  <span class="hk">const</span> paid = lines.<span class="hf">every</span>((line) =&gt; line.<span class="hp">price</span> &gt; <span class="hn">0</span>);</code></span><span class="h add"><u>11</u><s>+</s><code>  <span class="hk">if</span> (!coupon) {</code></span></div>
+<div class="ln" style="--n:11"><span class="h del"><u>14</u><s>−</s><code>  <span class="hk">if</span> (coupon &amp;&amp; paid) {</code></span><span class="h add"><u>12</u><s>+</s><code>    <span class="hk">return</span> amount;</code></span></div>
+<div class="ln" style="--n:12"><span class="h del"><u>15</u><s>−</s><code>    <span class="hk">return</span> amount - <span class="hf">discountFor</span>(coupon, amount);</code></span><span class="h no"><u></u><s> </s><code> </code></span></div>
+<div class="ln" style="--n:13"><span class="h "><u>16</u><s> </s><code>  }</code></span><span class="h "><u>13</u><s> </s><code>  }</code></span></div>
+<div class="ln" style="--n:14"><span class="h del"><u>17</u><s>−</s><code>  <span class="hk">return</span> amount;</code></span><span class="h add"><u>14</u><s>+</s><code>  <span class="hk">const</span> discount = <span class="hf">discountFor</span>(coupon, amount);</code></span></div>
+<div class="ln" style="--n:15"><span class="h no"><u></u><s> </s><code> </code></span><span class="h add"><u>15</u><s>+</s><code>  <span class="hk">return</span> <span class="ht">Math</span>.<span class="hf">max</span>(<span class="hn">0</span>, amount - discount);</code></span></div>
+<div class="ln" style="--n:16"><span class="h "><u>18</u><s> </s><code>}</code></span><span class="h "><u>16</u><s> </s><code>}</code></span></div>
+<div class="ln" style="--n:17"><span class="h "><u>19</u><s> </s><code> </code></span><span class="h "><u>17</u><s> </s><code> </code></span></div>
+<div class="ln" style="--n:18"><span class="h "><u>20</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">count</span>(lines: <span class="ht">Line</span>[]): <span class="ht">number</span> {</code></span><span class="h "><u>18</u><s> </s><code><span class="hk">export</span> <span class="hk">function</span> <span class="hf">count</span>(lines: <span class="ht">Line</span>[]): <span class="ht">number</span> {</code></span></div>
+<button type="button" class="fold" aria-label="Show the 2 unchanged lines">⋯ 2 unchanged lines ⋯</button>
+<div class="ln hid" style="--n:19"><span class="h "><u>21</u><s> </s><code>  <span class="hk">return</span> lines.<span class="hf">reduce</span>((sum, line) =&gt; sum + line.<span class="hp">quantity</span>, <span class="hn">0</span>);</code></span><span class="h "><u>19</u><s> </s><code>  <span class="hk">return</span> lines.<span class="hf">reduce</span>((sum, line) =&gt; sum + line.<span class="hp">quantity</span>, <span class="hn">0</span>);</code></span></div>
+<div class="ln hid" style="--n:19"><span class="h "><u>22</u><s> </s><code>}</code></span><span class="h "><u>20</u><s> </s><code>}</code></span></div>
       </div></div>
     </figure>
-  </div>
+  </article>
 
-  </div>
+  <article class="file" id="light" data-ask="how light?" data-answer="35 MB after starting. 95 MB with a 10,000-line file. 128 MB in a repository of 100,000 files.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>light.md</b></span><span class="cnt"><i class="pl">+3</i></span></header>
+    <div class="page">
+      <h2 class="big">Made only for review, so it is light.</h2>
+      <dl class="stat">
+        <div style="--w:27.3%"><dt>After starting</dt><dd><b data-n="35">35</b> MB</dd><i></i></div>
+        <div style="--w:74.2%"><dt>With a 10,000-line file</dt><dd><b data-n="95">95</b> MB</dd><i></i></div>
+        <div style="--w:100%"><dt>In a repository of 100,000 files</dt><dd><b data-n="128">128</b> MB</dd><i></i></div>
+      </dl>
+      <p class="note">It only reads, so it stays small. <a href="https://github.com/cuongnm63/VibeDiff#measured-figures">How these were measured</a></p>
+    </div>
+  </article>
 
-  <div class="work">
-  <div class="beat b-diff" data-scene="diff">
-    <h3 class="say">Before and after.</h3>
-    <div class="diff" tabindex="0" role="group" aria-label="src/cart.ts before and after the pull request">
-      <p class="dhead"><b>src/cart.ts #128</b><span class="plus">+5</span><span class="minus">−7</span></p>
-      <div class="cols">
-        <div class="col">
-          <div class="dl"><em>11</em><s></s><code><span class="k">export function</span> <span class="f">total</span>(lines: <span class="t">Line</span>[], coupon?: <span class="t">Coupon</span>): <span class="t">number</span> {</code></div>
-          <div class="dl"><em>12</em><s></s><code>  <span class="k">const</span> amount = <span class="f">subtotal</span>(lines);</code></div>
-          <div class="dl del" style="--k: 0"><em>13</em><s>−</s><code>  <span class="k">const</span> paid = lines.<span class="f">every</span>((line) =&gt; line.<span class="p">price</span> &gt; <span class="n">0</span>);</code></div>
-          <div class="dl del" style="--k: 1"><em>14</em><s>−</s><code>  <span class="k">if</span> (coupon &amp;&amp; paid) {</code></div>
-          <div class="dl del" style="--k: 2"><em>15</em><s>−</s><code>    <span class="k">return</span> amount − <span class="f">discountFor</span>(coupon, amount);</code></div>
-          <div class="dl"><em>16</em><s></s><code>  }</code></div>
-          <div class="dl del" style="--k: 4"><em>17</em><s>−</s><code>  <span class="k">return</span> amount;</code></div>
-          <div class="dl none"><em></em><s></s><code> </code></div>
-          <div class="dl"><em>18</em><s></s><code>}</code></div>
-        </div>
-        <div class="col">
-          <div class="dl"><em>9</em><s></s><code><span class="k">export function</span> <span class="f">total</span>(lines: <span class="t">Line</span>[], coupon?: <span class="t">Coupon</span>): <span class="t">number</span> {</code></div>
-          <div class="dl"><em>10</em><s></s><code>  <span class="k">const</span> amount = <span class="f">subtotal</span>(lines);</code></div>
-          <div class="dl add" style="--k: 0"><em>11</em><s>+</s><code>  <span class="k">if</span> (!coupon) {</code></div>
-          <div class="dl add" style="--k: 1"><em>12</em><s>+</s><code>    <span class="k">return</span> amount;</code></div>
-          <div class="dl none"><em></em><s></s><code> </code></div>
-          <div class="dl"><em>13</em><s></s><code>  }</code></div>
-          <div class="dl add" style="--k: 4"><em>14</em><s>+</s><code>  <span class="k">const</span> discount = <span class="f">discountFor</span>(coupon, amount);</code></div>
-          <div class="dl add" style="--k: 5"><em>15</em><s>+</s><code>  <span class="k">return</span> Math.<span class="f">max</span>(<span class="n">0</span>, amount − discount);</code></div>
-          <div class="dl"><em>16</em><s></s><code>}</code></div>
-        </div>
+  <article class="file" id="accounts" data-ask="accounts?" data-answer="As many as you have. Every project remembers its own, and a chat keeps the one it began with.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>accounts.md</b></span><span class="cnt"><i class="pl">+2</i></span></header>
+    <div class="page">
+      <h2 class="big">A Claude account for each project.</h2>
+      <p class="lead">Every project remembers its own, and a chat keeps the one it began with.</p>
+      <fieldset class="accts" id="accts">
+        <legend class="sr">The account of this project</legend>
+        <label><input type="radio" name="acct" value="Main" data-letter="M" data-kind="m" checked><i class="av m">M</i><b>Main</b><span>mai@example.com</span></label>
+        <label><input type="radio" name="acct" value="Studio" data-letter="S" data-kind="s"><i class="av s">S</i><b>Studio</b><span>mai@studio.example</span></label>
+        <button type="button" class="more-acct js-only" id="addacct"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add Account</button>
+      </fieldset>
+    </div>
+  </article>
+
+  <article class="file" id="pull-requests" data-ask="pull requests?" data-answer="From GitHub, GitLab or Bitbucket. Comment on lines, approve the commit you read, and merge the way the repository does.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>pull-requests.md</b></span><span class="cnt"><i class="pl">+6</i></span></header>
+    <div class="page">
+      <h2 class="big">Pull requests, easy to review.</h2>
+      <p class="lead">GitHub, GitLab or Bitbucket: the project’s git remote says which.</p>
+    </div>
+    <figure class="pane r">
+      <a class="zoom" href="media/pull-request.webp"><img src="media/pull-request.webp" width="1560" height="1622" loading="lazy" decoding="async" alt="A pull request in VibeDiff: its description and what was said about it in the middle; at the right its status, reviewers, checks and files, with the merge button below them."></a>
+      <figcaption>The whole pull request at a glance. Merge it the way the repository does.</figcaption>
+    </figure>
+    <figure class="pane r">
+      <a class="zoom" href="media/pull-request-diff.webp"><img src="media/pull-request-diff.webp" width="1560" height="1622" loading="lazy" decoding="async" alt="The files of the pull request beside the changes of cart.ts, removed lines red and added lines green, with a comment on one line."></a>
+      <figcaption>Comment on the lines, and approve the commit you read.</figcaption>
+    </figure>
+    <div class="page hand r">
+      <p>Or hand it to Claude.</p>
+      <button type="button" class="btn q send js-only" data-say="Review pull request #128 “Keep the coupon when an item is free” (fix/free-item into main), https://github.com/coffee/shop/pull/128 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Send to Claude</span></button>
+    </div>
+  </article>
+
+  <article class="file" id="issues" data-ask="issues?" data-answer="Linear, when you turn it on for a project. Start the branch of an issue, change its state, send it here.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>issues.md</b></span><span class="cnt"><i class="pl">+2</i></span></header>
+    <div class="page">
+      <h2 class="big">From a Linear issue to Claude.</h2>
+      <p class="lead">Off until you turn it on for a project.</p>
+      <div class="duo">
+        <a class="zoom" href="media/issue-list.webp"><img src="media/issue-list.webp" width="592" height="814" loading="lazy" decoding="async" alt="The issues of Linear in VibeDiff: a tab for each state, and below one issue its sub-issues as a tree."></a>
+        <ul>
+          <li>A tab for each state.</li>
+          <li>Sub-issues as a tree.</li>
+          <li>Start its branch, change its state, comment.</li>
+        </ul>
       </div>
     </div>
-  </div>
-
-  <div class="beat b-thread" data-scene="pulls">
-    <h3 class="say">Talk about the lines.</h3>
-    <div class="thread">
-      <p class="file"><b>cart.ts</b> src/ <span>·</span> Lines 14–15 <span class="tag" hidden>Resolved</span></p>
-      <div class="code" tabindex="0" role="group" aria-label="The lines the comment is about">
-        <div class="lines">
-          <div class="ln"><em>13</em><code>}</code></div>
-          <div class="ln del"><em>17</em><code>return amount;</code></div>
-          <div class="ln add"><em>14</em><code>const discount = discountFor(coupon, amount);</code></div>
-          <div class="ln add"><em>15</em><code>return Math.max(0, amount − discount);</code></div>
-        </div>
-      </div>
-      <div class="talk">
-        <div class="msg">
-          <p class="who"><i class="b" aria-hidden="true">B</i>binh <span>5d</span></p>
-          <p>Should the discount be rounded before it is taken off?</p>
-        </div>
-        <div class="msg">
-          <p class="who"><i class="m" aria-hidden="true">M</i>mai <span>5d</span></p>
-          <p><code>discountFor</code> already rounds to cents, so the total stays exact.</p>
-        </div>
-      </div>
-      <div class="acts reply"><i class="l" aria-hidden="true">L</i><span class="field">Leave a reply…</span><button type="button" class="pill resolve">Resolve</button></div>
+    <figure class="pane r">
+      <a class="zoom" href="media/issue.webp"><img src="media/issue.webp" width="1560" height="1622" loading="lazy" decoding="async" alt="One issue: its description, sub-issues and comments in the middle; at the right its state, priority, assignee, labels and project, with Create Branch below them."></a>
+      <figcaption>One issue, opened.</figcaption>
+    </figure>
+    <div class="page hand r">
+      <p>Then send it to Claude.</p>
+      <button type="button" class="btn q send js-only" data-say="Linear issue SHOP-12 “Round the total after the discount”, https://linear.app/coffee-shop/issue/SHOP-12 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Send to Claude</span></button>
     </div>
-  </div>
+  </article>
 
-  <div class="beat b-decide" data-scene="decide">
-    <h3 class="say">Approve the commit you read.</h3>
-    <p class="sub">On GitHub and GitLab, nothing is sent if someone pushed since.</p>
-    <div class="board">
-      <div class="acts box"><i class="l" aria-hidden="true">L</i><span class="field">Leave a comment…</span><span class="pill">Request Changes</span><span class="pill ok turn"><span class="a" aria-hidden="true">Approve</span><span class="z">Approved</span></span></div>
-      <div class="facts">
-        <div class="fact"><h4>Status</h4>
-          <p><svg class="ic open" aria-hidden="true"><use href="#i-pr"/></svg>Open</p>
-          <p class="blocker" aria-hidden="true"><svg class="ic run"><use href="#i-warn"/></svg>Rules of main are not met</p>
-        </div>
-        <div class="fact"><h4>Reviewers</h4>
-          <p><i class="av a" aria-hidden="true">A</i>an<svg class="ic ok tail" aria-label="approved"><use href="#i-ok"/></svg></p>
-          <p><i class="av b" aria-hidden="true">B</i>binh<svg class="ic tail" aria-label="commented"><use href="#i-bubble"/></svg></p>
-          <p><i class="av l" aria-hidden="true">L</i>linh<svg class="ic ok tail mine" aria-label="approved"><use href="#i-ok"/></svg></p>
-          <p><svg class="ic team" aria-hidden="true"><use href="#i-people"/></svg>dev-front-end</p>
-        </div>
-        <div class="fact"><h4>Changes</h4>
-          <p class="checks"><span class="turn"><span class="a" aria-hidden="true"><svg class="ic run"><use href="#i-clock"/></svg>1 check running</span><span class="z"><svg class="ic ok" aria-hidden="true"><use href="#i-ok"/></svg>3 checks passed</span></span><i class="cbar" aria-hidden="true"></i></p>
-          <p class="deploy" aria-hidden="true"><svg class="ic run"><use href="#i-clock"/></svg>deploy</p>
-        </div>
+  <article class="file" id="phone" data-ask="from my phone?" data-answer="A page for your Home Screen. Claude asks, you answer, and your Mac does the work, also while it is locked.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>phone.md</b></span><span class="cnt"><i class="pl">+3</i></span></header>
+    <div class="page">
+      <h2 class="big">Answer Claude from your phone.</h2>
+      <p class="lead">Your Mac does the work, also while it is locked.</p>
+      <div class="phones">
+        <figure><a class="zoom" href="media/phone-ask.webp"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A chat on the phone: Claude edited three files and asks to run npm test, with Yes and two other answers as buttons."></a><figcaption>It asks.</figcaption></figure>
+        <figure><a class="zoom" href="media/phone-done.webp"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The same chat a moment later: the tests passed, 3 files changed, and Review leads to them."></a><figcaption>It works.</figcaption></figure>
+        <figure><a class="zoom" href="media/phone-diff.webp"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green, with a button for the next file."></a><figcaption>You review.</figcaption></figure>
       </div>
-      <div class="merge">
-        <button type="button" class="mbtn" aria-expanded="true" aria-controls="methods">Squash and Merge<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-        <ul class="menu" id="methods"><li>Squash and Merge</li><li>Merge</li><li>Rebase and Merge</li></ul>
-      </div>
+      <p class="note">A PWA for your Home Screen, no app store needed. It connects through Tailscale or your own Cloudflare Tunnel.</p>
     </div>
-  </div>
+  </article>
 
-  <div class="beat b-send" data-scene="send">
-    <h3 class="say">Or hand it to Claude.</h3>
-    <div class="hand">
-      <button type="button" class="send">Send to Claude</button>
-      <div class="input"><p class="line" data-type>Review pull request #128 “Keep the coupon when an item is free” (fix/free-item into main), https://github.com/coffee/shop/pull/128<i class="cur"></i></p><p class="hint" aria-hidden="true">? for shortcuts</p></div>
-    </div>
-  </div>
-  </div>
-</section>
-
-<section id="issues" class="chapter">
-  <h2 class="say">From a Linear issue to Claude.</h2>
-  <p class="sub">Linear is off until you turn it on for a project.</p>
-
-  <div class="beat b-tree" data-scene="tree">
-    <h3 class="say">Your issues, a tab for each state.</h3>
-    <div class="tree">
-      <div class="states" role="tablist" aria-label="States">
-        <button type="button" role="tab" id="tab-todo" aria-controls="in-todo" aria-selected="true">Todo <span>8</span></button>
-        <button type="button" role="tab" id="tab-progress" aria-controls="in-progress" aria-selected="false" tabindex="-1">In Progress <span>1</span></button>
-        <button type="button" role="tab" id="tab-ready" aria-controls="in-ready" aria-selected="false" tabindex="-1">Ready <span>2</span></button>
-        <button type="button" role="tab" id="tab-backlog" aria-controls="in-backlog" aria-selected="false" tabindex="-1">Backlog <span>2</span></button>
-      </div>
-      <div class="panels">
-      <div role="tabpanel" class="on" id="in-todo" aria-labelledby="tab-todo">
-      <ul>
-        <li><div class="it sel"><button type="button" class="fold" aria-expanded="true" aria-controls="sub12" aria-label="Sub-issues of SHOP-12"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button><i class="prio urgent" title="Urgent">!</i><b>Round the total after the discount</b><span class="meta">SHOP-12 <u>·</u> Coupons</span><span class="dots" aria-hidden="true"><i class="red"></i><i class="blue"></i></span><span class="age">12m</span></div>
-          <ul id="sub12">
-            <li><div class="it"><button type="button" class="fold" aria-expanded="true" aria-controls="sub32" aria-label="Sub-issues of SHOP-32"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button><i class="prio p2" title="Medium"></i><b>Test totals with three decimals</b><span class="meta"><i class="state todo" aria-hidden="true"></i>SHOP-32</span><span class="dots"></span><span class="age">2h</span></div>
-              <ul id="sub32">
-                <li><div class="it"><i class="prio none" title="No priority">···</i><b>Cover coupons above 100%</b><span class="meta"><i class="state todo" aria-hidden="true"></i>SHOP-33</span><span class="dots"></span><span class="age">2h</span></div></li>
-              </ul>
-            </li>
-            <li><div class="it"><i class="prio p3" title="High"></i><b>Round each line of the bill</b><span class="meta"><i class="state progress" aria-hidden="true"></i>SHOP-31</span><span class="dots" aria-hidden="true"><i class="blue"></i></span><span class="age">1h</span></div></li>
-          </ul>
-        </li>
-        <li><div class="it"><i class="prio p2" title="Medium"></i><b>Let guests order without an account</b><span class="meta">SHOP-21 <u>·</u> Checkout</span><span class="dots" aria-hidden="true"><i class="blue"></i><i class="violet"></i></span><span class="age">2d</span></div></li>
-        <li><div class="it"><i class="prio p3" title="High"></i><b>Split a bill between guests</b><span class="meta">SHOP-36 <u>·</u> Checkout</span><span class="dots" aria-hidden="true"><i class="blue"></i></span><span class="age">4d</span></div></li>
-        <li><div class="it"><i class="prio p2" title="Medium"></i><b>Name the allergens on the menu</b><span class="meta">SHOP-28 <u>·</u> Menu</span><span class="dots" aria-hidden="true"><i class="green"></i></span><span class="age">6d</span></div></li>
-        <li><div class="it"><i class="prio p1" title="Low"></i><b>Send the receipt by mail</b><span class="meta">SHOP-37 <u>·</u> Checkout</span><span class="dots"></span><span class="age">8d</span></div></li>
-      </ul>
-      </div>
-      <div role="tabpanel" id="in-progress" aria-labelledby="tab-progress">
-      <ul>
-        <li><div class="it"><i class="prio p3" title="High"></i><b>Show how much a coupon saves</b><span class="meta">SHOP-9 <u>·</u> Coupons</span><span class="dots" aria-hidden="true"><i class="violet"></i></span><span class="age">3h</span></div></li>
-      </ul>
-      </div>
-      <div role="tabpanel" id="in-ready" aria-labelledby="tab-ready">
-      <ul>
-        <li><div class="it"><i class="prio p2" title="Medium"></i><b>Load the menu before the pictures are there</b><span class="meta">SHOP-17 <u>·</u> Menu</span><span class="dots" aria-hidden="true"><i class="green"></i></span><span class="age">1d</span></div></li>
-        <li><div class="it"><i class="prio p1" title="Low"></i><b>Show the wait at the counter</b><span class="meta">SHOP-40 <u>·</u> ‹ Tell guests when their coffee is done</span><span class="dots"></span><span class="age">3d</span></div></li>
-      </ul>
-      </div>
-      <div role="tabpanel" id="in-backlog" aria-labelledby="tab-backlog">
-      <ul>
-        <li><div class="it"><i class="prio p1" title="Low"></i><b>Print the bill for a table</b><span class="meta">SHOP-25 <u>·</u> Kitchen</span><span class="dots"></span><span class="age">29d</span></div></li>
-        <li><div class="it"><i class="prio none" title="No priority">···</i><b>Remember the last order</b><span class="meta">SHOP-4</span><span class="dots"></span><span class="age">16d</span></div></li>
-      </ul>
-      </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="beat b-issue" data-scene="issue">
-    <h3 class="say">One issue, opened.</h3>
-    <div class="sheet">
-      <p class="ttl">Round the total after the discount</p>
-      <div class="facts">
-        <div class="fact"><h4>Status</h4>
-          <p><i class="state todo" aria-hidden="true"></i>Todo</p>
-          <p><i class="prio urgent" aria-hidden="true">!</i>Urgent</p>
-          <p><i class="av l" aria-hidden="true">L</i>linh</p>
-          <p><svg class="ic team" aria-hidden="true"><use href="#i-cal"/></svg>Due 31 Dec 2026</p>
-        </div>
-        <div class="fact"><h4>Labels</h4>
-          <p><i class="dot red" aria-hidden="true"></i>Bug</p>
-          <p><i class="dot blue" aria-hidden="true"></i>Checkout</p>
-        </div>
-        <div class="fact"><h4>Project</h4>
-          <p>Coupons</p>
-        </div>
-      </div>
-      <p class="subh"><b>Sub-issues</b> 1 of 3 done</p>
-      <ul class="subs">
-        <li><i class="state progress" aria-hidden="true"></i><span>SHOP-31</span>Round each line of the bill<i class="av l" aria-hidden="true">L</i></li>
-        <li><i class="state todo" aria-hidden="true"></i><span>SHOP-32</span>Test totals with three decimals<i class="av l" aria-hidden="true">L</i></li>
-        <li><i class="state done" aria-hidden="true"></i><span>SHOP-34</span>Tell the kitchen about the new total<i class="av a" aria-hidden="true">A</i></li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="beat linear" data-scene="issues">
-    <div class="issue"><i class="st" aria-hidden="true"></i><span class="id">SHOP-12</span><b class="ti">Round the total after the discount</b><button type="button" class="send">Send to Claude</button></div>
-    <div class="wire" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div>
-    <p class="out" data-type>Linear issue SHOP-12<br class="narrow"> “Round the<br class="wide"> total<br class="narrow"> after the discount”<i class="cur"></i></p>
-  </div>
-</section>
-
-<section id="phone" class="chapter" data-scene="phone">
-  <h2 class="say">Answer Claude from your phone.</h2>
-  <p class="sub">Your Mac does the work, also while it is locked.</p>
-  <div class="phones" tabindex="0" role="group" aria-label="VibeDiff on a phone">
-    <figure><div class="phone"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A chat on the phone: Claude edited three files and asks to run npm test, with Yes and two other answers as buttons."><i class="tap" aria-hidden="true"></i></div><figcaption>It asks.</figcaption></figure>
-    <figure><div class="phone"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The same chat a moment later: the tests passed, 3 files changed, and Review leads to them."></div><figcaption>It works.</figcaption></figure>
-    <figure><div class="phone"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green, with a button for the next file."></div><figcaption>You review.</figcaption></figure>
-  </div>
-  <p class="sub">A PWA for your Home Screen, no app store needed.</p>
-  <p class="sub">It connects through Tailscale or your own Cloudflare Tunnel.</p>
-</section>
-
-<section id="install" class="end" data-scene="end">
-  <h2 class="say giant" data-type>Your turn.<i class="cur"></i></h2>
-  <div class="last">
-    <img src="media/icon.png" width="88" height="88" alt="">
-    <a class="btn" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.7.0/VibeDiff-1.7.0.dmg">Download for macOS</a>
-    <p>Version 1.7.0, 9 MB, free and open source.<br>macOS 14.4 or later, Apple silicon.</p>
-  </div>
-  <div class="how">
-    <div class="step">
+  <article class="file" id="install" data-ask="install" data-answer="Version 1.7.0, 9 MB, free and open source. macOS blocks it the first time: System Settings, Privacy &amp; Security, Open Anyway.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>install.md</b></span><span class="cnt"><i class="pl">+1</i></span></header>
+    <div class="page">
+      <h2 class="big">Your turn.</h2>
+      <p class="get"><a class="btn p large" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.7.0/VibeDiff-1.7.0.dmg" data-dl><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download for macOS</a></p>
+      <p class="note">Version 1.7.0, 9 MB, free and open source.</p>
       <h3>Open it once</h3>
       <p>The app is not notarized, so macOS blocks it the first time. Go to System Settings, Privacy &amp; Security, and choose Open Anyway.</p>
-    </div>
-    <div class="step">
       <h3>Or build it yourself</h3>
-      <div class="shell">
-        <pre><code>git clone https://github.com/cuongnm63/VibeDiff.git
+      <div class="cmd"><pre><code id="build">git clone https://github.com/cuongnm63/VibeDiff.git
 cd VibeDiff
-make install</code></pre>
-        <button type="button" class="pill copy" hidden>Copy</button>
-      </div>
+make install</code></pre><button type="button" class="btn copy js-only" id="copy">Copy</button></div>
     </div>
+    <footer class="about">
+      <p>VibeDiff is an independent project. It is not made, checked or supported by Anthropic.</p>
+      <p>The pictures show an invented repository.</p>
+    </footer>
+  </article>
+
+  <div class="actions" data-in>
+    <button type="button" class="btn js-only" id="askbtn"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Ask Claude</button>
+    <a class="btn p next" id="next" href="#light"><span>Next file</span><code>light.md</code></a>
   </div>
-</section>
 </main>
 
-<footer>
-  <p>VibeDiff is an independent project. It is not made, checked or supported by Anthropic.</p>
-  <p>The pictures show an invented repository.</p>
-  <ul>
-    <li><a href="https://github.com/cuongnm63/VibeDiff#what-it-does">What it does</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff#shortcuts">Shortcuts</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff#measured-figures">Measured figures</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff#limits">Limits</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff#privacy">Privacy</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff#libraries">Libraries</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff/releases">Releases</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff/issues">Issues</a></li>
-    <li><a href="https://github.com/cuongnm63/VibeDiff/blob/main/LICENSE">MIT license</a></li>
-  </ul>
+<aside class="chat" id="chat" aria-label="A tour of VibeDiff, as a chat">
+  <header class="hd">
+    <span class="tab">Tour</span>
+    <button type="button" class="ib js-only" id="new" title="Play the tour again" aria-label="Play the tour again"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button type="button" class="asks js-only" id="asks" title="Show the question"><i>?</i>Asks</button>
+    <a class="acct" id="acct" href="#accounts" title="The account of this project"><i class="av m">M</i><span>Main</span></a>
+  </header>
+  <div class="term" id="term">
+    <p class="you" data-in><span>&gt;</span> what is this?</p>
+    <p class="m" data-in><i class="dot">⏺</i> VibeDiff shows every change beside this terminal. Claude writes here, you read there.</p>
+    <p class="tool" data-in><i class="dot">⏺</i> Write(read.md) <span class="cnt"><i class="pl">+1</i><i class="mi">−1</i></span></p>
+    <p class="tool" data-in><i class="dot">⏺</i> Write(light.md) <span class="cnt"><i class="pl">+3</i></span></p>
+    <p class="tool" data-in><i class="dot">⏺</i> Write(accounts.md) <span class="cnt"><i class="pl">+2</i></span></p>
+    <p class="tool more" data-in><i class="dot">⏺</i> Write(pull-requests.md) <span class="cnt"><i class="pl">+6</i></span></p>
+    <p class="tool more" data-in><i class="dot">⏺</i> Write(issues.md) <span class="cnt"><i class="pl">+2</i></span></p>
+    <p class="tool more" data-in><i class="dot">⏺</i> Write(phone.md) <span class="cnt"><i class="pl">+3</i></span></p>
+    <p class="tool more" data-in><i class="dot">⏺</i> Write(install.md) <span class="cnt"><i class="pl">+1</i></span></p>
+  </div>
+  <div class="ask" id="ask" data-in role="group" aria-labelledby="askq">
+    <p class="q" id="askq">Download VibeDiff for macOS?</p>
+    <a class="opt" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.7.0/VibeDiff-1.7.0.dmg" data-dl><b>1</b>Yes</a>
+    <a class="opt" href="https://github.com/cuongnm63/VibeDiff"><b>2</b>Yes, and show me the source</a>
+    <a class="opt" href="#light" id="later"><b>3</b>No, let me read more first</a>
+    <p class="hint js-only">Esc to keep reading</p>
+  </div>
+  <form class="say" id="say" hidden>
+    <label><span aria-hidden="true">&gt;</span><span class="ghost caret" id="ghost" aria-hidden="true"></span><input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Ask about VibeDiff" aria-label="Ask about VibeDiff"></label>
+  </form>
+  <div class="chips" id="chips" hidden>
+    <a href="#light">how light?</a><a href="#accounts">accounts?</a><a href="#pull-requests">pull requests?</a><a href="#issues">issues?</a><a href="#phone">from my phone?</a><a href="#install">install</a>
+  </div>
+</aside>
+
+<footer class="status">
+  <nav aria-label="More about VibeDiff">
+    <a href="https://github.com/cuongnm63/VibeDiff#what-it-does">What it does</a>
+    <a href="https://github.com/cuongnm63/VibeDiff#shortcuts">Shortcuts</a>
+    <a href="https://github.com/cuongnm63/VibeDiff#measured-figures">Measured figures</a>
+    <a href="https://github.com/cuongnm63/VibeDiff#limits">Limits</a>
+    <a href="https://github.com/cuongnm63/VibeDiff#privacy">Privacy</a>
+    <a href="https://github.com/cuongnm63/VibeDiff#libraries">Libraries</a>
+    <a href="https://github.com/cuongnm63/VibeDiff/issues">Issues</a>
+    <a href="https://github.com/cuongnm63/VibeDiff/blob/main/LICENSE">MIT license</a>
+  </nav>
+  <span class="readn js-only" id="readn">0 of 7 read</span>
+  <span class="vers">Version 1.7.0, 9 MB</span>
 </footer>
+</div>
 </body>
 </html>
