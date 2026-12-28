@@ -34,7 +34,7 @@ final class SidebarViewController: NSViewController, NSSplitViewDelegate {
             switch self {
             case .files: BarSymbol.code
             case .changes: BarSymbol.changes
-            case .reviews: BarSymbol.system("arrow.triangle.pull")
+            case .reviews: BarSymbol.pull
             case .issues: BarSymbol.system("checklist")
             case .history: BarSymbol.history
             }

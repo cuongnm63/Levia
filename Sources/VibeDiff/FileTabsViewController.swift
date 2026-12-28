@@ -49,6 +49,7 @@ final class FileTabsViewController: NSViewController {
         self.model = model
         self.code = code
         super.init(nibName: nil, bundle: nil)
+        code.headerEnd = modes
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }

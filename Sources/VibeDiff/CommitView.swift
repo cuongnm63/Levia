@@ -115,11 +115,20 @@ final class CommitView: NSView {
         enable()
     }
 
+    /// No room for the number beside the longest title of the other button.
+    private var isNarrow = false { didSet { if isNarrow != oldValue { enable() } } }
+
+    override func layout() {
+        super.layout()
+        isNarrow = bounds.width < 285
+    }
+
     private func enable() {
         commitButton.isEnabled = canRun && (checked > 0 || amends) && message.contains { !$0.isWhitespace }
         pushButton.isEnabled = canRun && canPush
-        commitButton.title = amends ? "Amend" : checked == 0 ? "Commit" : "Commit \(checked) \(checked == 1 ? "file" : "files")"
+        commitButton.title = amends ? "Amend" : checked == 0 || isNarrow ? "Commit" : "Commit \(checked) \(checked == 1 ? "file" : "files")"
         pushButton.title = commitButton.isEnabled ? amends ? "Amend & Push" : "Commit & Push" : "Push"
+        (pushButton as? FilledButton)?.symbol = commitButton.isEnabled ? nil : "arrow.up"
         pushButton.toolTip = commitButton.isEnabled ? "Commit, then show what would be pushed and ask" : "Show what would be pushed, and ask"
     }
 

@@ -20,6 +20,7 @@ final class NavigationTabs: NSStackView {
             Shortcuts.shared.tip(button, content.title, content.action)
             buttons[content] = button
             addArrangedSubview(button)
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
         }
         setAccessibilityRole(.tabGroup)
         setAccessibilityLabel("What the window shows")

@@ -35,6 +35,9 @@ struct TreeRow: Equatable {
     /// The project itself, above all others.
     static let rootID = folderID("")
     static func folderPath(_ id: String) -> String { String(id.dropLast()) }
+
+    /// Everything in the list of changes changed, so only what is unusual has a color there.
+    var color: NSColor? { isFlat && mark != .conflicted && mark != .deleted ? nil : mark?.color }
 }
 
 final class TreeListView: NSView {
@@ -462,8 +465,8 @@ final class TreeCell: NSTableCellView {
 
     private func applyColors() {
         let selected: NSColor? = backgroundStyle == .emphasized ? .alternateSelectedControlTextColor : nil
-        nameField.textColor = selected ?? row.mark?.color ?? (row.isFolder && row.isMarked ? Theme.modifiedFile : .labelColor)
-        trailingField.textColor = selected ?? .secondaryLabelColor
+        nameField.textColor = selected ?? row.color ?? (row.isFolder && row.isMarked ? Theme.modifiedFile : .labelColor)
+        trailingField.textColor = selected ?? Theme.soft
         arrow.contentTintColor = selected ?? .secondaryLabelColor
         icon.contentTintColor = selected ?? .secondaryLabelColor
         dot.contentTintColor = selected ?? .systemGreen

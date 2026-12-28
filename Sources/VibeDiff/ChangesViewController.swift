@@ -85,6 +85,19 @@ final class ChangesViewController: SidebarListController {
         if let file = model.files.first(where: { $0.path == id }) { model.selection = file }
     }
 
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        showTitle()
+    }
+
+    /// Without its last word where that would be cut.
+    private func showTitle() {
+        let count = model.files.count, short = "\(count) \(count == 1 ? "file" : "files")", long = short + " changed"
+        let room = view.bounds.width - 110 - countsLabel.intrinsicContentSize.width
+        let title = count == 0 ? "Changes" : view.bounds.width > 0 && (long as NSString).size(withAttributes: [.font: titleLabel.font!]).width > room ? short : long
+        if titleLabel.stringValue != title { titleLabel.stringValue = title }
+    }
+
     override func update() {
         guard isViewLoaded else { return }
         updateCommit()
@@ -93,9 +106,9 @@ final class ChangesViewController: SidebarListController {
         emptyLabel.stringValue = "No changes"
         emptyLabel.isHidden = !model.files.isEmpty || model.displayedError != nil
         let count = model.files.count
-        titleLabel.stringValue = count == 0 ? "Changes" : "\(count) \(count == 1 ? "file" : "files") changed"
         countsLabel.attributedStringValue = model.files.reduce(LineCount()) { $0 + (model.lineCounts[$1.path] ?? LineCount()) }.text()
         layoutControl.isHidden = count == 0
+        showTitle()
 
         let selected = model.selection.flatMap { $0.status == .unchanged || $0.revision != nil ? nil : $0.path }
         // Another file opens the folders around it; a rebuilt list leaves them, the scrolling and the keyboard's row alone.
@@ -214,7 +227,7 @@ extension TreeRow {
     init(_ file: ChangedFile, depth: Int, check: NSControl.StateValue? = nil, showsFolder: Bool = false, counts: LineCount? = nil) {
         let folder = (file.path as NSString).deletingLastPathComponent
         self.init(id: file.path, name: (file.path as NSString).lastPathComponent, depth: depth, icon: .file(file.path), mark: FileMark(file),
-                  trailing: showsFolder ? folder : "", toolTip: file.oldPath.map { "\($0) \u{2192} \(file.path)" } ?? file.path, check: check, counts: counts, isFlat: showsFolder)
+                  trailing: showsFolder && !folder.isEmpty ? folder + "/" : "", toolTip: file.oldPath.map { "\($0) \u{2192} \(file.path)" } ?? file.path, check: check, counts: counts, isFlat: showsFolder)
     }
 }
 

@@ -5,7 +5,7 @@ import VibeDiffCore
 final class FilledButton: QuietButton {
     static let height: CGFloat = 34
     private let isMain: Bool
-    private let symbol: String?
+    var symbol: String? { didSet { if symbol != oldValue { changed() } } }
     /// Behind the title, in the font of the code.
     var detail = "" { didSet { if detail != oldValue { changed() } } }
 

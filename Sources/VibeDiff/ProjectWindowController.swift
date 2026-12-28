@@ -17,7 +17,7 @@ final class ProjectSplitViewController: NSSplitViewController {
         super.init(nibName: nil, bundle: nil)
 
         splitView = IslandSplitView()
-        changesItem.minimumThickness = 220
+        changesItem.minimumThickness = 240
         changesItem.canCollapse = true
         changesItem.holdingPriority = NSLayoutConstraint.Priority(260)
         let codeItem = NSSplitViewItem(viewController: code)

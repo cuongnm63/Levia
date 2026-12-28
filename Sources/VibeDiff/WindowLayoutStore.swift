@@ -25,8 +25,8 @@ struct WindowLayoutStore {
     }
 
     var changesWidth: CGFloat? {
-        get { width("VibeDiff.changesWidth") }
-        nonmutating set { storage.write(newValue.map(Double.init), "VibeDiff.changesWidth") }
+        get { width("VibeDiff.listWidth") }
+        nonmutating set { storage.write(newValue.map(Double.init), "VibeDiff.listWidth") }
     }
 
     /// The left pane while it shows the pull requests.
@@ -37,8 +37,8 @@ struct WindowLayoutStore {
 
     /// The right pane; the keys keep the names from when it held only the terminal.
     var sideWidth: CGFloat? {
-        get { width("VibeDiff.terminalWidth") }
-        nonmutating set { storage.write(newValue.map(Double.init), "VibeDiff.terminalWidth") }
+        get { width("VibeDiff.chatWidth") }
+        nonmutating set { storage.write(newValue.map(Double.init), "VibeDiff.chatWidth") }
     }
 
     var changesCollapsed: Bool {

@@ -148,6 +148,15 @@ enum BarSymbol {
         line(path, (6.5, 7), (10.5, 7))
         line(path, (6.5, 11.6), (10.5, 11.6))
     }
+    static let pull = drawn { path in
+        for (x, y) in [(4.5, 4), (4.5, 13), (12.5, 13)] as [(CGFloat, CGFloat)] { path.appendOval(in: NSRect(x: x - 1.9, y: y - 1.9, width: 3.8, height: 3.8)) }
+        line(path, (4.5, 6), (4.5, 11))
+        path.move(to: NSPoint(x: 8.2, y: 4))
+        path.line(to: NSPoint(x: 10.8, y: 4))
+        path.curve(to: NSPoint(x: 12.5, y: 5.7), controlPoint1: NSPoint(x: 11.9, y: 4), controlPoint2: NSPoint(x: 12.5, y: 4.6))
+        path.line(to: NSPoint(x: 12.5, y: 11))
+        line(path, (9.8, 2.2), (8, 4), (9.8, 5.8))
+    }
     static let history = drawn { path in
         path.appendOval(in: NSRect(x: 5.5, y: 5.5, width: 6, height: 6))
         line(path, (8.5, 1.5), (8.5, 5.5))
