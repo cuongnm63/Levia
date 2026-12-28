@@ -19,7 +19,7 @@ public struct ChatRecord: Equatable, Sendable {
         let hooks: [String: JSONValue] = [
             "SessionStart": hook("/bin/cat > \(place)/new && /bin/mv -f \(place)/new \(place)/session"),
             "UserPromptSubmit": hook(": > \(place)/working"),
-            "Stop": hook("/bin/rm -f \(place)/working"),
+            "Stop": hook("/bin/rm -f \(place)/working; : > \(place)/done"),
         ]
         guard let text = try? JSONEncoder().encode(JSONValue.object(["hooks": .object(hooks)])) else { return [] }
         return ["--settings", String(decoding: text, as: UTF8.self)]
@@ -36,6 +36,13 @@ public struct ChatRecord: Equatable, Sendable {
         guard let data = try? Data(contentsOf: folder.appending(path: "session")), let said = try? JSONDecoder().decode(JSONValue.self, from: data),
               let path = said["transcript_path"]?.stringValue, path.hasPrefix("/"), path.hasSuffix(".jsonl") else { return nil }
         return URL(fileURLWithPath: path)
+    }
+
+    /// When it began to work, and when it was last done.
+    public var workingSince: Date? { date("working") }
+    public var doneSince: Date? { date("done") }
+    private func date(_ name: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: name).path(percentEncoded: false)))?[.modificationDate] as? Date
     }
 
     public var isWorking: Bool { FileManager.default.fileExists(atPath: folder.appending(path: "working").path(percentEncoded: false)) }

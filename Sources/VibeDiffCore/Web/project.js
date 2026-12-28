@@ -11,6 +11,8 @@ const icon = (name, look = "") => {
   return picture
 }
 const press = (title, look, work) => { const button = make("button", look, title); button.onclick = work; return button }
+/// As the texts of this page are written.
+const sentence = text => text.slice(0, 1) + text.slice(1).replace(/ [A-Z](?=[a-z])/g, letter => letter.toLowerCase())
 const count = (number, one, many = `${one}s`) => `${number} ${number === 1 ? one : many}`
 
 function ago(date) {
@@ -206,13 +208,13 @@ const options = { matchesCase: false, wholeWords: false, isRegex: false, folder:
 for (const button of document.querySelectorAll("[data-option]")) button.onclick = () => { options[button.dataset.option] = !options[button.dataset.option]; showPlace(); $("find").oninput() }
 function showPlace() {
   for (const button of document.querySelectorAll("[data-option]")) button.setAttribute("aria-pressed", options[button.dataset.option])
-  $("find-place").textContent = options.folder ? `In ${options.folder}` : "In Project"
+  $("find-place").textContent = options.folder ? `In ${options.folder}` : "In project"
   $("find-place").setAttribute("aria-pressed", !!options.folder)
 }
 $("find-place").onclick = () => {
   const folders = [...tree.folders].flatMap(([folder, entries]) => entries.filter(([, isFolder]) => isFolder).map(([name]) => folder ? `${folder}/${name}` : name)).sort()
   const choice = (title, folder) => [title, () => { options.folder = folder; showPlace(); $("find").oninput() }]
-  choose([["Search in"], choice("Whole Project", ""), ...folders.slice(0, 200).map(one => choice(one, one))])
+  choose([["Search in"], choice("Whole project", ""), ...folders.slice(0, 200).map(one => choice(one, one))])
 }
 
 function showLines({ files, hasMore }) {
@@ -295,7 +297,7 @@ function showLook() {
   const reads = isRead && !fileLineNumber && !$("file-look").hidden
   $("file-text").hidden = !reads
   $("file-rows").hidden = reads
-  $("file-look").textContent = reads ? "Show Code" : "Read"
+  $("file-look").textContent = reads ? "Show code" : "Read"
 }
 $("file-look").onclick = () => { isRead = $("file-text").hidden; fileLineNumber = null; endLookFor("file"); showLook() }
 $("file-ask").onclick = () => toClaude(mention(file))
@@ -380,11 +382,11 @@ function paintFound({ ranges, at }) {
 // More
 
 function showMore() {
-  const rows = [line(project.requests, "", project.waiting ? `${project.waiting} waiting for you` : "", () => open({ view: "pulls" }, "more"), icon("pull"))]
+  const rows = [line(sentence(project.requests), "", project.waiting ? `${project.waiting} waiting for you` : "", () => open({ view: "pulls" }, "more"), icon("pull"))]
   if (project.hasIssues) rows.push(line("Linear", "", "", () => open({ view: "issues" }, "more"), icon("issue")))
   if (project.hasScripts) rows.push(line("Scripts", "", project.running ? `${project.running} running` : "", () => open({ view: "scripts" }, "more"), icon("script")))
   if (project.terminals) rows.push(line("Terminals", "", project.terminals.length ? String(project.terminals.length) : "", () => showSide("terminals"), icon("terminal")))
-  rows.push(line("Git Log", "", "", openLog, icon("log")))
+  rows.push(line("Git log", "", "", openLog, icon("log")))
   const text = JSON.stringify([project.requests, project.waiting, project.hasIssues, project.hasScripts, project.running, project.terminals?.length])
   if ($("places").dataset.text === text) return
   $("places").dataset.text = text
@@ -441,7 +443,9 @@ function openCommit(one) {
 }
 function fileLine(file, end, work) {
   const parts = file.split("/")
-  return line(parts.pop(), parts.join("/"), end, work, fileIcon(file))
+  const row = line(parts.pop(), parts.join("/"), end, work, fileIcon(file))
+  row.className = "names-first"
+  return row
 }
 
 // Scripts
@@ -479,7 +483,7 @@ function showScript() {
   act.hidden = side !== "script"
   $("side-place").textContent = side === "script" ? script.status ?? "" : ""
   if (act.hidden) return
-  act.textContent = isOn ? "Stop" : "Run Again"
+  act.textContent = isOn ? "Stop" : "Run again"
   act.onclick = () => isOn ? stopScript(script) : runScript(script, true)
 }
 
@@ -487,7 +491,7 @@ function showScript() {
 
 function showPulls() {
   const value = known.pulls, box = $("pulls").querySelector(".scroll"), list = make("ul", "list")
-  $("pulls-title").textContent = value.title
+  $("pulls-title").textContent = sentence(value.title)
   for (const group of value.groups) if (group.pulls.length) {
     list.append(make("li", "group", `${group.title}, ${group.pulls.length}`), ...group.pulls.map(pull => {
       const state = make("span", "status", pull.status)
@@ -530,9 +534,9 @@ function showPull() {
   if (pullPage === "files") {
     const list = make("ul", "list"), paths = () => (known.pull.files ?? []).map(([file]) => file)
     list.append(...(pull.files ?? []).map(([file, mark, added, removed]) => {
-      const counts = make("span", "count")
-      counts.append(make("span", "plus", `+${added} `), make("span", "minus", `−${removed}`))
-      return fileLine(file, counts, () => openPullFile(file, paths))
+      const lines = make("span", "count")
+      lines.append(...counts(added, removed))
+      return fileLine(file, lines, () => openPullFile(file, paths))
     }))
     return box.replaceChildren(list, ...(pull.files?.length ? [] : [make("p", "empty", pull.files ? "No files" : "Loading")]))
   }
@@ -590,11 +594,11 @@ function threadCard(thread) {
   const buttons = make("div", "acts"), values = { pull: known.pull.id, thread: thread.id }
   buttons.append(press("Reply", "", () => {
     const actions = [["Reply", text => ask("reply", { ...values, text }), true]]
-    if (thread.canResolve && !thread.isResolved) actions.unshift(["Reply and Resolve", async text => { await ask("reply", { ...values, text }); await ask("resolve", { ...values, isResolved: true }) }])
+    if (thread.canResolve && !thread.isResolved) actions.unshift(["Reply and resolve", async text => { await ask("reply", { ...values, text }); await ask("resolve", { ...values, isResolved: true }) }])
     write({ title: "Reply", detail: `${thread.path}:${thread.line}`, hint: "Your answer", actions })
   }))
-  if (thread.canResolve) buttons.append(press(thread.isResolved ? "Open Again" : "Resolve", "", event => { event.target.disabled = true; attempt(ask("resolve", { ...values, isResolved: !thread.isResolved })) }))
-  if (!thread.isOutdated) buttons.append(press("Show Code", "", () => openPullFile(thread.path)))
+  if (thread.canResolve) buttons.append(press(thread.isResolved ? "Open again" : "Resolve", "", event => { event.target.disabled = true; attempt(ask("resolve", { ...values, isResolved: !thread.isResolved })) }))
+  if (!thread.isOutdated) buttons.append(press("Show code", "", () => openPullFile(thread.path)))
   buttons.append(press("Ask Claude", "", () => attempt(ask("pullText", values).then(toClaude))))
   card.append(buttons)
   return card
@@ -606,7 +610,7 @@ $("pull-answer").onclick = () => {
   const about = `“${pull.title}” in ${pull.id.repository}, at commit ${pull.commit.slice(0, 7)}. ${pull.service} shows this as your review, and tells the author.`
   const actions = [["Comment", text => send("comment", text), true]]
   if (pull.isOpen && !pull.isOwn) {
-    actions.unshift(["Request Changes", async text => { if (!await question(`Request changes to ${pull.label}?`, about, "Request Changes")) return false; await send("changes", text) }],
+    actions.unshift(["Request changes", async text => { if (!await question(`Request changes to ${pull.label}?`, about, "Request changes")) return false; await send("changes", text) }],
       ["Approve", async text => { if (!await question(`Approve ${pull.label}?`, about, "Approve")) return false; await send("approve", text); note("Approved") }, false, false])
   }
   const comment = () => write({ title: `Review ${pull.label}`, hint: "What do you think of it?", actions })
@@ -689,7 +693,7 @@ function showIssue() {
     if (one.id !== issue.state.id) attempt(ask("issueState", { number: issue.number, state: one.id }).then(() => note(`${issue.number} is ${one.name} now`)))
   }])))
   state.append(dot(issue.state.color), issue.state.name)
-  top.append(state, press("New Branch", "chip", () => newBranch(null, issue.branch)), ...issue.labels.map(([name, color]) => { const one = chip(name); one.prepend(dot(color)); return one }))
+  top.append(state, press("New branch", "chip", () => newBranch(null, issue.branch)), ...issue.labels.map(([name, color]) => { const one = chip(name); one.prepend(dot(color)); return one }))
   const about = [issue.priority ? `${issue.priorityName} priority` : "", issue.project ?? "", issue.assignee ? `assigned to ${issue.assignee}` : "", issue.due ? `due ${issue.due}` : ""].filter(Boolean).join(", ")
   const parts = [make("h2", "", issue.title), top]
   if (about) parts.push(make("p", "by", about))
@@ -747,7 +751,7 @@ function showActions() {
     $("continue").onclick = () => git("continue", { operation: operation.id })
     $("abort").onclick = () => gitAfter(`Abort the ${operation.noun.toLowerCase()}?`, "The branch goes back to where it was before. What was resolved or changed since then is lost.", "Abort", "abort", { operation: operation.id })
   }
-  const actions = [[project.news ? `Pull ↓${project.news}` : "Pull", pull], ["Push", () => work(push)], ["Fetch", () => git("fetch")], ["New Branch", () => newBranch()], ["Stash", stash], ["Stashes", showStashes]]
+  const actions = [[project.news ? `Pull ↓${project.news}` : "Pull", pull], ["Push", () => work(push)], ["Fetch", () => git("fetch")], ["New branch", () => newBranch()], ["Stash", stash], ["Stashes", showStashes]]
   $("git-actions").replaceChildren(...actions.map(([title, act]) => press(title, "", act)))
 }
 
@@ -760,8 +764,8 @@ function showBranches() {
 $("find-branch").oninput = showBranches
 
 function branchRow(one) {
-  const row = line(one.name, ago(one.date), one.new ? `↓${one.new}` : null, () => one.isCurrent ? choose([["Rename", () => rename(one)], ["New Branch from Here", () => newBranch(one)]]) : chooseBranch(one), icon("branch"))
-  row.classList.toggle("shown", one.isCurrent)
+  const row = line(one.name, ago(one.date), one.new ? `↓${one.new}` : null, () => one.isCurrent ? choose([["Rename", () => rename(one)], ["New branch from here", () => newBranch(one)]]) : chooseBranch(one), icon("branch"))
+  row.className = one.isCurrent ? "names-first shown" : "names-first"
   if (one.isCurrent) row.querySelector("button").append(make("b", "tick", "✓"))
   return row
 }
@@ -769,12 +773,12 @@ function branchRow(one) {
 function chooseBranch(one) {
   const { current, operation } = branches, values = { reference: one.reference }, choices = []
   if (!operation) {
-    if (!one.hasLocal) choices.push(["Switch to It", () => branches.isRunning ? gitAfter(`Switch to “${one.name}”?`, "Switching changes the files.", "Switch", "switch", values) : git("switch", values)])
+    if (!one.hasLocal) choices.push(["Switch to it", () => branches.isRunning ? gitAfter(`Switch to “${one.name}”?`, "Switching changes the files.", "Switch", "switch", values) : git("switch", values)])
     if (current) {
       choices.push([`Merge into ${current}`, () => gitAfter(`Merge “${one.name}” into “${current}”?`, "", "Merge", "merge", { ...values, current })],
-        [`Rebase ${current} onto It`, () => gitAfter(`Rebase “${current}” onto “${one.name}”?`, "Your commits are put on top of it and get new numbers.", "Rebase", "rebase", { ...values, current })])
+        [`Rebase ${current} onto it`, () => gitAfter(`Rebase “${current}” onto “${one.name}”?`, "Your commits are put on top of it and get new numbers.", "Rebase", "rebase", { ...values, current })])
     }
-    choices.push(["New Branch from Here", () => newBranch(one)])
+    choices.push(["New branch from here", () => newBranch(one)])
   }
   if (!one.isRemote) choices.push(["Rename", () => rename(one)], ["Delete", () => gitAfter(`Delete “${one.name}”?`, "Only here: a branch of this name on the remote stays.", "Delete", "deleteBranch", values)])
   choose([[one.name], ...choices])
@@ -799,7 +803,7 @@ async function showStashes() {
   let found
   try { found = await ask("stashes") } catch (error) { return note(error.message) }
   if (!found.length) return note("No stashes")
-  choose([["Stashes"], ...found.map(one => [one.message, () => choose([[one.message], ["Apply", () => git("applyStash", { commit: one.commit })], ["Apply and Delete", () => git("applyStash", { commit: one.commit, drops: true })]]), ago(one.date)])])
+  choose([["Stashes"], ...found.map(one => [one.message, () => choose([[one.message], ["Apply", () => git("applyStash", { commit: one.commit })], ["Apply and delete", () => git("applyStash", { commit: one.commit, drops: true })]]), ago(one.date)])])
 }
 
 // The icons of files, as on the Mac
@@ -936,13 +940,40 @@ async function loadProjects() {
   if (path || $("projects").hidden) return
   try { projects = await ask("projects") } catch {}
   paintProjects()
+  loadUsage()
   projectTimer = setTimeout(loadProjects, 3000)
 }
 
+let usageAsked = 0
+/// How much of each plan is used. The Mac asks Claude Code again after some minutes.
+async function loadUsage() {
+  const asks = Date.now() - usageAsked > 300000
+  try {
+    if (asks) { usageAsked = Date.now(); paintUsage(await ask("usage")) }
+    paintUsage(await ask("usage", { asks }))
+  } catch {}
+}
+function paintUsage(all) {
+  const box = $("plan-usage"), key = JSON.stringify(all)
+  if (box.shown === key) return
+  box.shown = key
+  box.hidden = !all.length
+  box.replaceChildren(make("p", "group", "Plan usage"), ...all.map(one => {
+    const row = make("div", "plan"), who = make("div")
+    who.append(make("strong", "", one.name), make("span", "", one.login))
+    row.append(who, usageOf(one.usage.filter(limit => !limit.scope), true))
+    return row
+  }))
+}
+
+let isPressing = false
+for (const [name, value] of [["pointerdown", true], ["pointerup", false], ["pointercancel", false]]) addEventListener(name, () => { isPressing = value }, true)
+
 function paintProjects() {
+  // A tap could hit a row that is just being replaced.
+  if (isPressing) return
   for (const [list, field] of [["project-list", "find-project"], ["switch-list", "find-switch"]]) {
-    const typed = $(field).value.trim().toLowerCase(), state = JSON.stringify([projects, typed, [...closedGroups], path])
-    // The same rows stay, or a tap could hit one that is just being replaced.
+    const typed = $(field).value.trim().toLowerCase(), state = JSON.stringify([projects, typed, [...closedGroups], path, Math.floor(Date.now() / 60000)])
     if (!projects || !$(list).offsetParent || $(list).shownState === state) continue
     $(list).shownState = state
     $(list).replaceChildren(...(typed ? foundProjects(typed) : groupedProjects()))
@@ -957,8 +988,14 @@ function groupedProjects() {
     const inner = all.filter(one => one.group === name), isClosed = closedGroups.has(name)
     return inner.length ? [groupRow(name, inner.length, isClosed), ...(isClosed ? [] : inner.map(one => projectRow(one, "inner")))] : []
   })
-  const part = (title, rows) => rows.length ? [make("li", "group", title), ...rows] : []
-  const rows = [...part("Open on the Mac", open.map(one => projectRow(one))), ...part("Groups", groups), ...part("Recent", rest.map(one => projectRow(one)))]
+  const part = (title, rows, number = rows.length) => {
+    if (!rows.length) return []
+    const head = make("li", "group", title)
+    head.append(make("span", "", String(number)))
+    return [head, ...rows]
+  }
+  const rows = [["Needs you", "asks"], ["Working", "works"], ["Quiet", "done", "quiet"]].flatMap(([title, ...which]) => part(title, open.filter(one => which.includes(one.status.is)).map(one => projectRow(one))))
+  rows.push(...part("Groups", groups, projects.groups.length), ...part("Recent", rest.map(one => projectRow(one))))
   return rows.length ? rows : [make("li", "empty", "Open a project on the Mac first.")]
 }
 
@@ -970,9 +1007,10 @@ function foundProjects(typed) {
 
 function projectRow(one, look = "", isFound = false) {
   const isHere = one.path === path, go = () => isHere ? $("switcher").close() : one.isOpen ? enter(one.path) : attempt(ask("open", { path: one.path }).then(() => enter(one.path)))
-  const detail = [isFound && one.group, one.isOpen ? one.branch : one.place].filter(Boolean).join(", ")
-  const row = line(one.name, detail, one.changes ? `${one.changes} changed` : "", go, one.isOpen ? make("i", "online") : icon("folder"))
-  row.className = `${look} ${isHere ? "shown" : ""}`
+  const { is, text, since } = one.isOpen && !isLongAgo(one.status) ? one.status : quiet, isOn = is === "asks" || is === "works"
+  const row = line(one.name, [isFound && one.group, one.isOpen ? one.branch : one.place].filter(Boolean).join(", "), is === "works" && since && ago(since) !== "now" ? ago(since) : is === "done" ? `Done ${ago(since)}` : one.changes ? `${one.changes} changed` : "", go, one.isOpen ? sign(is) : icon("folder"))
+  row.className = `names-first ${look} ${isHere ? "shown" : ""} ${isOn ? is : ""}`
+  if (isOn) row.querySelector(".what").append(make("em", "", text))
   row.append(dots(one.name, () => groupChoices(one)))
   return row
 }
@@ -1001,7 +1039,7 @@ function dots(name, work) {
 function groupChoices(one) {
   const move = group => regroup("group", { path: one.path, group })
   choose([[one.name], ...projects.groups.filter(name => name !== one.group).map(name => [`Move to “${name}”`, () => attempt(move(name))]),
-    ["New Group", () => write({ title: "New group", detail: `With “${one.name}” in it. The Mac shows it as well.`, hint: "Name, such as Work", isLong: false, actions: [["Create", move, true]] })],
+    ["New group", () => write({ title: "New group", detail: `With “${one.name}” in it. The Mac shows it as well.`, hint: "Name, such as Work", isLong: false, actions: [["Create", move, true]] })],
     ...(one.group ? [[`Take out of “${one.group}”`, () => attempt(move(null))]] : [])])
 }
 

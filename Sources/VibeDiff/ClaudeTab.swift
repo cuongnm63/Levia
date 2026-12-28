@@ -29,6 +29,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     private(set) var problem: String?
     /// What its hooks say, for the page of a phone.
     private(set) var record: ChatRecord?
+    /// The end of its conversation while Claude works; see `status`.
+    var glance: ChatConversation?
     /// What Claude Code calls the conversation, in the terminal's title.
     private(set) var conversationTitle = ""
 

@@ -20,7 +20,7 @@ public enum WebPage {
         }
         return WebResponse(type: "application/manifest+json", (try? JSONEncoder().encode(JSONValue.object([
             "id": .string("/"), "name": .string("VibeDiff"), "short_name": .string("VibeDiff"), "start_url": .string(code.map { "/?pair=\($0)" } ?? "/"), "scope": .string("/"),
-            "display": .string("standalone"), "background_color": .string("#191a1c"), "theme_color": .string("#191a1c"),
+            "display": .string("standalone"), "background_color": .string("#0f1012"), "theme_color": .string("#0f1012"),
             "icons": .array([icon("/remote.png", 192), icon("/remote-512.png", 512)]),
         ]))) ?? Data())
     }

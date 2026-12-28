@@ -10,6 +10,29 @@ public struct ChatQuestion: Equatable, Sendable {
     /// The answer that lets the person write one of their own.
     public var free: Answer? { answers.first { $0.title.lowercased().hasPrefix("type something") } }
 
+    /// Without empty rows.
+    private var lines: [String] { text.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+
+    /// The command that waits for a yes, with what Claude Code says about it. nil for any other question.
+    public var command: [String]? {
+        let lines = lines
+        return lines.count > 2 && lines[0] == "Bash command" && lines.last == "Do you want to proceed?" ? Array(lines[1..<(lines.count - 1)]) : nil
+    }
+
+    /// In one line, for whoever does not see the question.
+    public var summary: String {
+        let lines = lines
+        if let command = command?.first { return "Asks to run \(command)" }
+        if lines.count > 1 {
+            switch lines[0] {
+            case "Edit file": return "Asks to edit \(lines[1])"
+            case "Create file", "Write file": return "Asks to write \(lines[1])"
+            default: break
+            }
+        }
+        return lines.last { $0.hasSuffix("?") } ?? "Asks something"
+    }
+
     public init?(rows: [String]) {
         let rows = rows.map { row in
             var row = Substring(row)

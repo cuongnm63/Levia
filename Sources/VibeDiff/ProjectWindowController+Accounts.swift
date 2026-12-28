@@ -63,6 +63,8 @@ extension ProjectWindowController {
     }
 
     /// nil is what the shell has.
+    var allAccounts: [ClaudeAccount?] { (accounts.main != nil ? [] : [nil]) + accounts.all }
+
     func accountChoices(for chat: ClaudeTab) -> [ClaudeAccount?] { (accounts.main != nil && chat.account != nil ? [] : [nil]) + accounts.all }
 
     /// As it was last said; empty when it is not known.

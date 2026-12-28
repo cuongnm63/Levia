@@ -119,6 +119,24 @@ public struct GitClient: Sendable {
         return Self.merge(tracked: try await diff, untracked: try await untracked, unmerged: try await unmerged.map(\.path), in: layout.root)
     }
 
+    /// Lines added and removed, by path. Not for files that git does not know, nor for binary ones.
+    public func lineCounts(since base: String) async throws -> [String: (added: Int, removed: Int)] {
+        let fields = Self.splitFields(try await runOnIndexCopy([
+            "diff", "--numstat", "-z", "-M", "--no-relative",
+            "--no-color", "--no-ext-diff", "--no-textconv", base, "--",
+        ]))
+        var counts: [String: (added: Int, removed: Int)] = [:], index = 0
+        while index < fields.count {
+            let parts = fields[index].split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count == 3 else { break }
+            // Of a renamed file both names follow.
+            let isRenamed = parts[2].isEmpty, path = isRenamed ? (index + 2 < fields.count ? fields[index + 2] : "") : String(parts[2])
+            if let added = Int(parts[0]), let removed = Int(parts[1]) { counts[path] = (added, removed) }
+            index += isRenamed ? 3 : 1
+        }
+        return counts
+    }
+
     /// Runs git against a temporary copy of the index. `git diff` refreshes stat data and sometimes rewrites
     /// the index even with GIT_OPTIONAL_LOCKS=0, which would make the file watcher react to our own reads.
     func runOnIndexCopy(_ arguments: [String], allowedExitCodes: Set<Int32> = [0]) async throws -> Data {

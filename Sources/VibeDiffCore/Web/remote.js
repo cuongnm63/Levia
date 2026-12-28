@@ -268,20 +268,20 @@ $("pin-form").onsubmit = event => {
   logIn(pin)
 }
 
-$("unpair").onclick = async () => {
+const unpair = async () => {
   if (!await question("Unpair this phone?", "It needs a new code from the Mac to come back.", "Unpair")) return
   isWanted = false
   try { await fetch("/api/unpair", { method: "POST" }) } catch {}
   await forget("")
 }
 
+$("projects-more").onclick = () => choose([...(installer ? [["Install VibeDiff", install]] : []), ["Unpair this phone", unpair, "Its key is thrown away"]])
 let installer = null
 addEventListener("beforeinstallprompt", event => {
   event.preventDefault()
   installer = event
-  $("install").hidden = false
 })
-$("install").onclick = () => { installer?.prompt(); installer = null; $("install").hidden = true }
+const install = () => { installer?.prompt(); installer = null }
 
 function start() {
   isWanted = true
@@ -316,6 +316,7 @@ async function enter(next) {
     $("rows").replaceChildren()
     clearTalk()
     $("tabs").replaceChildren()
+    $("tabs").shown = null
     $("name").textContent = next.split("/").pop()
     $("branch-name").textContent = ""
     forgetPlaces()
@@ -395,9 +396,56 @@ function render() {
   }
   if (shown.some(one => one.view === "chat")) { fit(); toEnd(); if (isTalkAtEnd) toLatest() }
   if (shown.some(one => one.view === "code")) showCode()
-  if (project) showFiles()
+  if (project) { showFiles(); showDoing() }
   tellLook(shown, stack)
 }
+
+// What Claude does, in every place of the project
+
+const quiet = { is: "quiet", text: "", since: null }, urgency = ["asks", "works", "done", "quiet"]
+const isLongAgo = status => status.is === "done" && Date.now() / 1000 - status.since > 43200
+
+/// A question mark, a ring that turns, or a tick.
+function sign(is) {
+  const mark = make("i", `sign ${is}`, is === "asks" ? "?" : "")
+  if (is === "done") mark.append(icon("check"))
+  return mark
+}
+
+function tellDoing(element, { is, text, since }, isShort = false) {
+  const time = since && Date.now() / 1000 - since >= 60 ? ago(since) : ""
+  element.className = `doing ${is}`
+  element.replaceChildren(sign(is), make("span", "", is === "asks" ? isShort ? "Asks" : "Claude asks" : is === "works" ? isShort ? time || "Working" : text : isShort || !time ? `Done ${time}` : `Done ${time} ago`))
+}
+
+function showDoing() {
+  const wide = isWide.matches, inChat = wide || area === "chat" && side === "chats", chats = project.chats.map(one => ({ ...one, status: isLongAgo(one.status) ? quiet : one.status }))
+  const first = chats.toSorted((a, b) => urgency.indexOf(a.status.is) - urgency.indexOf(b.status.is))[0], all = first?.status ?? quiet
+  const top = $("doing"), mark = $("chat-mark"), state = $("state"), own = chats.find(one => one.id === tab)
+  top.hidden = inChat || all.is === "quiet"
+  if (!top.hidden) tellDoing(top, all)
+  top.onclick = () => { goTo("chat"); setSide("chats"); select(first.id); showTabs(); render() }
+  mark.hidden = !["asks", "works"].includes(all.is)
+  mark.className = `sign ${all.is}`
+  mark.textContent = all.is === "asks" ? "?" : ""
+  // The conversation knows it a moment earlier.
+  const now = !own || side !== "chats" ? quiet : isRaw ? own.status : asked ? { is: "asks" } : isBusy ? { ...own.status, is: "works" } : own.status.is === "done" ? own.status : quiet
+  state.hidden = now.is === "quiet"
+  if (!state.hidden) tellDoing(state, now, true)
+  if (isBusy) $("working").replaceChildren(sign("works"), make("span", "", own?.status.is === "works" ? own.status.text : "Working"))
+  const files = project.files, sum = at => files.reduce((all, file) => all + (file[at] ?? 0), 0)
+  $("talk").classList.toggle("asking", !!asked)
+  $("review").hidden = !files.length || !items.length || isBusy || !!asked || !!panel
+  $("review-text").textContent = `${count(files.length, "file")} changed`
+  $("review-count").replaceChildren(...counts(sum(2), sum(3)))
+  const account = $("account")
+  account.hidden = !inChat || side !== "chats" || !own
+}
+$("review").onclick = () => goTo("changes")
+setInterval(() => { if (project && !document.hidden) showDoing() }, 20000)
+
+/// Lines added and removed; nothing when that is not known.
+const counts = (added, removed) => added || removed ? [make("span", "plus", added ? `+${added}` : ""), make("span", "minus", removed ? `−${removed}` : "")] : []
 
 // The changes
 
@@ -418,12 +466,12 @@ function showProject(next) {
   badge("changes", next.files.length)
   badge("more", next.waiting)
   showMore()
-  if (JSON.stringify([before?.files, before?.others]) !== JSON.stringify([next.files, next.others])) {
-    showFiles()
-    changesCame()
-  }
+  const isOther = names => JSON.stringify(names.map(name => before?.[name])) !== JSON.stringify(names.map(name => next[name]))
+  if (isOther(["files", "others", "unpushed"])) showFiles()
+  if (isOther(["files", "others"])) changesCame()
   enable()
   showTabs()
+  showDoing()
 }
 
 function badge(name, count) {
@@ -444,10 +492,19 @@ function showFiles() {
   all.hidden = !total
   const own = project.files.filter(([file]) => !unchecked.has(file)).length
   all.setAttribute("aria-checked", own === total ? "true" : own ? "mixed" : "false")
-  all.replaceChildren(make("i"), make("span", "", `${number} ${number === 1 ? "file" : "files"} in the commit`))
+  const chosenFiles = project.files.filter(([file]) => !unchecked.has(file)), sum = at => chosenFiles.reduce((all, file) => all + (file[at] ?? 0), 0), lines = make("span", "count")
+  lines.append(...counts(sum(2), sum(3)))
+  all.replaceChildren(make("i"), make("span", "", `${count(number, "file")} in the commit`), lines)
+  const waiting = project.unpushed ?? [], many = waiting.length === 50 ? "50+" : waiting.length, shown = waiting.slice(0, 5)
+  $("unpushed").replaceChildren(...(waiting.length ? [make("li", "group", `${many} ${waiting.length === 1 ? "commit" : "commits"} to push`), ...shown.map(one => {
+    const row = line(one.subject, "", ago(one.date), () => openCommit(one), make("code", "", one.short))
+    row.className = "commit"
+    return row
+  }), ...(waiting.length > shown.length ? [line("All commits", "", "", openLog)] : [])] : []))
+  $("push").lastElementChild.textContent = waiting.length ? `Push ${many}` : "Push"
 }
 
-function fileRow([file, mark], isOther) {
+function fileRow([file, mark, added, removed], isOther) {
   const row = make("li", file === shownChange() ? "shown" : ""), check = make("button", "check"), button = make("button"), what = make("span", "what")
   const parts = file.split("/"), name = parts.pop()
   check.setAttribute("role", "checkbox")
@@ -461,7 +518,9 @@ function fileRow([file, mark], isOther) {
     enable()
   }
   what.append(make("strong", "", name), make("span", "", parts.join("/")))
-  button.append(fileIcon(file), what, markOf(mark))
+  const lines = make("span", "count")
+  lines.append(...counts(added, removed))
+  button.append(fileIcon(file), what, lines, markOf(mark))
   button.onclick = () => openChange(file, "changes")
   row.append(check, button)
   return row
@@ -529,7 +588,7 @@ function changePlace(path, of, action, values, siblings) {
     $("diff-rows").replaceChildren()
     $("diff-empty").hidden = true
     $("diff-scroll").scrollTop = 0
-    $("next").hidden = siblings().length < 2
+    showSiblings()
     loadDiff()
   }
   return place
@@ -538,13 +597,36 @@ function changePlace(path, of, action, values, siblings) {
 function showPath(name, path) {
   const parts = path.split("/")
   $(`${name}-name`).textContent = parts.pop()
-  $(`${name}-place`).textContent = parts.join("/")
+  $(`${name}-place`).textContent = parts.map(part => `${part}/`).join("")
+}
+
+/// The files beside the shown one, and which of them it is.
+function showSiblings() {
+  const files = change.siblings(), at = files.indexOf(change.path), bar = $("siblings"), [list, place] = bar.children, next = files[(at + 1) % files.length]
+  bar.hidden = $("next").hidden = files.length < 2
+  if (bar.hidden) return
+  // Hundreds of names help nobody.
+  const from = Math.max(0, at - 40), name = file => file.split("/").pop()
+  list.replaceChildren(...files.slice(from, from + 80).map(file => {
+    const button = press(name(file), "", () => goToSibling(file))
+    button.toggleAttribute("aria-current", file === change.path)
+    return button
+  }))
+  place.textContent = `${at + 1}/${files.length}`
+  const shown = list.children[at - from]
+  if (shown) list.scrollLeft = shown.offsetLeft - 40
+  $("next").replaceChildren("Next file", make("small", "", name(next)))
+}
+
+function goToSibling(next) {
+  const { of, action, values, siblings } = change
+  open(changePlace(next, of, action, values, siblings), shownStack().at(-2).view)
 }
 
 const openChange = (path, after) => open(changePlace(path, "changes", "diff", {}, () => [...project.files, ...project.others].map(([file]) => file)), after)
 
 function changesCame() {
-  if (change?.of === "changes" && filled.diff) loadDiff(true)
+  if (change?.of === "changes" && filled.diff) { showSiblings(); loadDiff(true) }
   codeChanged()
 }
 
@@ -556,7 +638,7 @@ async function loadDiff(isAgain = false) {
   $("diff-empty").hidden = !diff.message
   $("diff-empty").textContent = diff.message ?? ""
   if (diff.message) return $("diff-rows").replaceChildren()
-  $("diff-count").replaceChildren(make("span", "plus", `+${diff.added} `), make("span", "minus", `−${diff.removed}`))
+  $("diff-count").replaceChildren(...counts(diff.added, diff.removed))
   const place = $("diff-scroll").scrollTop
   $("diff-rows").replaceChildren(...diff.rows.map(diffRow), ...moreRows(diff.more))
   $("diff-scroll").scrollTop = isAgain ? place : 0
@@ -587,9 +669,8 @@ function codeOf(runs) {
 }
 
 $("next").onclick = () => {
-  const files = change.siblings(), next = files[(files.indexOf(change.path) + 1) % files.length], { of, action, values, siblings } = change
-  if (!next) return back()
-  open(changePlace(next, of, action, values, siblings), shownStack().at(-2).view)
+  const files = change.siblings(), next = files[(files.indexOf(change.path) + 1) % files.length]
+  if (next) goToSibling(next); else back()
 }
 $("ask").onclick = () => toClaude(mention(change.path))
 
@@ -643,16 +724,19 @@ const shownTab = () => tabs().find(one => one.id === tab)
 function showTabs() {
   const all = tabs()
   if (!all.some(one => one.id === tab)) select((all.find(one => tab && one.was === tab) ?? all[0])?.id ?? null)
-  $("tabs").replaceChildren(...all.map(one => {
+  const key = JSON.stringify([tab, all.map(one => [one.id, one.title, one.account, one.status?.is])])
+  // Tabs that are made anew below a finger would lose the tap.
+  if ($("tabs").shown !== key) $("tabs").replaceChildren(...all.map(one => {
     const part = $("tab").content.cloneNode(true).firstElementChild, [open, close] = part.children
     part.classList.toggle("shown", one.id === tab)
-    open.textContent = one.title
+    open.append(...one.id !== tab && ["asks", "works"].includes(one.status?.is) ? [sign(one.status.is)] : [], make("span", "", one.title))
     open.setAttribute("aria-selected", one.id === tab)
     if (one.account) open.title = `${one.title}, ${one.account}`
     open.onclick = () => { select(one.id); showTabs() }
     close.onclick = () => closeTab(one)
     return part
   }))
+  $("tabs").shown = key
   const one = shownTab()
   $("ended").hidden = !one?.problem
   $("ended").firstElementChild.textContent = one?.problem ?? ""
@@ -660,6 +744,7 @@ function showTabs() {
   isChat = side === "chats"
   if ($("composer").hidden !== !one) { $("composer").hidden = !one; grow() }
   showMode()
+  if (project) showDoing()
 }
 
 let isChat = true, isRaw = false
@@ -702,8 +787,8 @@ function attach(id) {
 $("add").onclick = () => {
   const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id); $("text").focus() }))
   if (side === "terminals") return add("newTerminal")()
-  const choices = [["New Chat", add("newChat")], ["Continue Last Conversation", add("newChat", { continues: true })]]
-  if (tab && isChat) choices.push(isRaw ? ["Show This Chat as Messages", () => showRaw(false)] : ["Show Claude Code’s Terminal", () => showRaw(true)])
+  const choices = [["New chat", add("newChat")], ["Continue last conversation", add("newChat", { continues: true })]]
+  if (tab && isChat) choices.push(isRaw ? ["Show this chat as messages", () => showRaw(false)] : ["Show Claude Code’s terminal", () => showRaw(true)])
   choose(choices)
 }
 
@@ -717,24 +802,24 @@ function resetTime(seconds) {
   return date.toLocaleString([], isToday ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", hour: "2-digit", minute: "2-digit" })
 }
 
-function usageOf(limits) {
+/// Without the times when little room is left.
+function usageOf(limits, isShort = false) {
   const box = make("span", "usage")
   for (const limit of limits) {
     const bar = make("i", limitLook(limit))
     bar.style.setProperty("--used", `${limit.percent}%`)
-    box.append(make("em", "", limitName(limit)), bar, make("em", "", `${limit.percent}%`))
-    if (limit.resetsAt) box.append(make("small", "", `Begins again ${resetTime(limit.resetsAt)}`))
+    box.append(make("em", "", isShort ? limitName(limit).replace(" hours", " h").replace(" days", " d") : limitName(limit)), bar, make("em", "", `${limit.percent}%`))
+    if (limit.resetsAt && !isShort) box.append(make("small", "", `Begins again ${resetTime(limit.resetsAt)}`))
   }
   return box
 }
 
 function showAccount(one) {
   const button = $("account"), limits = (one?.usage ?? []).filter(limit => !limit.scope && ["session", "weekly_all"].includes(limit.kind))
-  button.hidden = side !== "chats" || !one
   if (!one) return
-  const used = make("small")
-  limits.forEach((limit, index) => used.append(index ? " " : "", make("b", limitLook(limit), `${limit.kind === "session" ? "5h" : "7d"} ${limit.percent}%`)))
-  button.replaceChildren(make("span", "", one.account), ...limits.length ? [used] : [])
+  const bars = make("i", "bars"), pressing = limits.find(limit => limitLook(limit)) ?? limits[0]
+  bars.append(...limits.map(limit => { const bar = make("i", limitLook(limit)); bar.style.setProperty("--used", `${Math.max(6, limit.percent)}%`); return bar }))
+  button.replaceChildren(make("span", "", one.account), ...limits.length ? [bars, make("em", limitLook(pressing), `${pressing.percent}%`)] : [])
   button.setAttribute("aria-label", `Claude account: ${one.account}. ${limits.map(limit => `${limitName(limit)}: ${limit.percent}% used`).join(", ")}`)
 }
 
@@ -769,7 +854,7 @@ async function changeAccount(chat, one) {
   try {
     const { title, text, handOver } = await ask("accountChange", { tab: chat, account: one.id })
     if (!handOver) { if (await question(title, text, "Switch")) use(false)(); return }
-    choose([[title], ["Continue This Conversation", use(true), handOver], ["New Chat", use(false), `This one stays open with its account. ${text}`], ["Cancel", () => {}]])
+    choose([[title], ["Continue this conversation", use(true), handOver], ["New chat", use(false), `This one stays open with its account. ${text}`], ["Cancel", () => {}]])
   } catch (error) { note(error.message) }
 }
 
@@ -837,6 +922,7 @@ function talk(next) {
   }
   showSent()
   $("working").hidden = !isBusy
+  if (project) showDoing()
   $("hint").hidden = items.length > 0 || sent.length > 0 || isBusy || !!asked || !!panel
   $("hint").textContent = next.isStarting ? "Starting Claude Code" : "Nothing said yet"
   if (isNewQuestion) showQuestion()
@@ -853,15 +939,22 @@ function showSent() {
 }
 
 function showQuestion() {
-  const card = $("question")
-  card.querySelector("pre").textContent = asked.text
+  const card = $("question"), title = card.querySelector("h2"), text = card.querySelector("pre"), more = card.querySelector("p")
+  const lines = asked.text.split("\n"), last = lines.at(-1).trim(), isAsked = last.endsWith("?"), body = isAsked ? lines.slice(0, -1) : lines
+  const inset = Math.min(...body.filter(line => line.trim()).map(line => line.search(/\S/)))
+  title.textContent = asked.command ? "Run this command?" : isAsked ? last : "Claude asks"
+  text.textContent = asked.command ? asked.command.slice(0, Math.max(1, asked.command.length - 1)).join("\n") : body.map(line => line.slice(inset)).join("\n").trim()
+  text.hidden = !text.textContent
+  more.textContent = asked.command?.length > 1 ? asked.command.at(-1) : ""
+  more.hidden = !more.textContent
   $("answers").replaceChildren(...asked.answers.map(answer => {
-    const button = make("button", "", answer.title)
-    if (answer.detail) button.append(make("span", "", answer.detail))
+    const button = make("button"), what = make("span", "", answer.title)
+    if (answer.detail) what.append(make("small", "", answer.detail))
+    button.append(make("kbd", "", String(answer.number)), what)
     button.onclick = () => reply(answer.number)
     return button
   }))
-  card.querySelector("pre").scrollTop = 0
+  text.scrollTop = 0
 }
 const reply = answer => attempt(ask("answer", { question: asked.number, answer }))
 $("refuse").onclick = () => reply(null)
@@ -877,19 +970,26 @@ function message(item) {
     if (item.text.includes("\n")) row.append(make("div", "output", item.text)); else row.textContent = item.text
   } else if (item.kind === "claude") row.append(...item.blocks.map(block))
   else if (item.kind === "tools") {
-    const details = make("details"), summary = make("summary", "", item.text), list = make("ul")
-    if (item.calls.some(call => call.state === "failed")) summary.classList.add("bad")
-    list.append(...item.calls.map(call => {
-      const line = make("li", call.state)
-      if (!call.path) { line.textContent = call.title; return line }
-      const button = make("button", "", call.title)
-      button.onclick = () => showChange(call.path)
-      line.append(button)
-      return line
-    }))
-    details.append(summary, list)
-    row.append(details)
+    // The last ones say where it is.
+    const early = item.calls.length > 6 ? item.calls.slice(0, -4) : []
+    if (early.length) {
+      const details = make("details"), summary = make("summary", early.some(call => call.state === "failed") ? "bad" : "", `${early.length} earlier steps`)
+      details.append(summary, ...early.map(callRow))
+      row.append(details)
+    }
+    row.append(...item.calls.slice(early.length).map(callRow))
   }
+  return row
+}
+
+/// What was done, with what, and what came of it.
+function callRow(call) {
+  const row = make(call.path ? "button" : "div", `call ${call.state}`), what = make("code"), end = make("span", "count"), parts = /^[^\s“]+\/[^\s/]+$/.test(call.what) && call.what.split("/")
+  if (parts) what.append(make("span", "", parts.slice(0, -1).join("/") + "/"), make("b", "", parts.at(-1))); else what.append(make("b", "", call.what))
+  end.append(...counts(call.added, call.removed), call.state === "failed" ? "Failed" : call.note ?? "")
+  row.append(make("i"), make("span", "", call.verb), what, end)
+  row.title = call.title
+  if (call.path) row.onclick = () => showChange(call.path)
   return row
 }
 

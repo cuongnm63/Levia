@@ -74,13 +74,14 @@ final class RemoteSession {
 
     private func work(_ action: String, _ message: JSONValue) async throws -> JSONValue {
         switch action {
-        case "projects": return projects()
+        case "projects": return await projects()
+        case "usage": return await usage(message)
         case "group":
             try hub.setGroup(message["group"]?.stringValue, of: message["path"]?.stringValue ?? "")
-            return projects()
+            return await projects()
         case "renameGroup":
             try hub.renameGroup(message["group"]?.stringValue ?? "", to: message["to"]?.stringValue)
-            return projects()
+            return await projects()
         case "open":
             guard let path = message["path"]?.stringValue, hub.recent()?.entries.contains(where: { $0.path == path }) == true || hub.windows()[path] != nil else { throw Problem(text: "This project is not in the list any more.") }
             hub.open(path)
@@ -104,11 +105,6 @@ final class RemoteSession {
         case "newChat":
             let chat = try shown().rightPane.addChat(continuingLast: message["continues"] == .bool(true))
             return .string(Self.id(chat))
-        case "accounts": return try await accounts(message)
-        case "accountChange":
-            let (window, chat, account) = try chosen(message), change = window.change(of: chat, to: account)
-            return .object(["title": .string(change.title), "text": .string(change.text), "handOver": change.handOver.map(JSONValue.string) ?? .null])
-        case "useAccount": return try await useAccount(message)
         case "accounts": return try await accounts(message)
         case "accountChange":
             let (window, chat, account) = try chosen(message), change = window.change(of: chat, to: account)
@@ -157,12 +153,39 @@ final class RemoteSession {
         return project
     }
 
-    private func projects() -> JSONValue {
-        let open = hub.windows(), groups = hub.recent()?.groups ?? [:]
+    /// Of every account, as the start page shows them.
+    private func usage(_ message: JSONValue) async -> JSONValue {
+        guard let window = hub.windows().values.first else { return .array([]) }
+        if message["asks"] == .bool(true), window.monitor.isAutomatic {
+            let asking = window.allAccounts.map { account in
+                Task {
+                    if window.monitor[account].login == nil { _ = await window.askLogin(of: account) }
+                    if window.monitor[account].login?.isLoggedIn == true { await window.monitor.readUsage(of: account, with: window.launcher) }
+                }
+            }
+            for one in asking { await one.value }
+        }
+        return .list(window.allAccounts.filter { window.monitor[$0].usage != nil }) { account in
+            .object(["name": .string(account?.name ?? ClaudeAccounts.defaultName), "login": .string(window.login(of: account)), "usage": Self.usage(of: account, in: window)])
+        }
+    }
+
+    private func projects() async -> JSONValue {
+        let open = hub.windows()
+        var statuses: [String: ChatStatus] = [:]
+        for (path, window) in open {
+            for chat in window.rightPane.chats {
+                let next = await chat.status()
+                // Of two that are done, the one from a moment ago.
+                if let old = statuses[path], (old.kind.rawValue, -(old.since?.timeIntervalSince1970 ?? 0)) <= (next.kind.rawValue, -(next.since?.timeIntervalSince1970 ?? 0)) { continue }
+                statuses[path] = next
+            }
+        }
+        let groups = hub.recent()?.groups ?? [:]
         func group(_ path: String) -> JSONValue { groups[path].map(JSONValue.string) ?? .null }
         let first = open.sorted { $0.value.folder.lastPathComponent.localizedStandardCompare($1.value.folder.lastPathComponent) == .orderedAscending }.map { path, window -> JSONValue in
             .object(["path": .string(path), "name": .string(window.folder.lastPathComponent), "group": group(path), "place": .string((path as NSString).abbreviatingWithTildeInPath), "branch": .string(window.model.head?.title ?? ""),
-                     "changes": .number(Double(window.model.files.count)), "chats": .number(Double(window.rightPane.chats.filter(\.isRunning).count))])
+                     "changes": .number(Double(window.model.files.count)), "status": (statuses[path] ?? ChatStatus()).value])
         }
         let others = (hub.recent()?.entries ?? []).filter { open[$0.path] == nil }.map { JSONValue.object(["path": .string($0.path), "name": .string($0.name), "group": group($0.path), "place": .string($0.shownPath)]) }
         return .object(["open": .array(first), "recent": .array(others), "groups": .array(Set(groups.values).sorted(by: BranchFolder.isBefore).map(JSONValue.string))])
@@ -180,7 +203,8 @@ final class RemoteSession {
             var last: JSONValue?
             while !Task.isCancelled {
                 guard let self, let window, hub.windows().values.contains(where: { $0 === window }) else { break }
-                let state = Self.state(of: window, withTerminals: hub.allowsTerminals)
+                let state = await state(of: window, withTerminals: hub.allowsTerminals)
+                guard !Task.isCancelled else { return }
                 if window.monitor.isAutomatic, let chat = tab as? ClaudeTab, chat.isRunning { Task { await window.monitor.readUsage(of: chat.account, with: window.launcher) } }
                 if state != last, await !send(["event": .string("project"), "value": state]) { return }
                 last = state
@@ -199,10 +223,15 @@ final class RemoteSession {
         plan = nil
     }
 
-    private static func state(of window: ProjectWindowController, withTerminals: Bool) -> JSONValue {
-        let model = window.model
+    private func state(of window: ProjectWindowController, withTerminals: Bool) async -> JSONValue {
+        let model = window.model, id = Self.id as (NSViewController) -> String, tabID = Self.id as (ObjectIdentifier) -> String
+        var statuses: [ObjectIdentifier: ChatStatus] = [:]
+        for chat in window.rightPane.chats { statuses[ObjectIdentifier(chat)] = await chat.status() }
+        parts?.count()
+        let lines = parts?.lines ?? [:], unpushed = parts?.unpushed ?? []
         func value(_ file: ChangedFile) -> JSONValue {
-            .array([.string(file.path), .string(RemoteProject.mark(file))])
+            let count = lines[file.path].map { [JSONValue.count($0.added), .count($0.removed)] } ?? []
+            return .array([.string(file.path), .string(RemoteProject.mark(file))] + count)
         }
         return .object([
             "name": .string(window.folder.lastPathComponent), "branch": .string(model.head?.title ?? ""), "problem": model.displayedError.map(JSONValue.string) ?? .null,
@@ -211,8 +240,9 @@ final class RemoteSession {
             "requests": .string(window.reviews.service.requests), "waiting": .count(window.reviews.inbox?[.waiting].count ?? 0), "hasIssues": .bool(window.showsIssues),
             "hasScripts": .bool(withTerminals && model.hasScripts), "running": .count(window.runner.runningCount),
             "files": .array(model.files.map(value)), "others": .array(model.unversioned.filter { file in !model.files.contains { $0.path == file.path } }.prefix(500).map(value)),
+            "unpushed": .list(unpushed) { .object(["id": .string($0.id), "short": .string($0.shortID), "subject": .string($0.subject), "author": .string($0.author), "date": .date($0.date)]) },
             "chats": .array(window.rightPane.chats.map { chat in
-                .object(["id": .string(id(chat)), "was": chat.predecessor.map { .string(id($0)) } ?? .null, "title": .string(window.rightPane.title(chat)), "account": .string(chat.account?.name ?? ClaudeAccounts.defaultName), "usage": usage(of: chat.account, in: window), "problem": chat.problem.map(JSONValue.string) ?? .null])
+                .object(["id": .string(id(chat)), "was": chat.predecessor.map { .string(tabID($0)) } ?? .null, "status": (statuses[ObjectIdentifier(chat)] ?? ChatStatus()).value, "title": .string(window.rightPane.title(chat)), "account": .string(chat.account?.name ?? ClaudeAccounts.defaultName), "usage": Self.usage(of: chat.account, in: window), "problem": chat.problem.map(JSONValue.string) ?? .null])
             }),
             "terminals": withTerminals ? .array(window.panel.terminals.map { terminal in
                 .object(["id": .string(id(terminal)), "title": .string(terminal.title ?? "Terminal"), "isBusy": .bool(terminal.hasRunningCommand),
@@ -422,7 +452,7 @@ final class RemoteSession {
     @concurrent private static func page(_ conversation: ChatConversation) async -> [JSONValue] { conversation.page() }
 
     private static func value(_ question: ChatQuestion, _ number: Int) -> JSONValue {
-        .object(["number": .number(Double(number)), "text": .string(question.text.joined(separator: "\n")), "isFree": .bool(question.free != nil),
+        .object(["number": .number(Double(number)), "text": .string(question.text.joined(separator: "\n")), "command": question.command.map { .array($0.map(JSONValue.string)) } ?? .null, "isFree": .bool(question.free != nil),
                  "answers": .array(question.answers.filter { $0 != question.free }.map { .object(["number": .number(Double($0.number)), "title": .string($0.title), "detail": .string($0.detail)]) })])
     }
 

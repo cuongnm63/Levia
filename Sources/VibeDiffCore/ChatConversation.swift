@@ -9,11 +9,25 @@ public struct ChatConversation: Sendable {
 
     public struct Tool: Equatable, Sendable {
         enum Kind: Hashable { case command, edit, read, search, fetch, other }
-        let id: String, kind: Kind, title: String, path: String?
+        let id: String, kind: Kind, verb: Verb, what: String, path: String?
+        /// What Claude says a command is for.
+        var purpose = ""
+        var title: String { kind != .command ? [verb.name, what].filter { !$0.isEmpty }.joined(separator: " ") : purpose.isEmpty ? what : purpose }
     }
 
+    /// How a call is named: before it is done, afterwards, and meanwhile.
+    struct Verb: Equatable, Sendable {
+        let name, done, doing: String
+        init(_ name: String, _ done: String, _ doing: String) { (self.name, self.done, self.doing) = (name, done, doing) }
+        init(_ name: String) { self.init(name, name, name) }
+    }
+
+    /// What came of a call, as far as Claude Code says it.
+    private struct Outcome { let isGood: Bool, note: String, added: Int, removed: Int }
+
     /// Only the end of a long conversation is read, and only its last parts are shown.
-    static let area = 4_000_000, limit = 400
+    static let limit = 400
+    private let area: UInt64
 
     private struct Entry { let parent: String?, message: String?, parts: [Part], isInterruption: Bool }
 
@@ -26,15 +40,15 @@ public struct ChatConversation: Sendable {
     /// Of one answer, in their order: calls made at once hang beside each other, not below.
     private var answers: [String: [String]] = [:]
     private var leaf: String?
-    private var results: [String: Bool] = [:]
+    private var results: [String: Outcome] = [:]
 
-    public init(root: URL) { self.root = root }
+    public init(root: URL, area: Int = 4_000_000) { (self.root, self.area) = (root, UInt64(area)) }
 
     /// True when there is something new. A conversation can move to another file, as after `/clear`.
     public mutating func read(_ next: URL?) -> Bool {
         var isNew = false
         if next != file {
-            self = ChatConversation(root: root)
+            self = ChatConversation(root: root, area: Int(area))
             file = next
             isNew = true
         }
@@ -42,11 +56,11 @@ public struct ChatConversation: Sendable {
         defer { try? handle.close() }
         guard let end = try? handle.seekToEnd(), end != offset else { return isNew }
         if end < offset {
-            self = ChatConversation(root: root)
+            self = ChatConversation(root: root, area: Int(area))
             self.file = file
         }
-        if offset == 0, end > UInt64(Self.area) {
-            offset = end - UInt64(Self.area)
+        if offset == 0, end > area {
+            offset = end - area
             isCut = true
         }
         let isMiddle = isCut && entries.isEmpty && rest.isEmpty
@@ -79,7 +93,7 @@ public struct ChatConversation: Sendable {
             let blocks = content as? [[String: Any]] ?? (content as? String).map { [["type": "text", "text": $0]] } ?? []
             for block in blocks where block["type"] as? String == "tool_result" {
                 isAnswerOfTool = true
-                if let call = block["tool_use_id"] as? String { results[call] = block["is_error"] as? Bool != true }
+                if let call = block["tool_use_id"] as? String { results[call] = Self.outcome(isGood: block["is_error"] as? Bool != true, value["toolUseResult"]) }
             }
             guard !isHidden else { break }
             let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: "\n")
@@ -123,6 +137,22 @@ public struct ChatConversation: Sendable {
         }
     }
 
+    private static func outcome(isGood: Bool, _ given: Any?) -> Outcome {
+        guard isGood, let given = given as? [String: Any] else { return Outcome(isGood: isGood, note: "", added: 0, removed: 0) }
+        func some(_ count: Any?, _ noun: String) -> String? { (count as? Int).map { "\($0) \(noun)\($0 == 1 ? "" : "s")" } }
+        var note = "", added = 0, removed = 0
+        if let patch = given["structuredPatch"] as? [[String: Any]], !patch.isEmpty {
+            for line in patch.flatMap({ $0["lines"] as? [String] ?? [] }) {
+                if line.hasPrefix("+") { added += 1 } else if line.hasPrefix("-") { removed += 1 }
+            }
+        } else if given["type"] as? String == "create", let text = given["content"] as? String {
+            added = text.split(separator: "\n", omittingEmptySubsequences: false).count - (text.hasSuffix("\n") ? 1 : 0)
+        } else if let file = given["file"] as? [String: Any] { note = some(file["numLines"], "line") ?? "" } else if given["mode"] as? String == "content" {
+            note = some(given["numLines"], "line") ?? ""
+        } else { note = some(given["numFiles"], "file") ?? "" }
+        return Outcome(isGood: true, note: note, added: added, removed: removed)
+    }
+
     /// What the person typed, without what Claude Code puts around it.
     static func typed(_ given: String, images: Int) -> [Part] {
         func inside(_ name: String) -> String? {
@@ -151,33 +181,36 @@ public struct ChatConversation: Sendable {
             let first = text.trimmingCharacters(in: .whitespacesAndNewlines).prefix { !$0.isNewline }
             return first.count > 120 ? first.prefix(120) + "\u{2026}" : String(first)
         }
-        func made(_ kind: Tool.Kind, _ title: String, _ path: String? = nil) -> Tool { Tool(id: id, kind: kind, title: title, path: path) }
-        func file(_ kind: Tool.Kind, _ verb: String, _ key: String) -> Tool {
+        func made(_ kind: Tool.Kind, _ verb: Verb, _ what: String = "", _ path: String? = nil) -> Tool { Tool(id: id, kind: kind, verb: verb, what: what, path: path) }
+        func file(_ kind: Tool.Kind, _ verb: Verb, _ key: String) -> Tool {
             let path = inProject(text(key))
-            return made(kind, "\(verb) \(path ?? text(key))", kind == .edit ? path : nil)
+            return made(kind, verb, path ?? text(key), kind == .edit ? path : nil)
         }
+        let edit = Verb("Edit", "Edited", "Editing"), search = Verb("Search", "Searched", "Searching")
         switch name {
         case "Bash":
-            let description = line(text("description"))
-            return made(.command, description.isEmpty ? line(text("command")) : description)
-        case "Edit", "MultiEdit": return file(.edit, "Edit", "file_path")
-        case "Write": return file(.edit, "Write", "file_path")
-        case "NotebookEdit": return file(.edit, "Edit", "notebook_path")
-        case "Read": return file(.read, "Read", "file_path")
-        case "Grep": return made(.search, "Search \u{201C}\(line(text("pattern")))\u{201D}")
-        case "Glob": return made(.search, "Find \u{201C}\(line(text("pattern")))\u{201D}")
-        case "WebSearch": return made(.search, "Search the web: \(line(text("query")))")
-        case "WebFetch": return made(.fetch, "Fetch \(URL(string: text("url"))?.host() ?? line(text("url")))")
-        case "Task", "Agent": return made(.other, "Agent: \(line(text("description")))")
-        case "ExitPlanMode": return made(.other, "Plan")
-        case "TodoWrite", "TaskCreate", "TaskUpdate": return made(.other, "Update the tasks")
+            // Where it runs says little.
+            var call = made(.command, Verb("Run", "Ran", "Running"), line(text("command").replacing(/^\s*cd\s+\S+\s*&&\s*/, with: "")))
+            call.purpose = line(text("description"))
+            return call
+        case "Edit", "MultiEdit": return file(.edit, edit, "file_path")
+        case "Write": return file(.edit, Verb("Write", "Wrote", "Writing"), "file_path")
+        case "NotebookEdit": return file(.edit, edit, "notebook_path")
+        case "Read": return file(.read, Verb("Read", "Read", "Reading"), "file_path")
+        case "Grep": return made(.search, search, "\u{201C}\(line(text("pattern")))\u{201D}")
+        case "Glob": return made(.search, Verb("Find", "Found", "Finding"), "\u{201C}\(line(text("pattern")))\u{201D}")
+        case "WebSearch": return made(.search, search, "the web: \(line(text("query")))")
+        case "WebFetch": return made(.fetch, Verb("Fetch", "Fetched", "Fetching"), URL(string: text("url"))?.host() ?? line(text("url")))
+        case "Task", "Agent": return made(.other, Verb("Agent"), line(text("description")))
+        case "ExitPlanMode": return made(.other, Verb("Plan", "Planned", "Planning"))
+        case "TodoWrite", "TaskCreate", "TaskUpdate": return made(.other, Verb("Update", "Updated", "Updating"), "the tasks")
         case "AskUserQuestion":
             let first = (input["questions"] as? [[String: Any]])?.first?["question"] as? String
-            return made(.other, "Question: \(line(first ?? ""))")
+            return made(.other, Verb("Ask", "Asked", "Asking"), line(first ?? ""))
         default:
-            guard name.hasPrefix("mcp__") else { return made(.other, name) }
+            guard name.hasPrefix("mcp__") else { return made(.other, Verb("Use", "Used", "Using"), name) }
             let words = name.dropFirst(5).split(separator: "__", maxSplits: 1).map { $0.replacing(/^claude_ai_|^plugin_/, with: "").split { "_-".contains($0) }.joined(separator: " ") }
-            return made(.other, words.joined(separator: ": "))
+            return made(.other, Verb("Use", "Used", "Using"), words.joined(separator: ": "))
         }
     }
 
@@ -215,6 +248,18 @@ public struct ChatConversation: Sendable {
 
     public var isInterrupted: Bool { shown.isInterrupted }
 
+    /// The call it is busy with, such as "Editing src/a.ts".
+    public var doing: String? {
+        for part in shown.parts.reversed() {
+            switch part {
+            case .tool(let call) where results[call.id] == nil: return [call.verb.doing, call.what].filter { !$0.isEmpty }.joined(separator: " ")
+            case .you, .claude: return nil
+            default: continue
+            }
+        }
+        return nil
+    }
+
     /// One value for a message, a note, or the calls between two of them.
     public func page() -> [JSONValue] {
         let shown = shown
@@ -222,7 +267,11 @@ public struct ChatConversation: Sendable {
         func finish() {
             guard !calls.isEmpty else { return }
             let each = calls.map { call -> JSONValue in
-                var value: [String: JSONValue] = ["title": .string(call.title), "state": .string(results[call.id].map { $0 ? "done" : "failed" } ?? "open")]
+                let outcome = results[call.id]
+                var value: [String: JSONValue] = ["title": .string(call.title), "state": .string(outcome.map { $0.isGood ? "done" : "failed" } ?? "open"),
+                                                  "verb": .string(outcome == nil ? call.verb.name : call.verb.done), "what": .string(call.what)]
+                if let outcome, !outcome.note.isEmpty { value["note"] = .string(outcome.note) }
+                if let outcome, outcome.added + outcome.removed > 0 { (value["added"], value["removed"]) = (.number(Double(outcome.added)), .number(Double(outcome.removed))) }
                 if let path = call.path { value["path"] = .string(path) }
                 return .object(value)
             }

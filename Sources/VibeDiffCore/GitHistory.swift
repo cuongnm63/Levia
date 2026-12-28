@@ -44,6 +44,8 @@ public enum HistoryScope: Equatable, Sendable {
     case file(String)
     /// Lines from 1, as they are at `revision`.
     case lines(ClosedRange<Int>, path: String, revision: String)
+    /// Those of HEAD that are on no branch of a remote, as far as is known here.
+    case unpushed
 }
 
 /// Who wrote a line.
@@ -71,6 +73,7 @@ extension GitClient {
     /// The newest commits first. `containing`: in the message, without regard to case, or the beginning of a commit's number. `author`: their whole name.
     public func history(_ scope: HistoryScope, containing text: String = "", by author: String? = nil, skip: Int = 0, limit: Int = 200) async throws -> [Commit] {
         guard try await headCommit() != nil else { return [] }
+        if scope == .unpushed, try await remotes().isEmpty { return [] }
         let format = "--format=%x1e%H%x1f%P%x1f%an%x1f%at%x1f%D%x1f%s%x1f"
         var arguments = ["--literal-pathspecs", "log", "-z", "--no-color", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--decorate=full", format,
                          "--skip=\(skip)", "--max-count=\(limit)"]
@@ -84,6 +87,7 @@ extension GitClient {
         // A parent never stands above its child, which the graph needs.
         case .all: arguments += ["--date-order", "--branches", "--remotes", "--tags", "HEAD", "--"]
         case .branch(let reference): arguments += ["--date-order", reference, "--"]
+        case .unpushed: arguments += ["--date-order", "HEAD", "--not", "--remotes", "--"]
         case .file(let path): arguments += ["--follow", "-M", "--name-status", "HEAD", "--", path]
         case .lines(let lines, let path, let revision):
             arguments += ["--no-patch", "-L\(lines.lowerBound),\(lines.upperBound):\(path)", revision, "--"]

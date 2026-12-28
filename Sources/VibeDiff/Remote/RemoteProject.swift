@@ -22,6 +22,10 @@ final class RemoteProject {
     private var tree: (files: FileTree, date: ContinuousClock.Instant)?
     private var commits: [String: Commit] = [:]
     private var commitFiles: [String: [ChangedFile]] = [:]
+    private(set) var lines: [String: (added: Int, removed: Int)] = [:]
+    private(set) var unpushed: [Commit] = []
+    private var counted = -1
+    private var countTask: Task<Void, Never>?
     var branches: [String: Branch] = [:]
     var stashes: [String: Stash] = [:]
     /// What the user was asked about.
@@ -55,7 +59,26 @@ final class RemoteProject {
     }
     var model: ProjectModel { get throws { try window.model } }
 
+    /// The lines of the changes and what waits to be pushed, again after each look at the disk.
+    func count() {
+        guard countTask == nil, let model = shown?.model, model.refreshes != counted else { return }
+        counted = model.refreshes
+        countTask = Task { [weak self] in
+            async let lines = try? model.read { try await $0.lineCounts(since: model.baseCommit ?? "HEAD") }
+            async let commits = try? model.read { try await $0.history(.unpushed, limit: 50) }
+            let (nextLines, nextCommits) = await (lines, commits)
+            guard let self else { return }
+            if let nextLines { self.lines = nextLines }
+            if let nextCommits {
+                unpushed = nextCommits
+                for commit in nextCommits { self.commits[commit.id] = commit }
+            }
+            countTask = nil
+        }
+    }
+
     func end() {
+        countTask?.cancel()
         lookTask?.cancel()
         searching?.cancel()
         observers.forEach(NotificationCenter.default.removeObserver)

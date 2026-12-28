@@ -551,7 +551,13 @@ public final class ProjectModel {
         onUpdate?()
     }
 
-    private func refreshed() { onRefreshed?() }
+    /// Grows with every look at the disk.
+    public private(set) var refreshes = 0
+
+    private func refreshed() {
+        refreshes += 1
+        onRefreshed?()
+    }
 
     private func flush() {
         if dirty { notify() }

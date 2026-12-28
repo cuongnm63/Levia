@@ -9,6 +9,18 @@ import Testing
         ChangedFile(path: path, oldPath: oldPath, status: status)
     }
 
+    @Test func countsTheLinesOfEachFile() async throws {
+        let repo = try TemporaryRepo()
+        try repo.write("a.ts", "one\ntwo\n")
+        try repo.write("d.ts", "three\nfour\nfive\nsix\nseven\n")
+        try repo.commitAll()
+        try repo.write("a.ts", "one\n2\n3\n")
+        try repo.git("mv", "d.ts", "e f.ts")
+        try repo.write("e f.ts", "three\nfour\nfive\nsix\nseven\neight\n")
+        let counts = try await GitClient.open(repo.root).lineCounts(since: "HEAD")
+        #expect(counts.mapValues { [$0.added, $0.removed] } == ["a.ts": [2, 1], "e f.ts": [1, 0]])
+    }
+
     @Test func listsEveryKindOfChange() async throws {
         let repo = try TemporaryRepo()
         try repo.write("a.ts", "one\n")

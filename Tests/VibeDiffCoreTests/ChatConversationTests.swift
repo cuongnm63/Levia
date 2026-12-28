@@ -61,9 +61,29 @@ struct ChatConversationTests {
         guard case .array(let calls)? = open.last?["calls"] else { return }
         #expect(calls.map { $0["state"]?.stringValue } == ["done", "failed", "open"])
         #expect(calls.map { $0["title"]?.stringValue } == ["Read a.ts", "npm test", "Edit src/b.ts"])
+        #expect(calls.map { $0["verb"]?.stringValue } == ["Read", "Ran", "Edit"] && calls.map { $0["what"]?.stringValue } == ["a.ts", "npm test", "src/b.ts"])
         #expect(calls.map { $0["path"]?.stringValue } == [nil, nil, "src/b.ts"])
         lines.add("assistant", "Done", parent: "r1")
         #expect(try texts(page(lines)) == ["Go", "Read 1 file, ran 1 command, edited 1 file", "Done"])
+    }
+
+    @Test func whatCameOfACallStandsBesideIt() throws {
+        var lines = TranscriptLines()
+        lines.add("user", "Go", uuid: "u")
+        lines.raw(call("1", "Edit", ["file_path": "/shop/a.ts"], parent: "u"))
+        lines.raw(result("1").merging(["toolUseResult": ["structuredPatch": [["lines": [" a", "-b", "+c", "+d"]]]]]) { $1 })
+        lines.raw(call("2", "Read", ["file_path": "/shop/a.ts"], parent: "r1", message: "n"))
+        lines.raw(result("2").merging(["toolUseResult": ["type": "text", "file": ["numLines": 38]]]) { $1 })
+        lines.raw(call("3", "Write", ["file_path": "/shop/src/b.ts"], parent: "r2", message: "o"))
+        guard case .array(let calls)? = try page(lines).last?["calls"] else { return #expect(Bool(false)) }
+        #expect(calls[0]["added"] == .number(2) && calls[0]["removed"] == .number(1) && calls[1]["note"] == .string("38 lines"))
+        var conversation = ChatConversation(root: URL(filePath: "/shop"), area: 100_000)
+        _ = conversation.read(file)
+        #expect(conversation.doing == "Writing src/b.ts")
+        lines.raw(result("3"))
+        try (lines.data + Data("\n".utf8)).write(to: file)
+        _ = conversation.read(file)
+        #expect(conversation.doing == nil)
     }
 
     @Test func whatWasTakenBackIsNotShown() throws {
@@ -121,6 +141,8 @@ struct ChatConversationTests {
         #expect(question.text == [" Bash command", "", "   npm test", " Do you want to proceed?"])
         #expect(question.answers.map(\.title) == ["Yes", "Yes, and don't ask again for", "No (esc)"])
         #expect(question.answers[1].detail == "npm test" && question.free == nil)
+        #expect(question.command == ["npm test"] && question.summary == "Asks to run npm test")
+        #expect(ChatQuestion(rows: [rule, " Which one?", " ❯ 1. This", "   2. That", " Esc to cancel"])?.summary == "Which one?")
         var moved = rows
         moved[6] = "   1. Yes"
         moved[9] = " ❯ 3. No (esc)"
@@ -154,8 +176,8 @@ struct ChatConversationTests {
         }
         #expect(try run("SessionStart").isEmpty)
         #expect(record.conversation?.path == "/c/projects/a/b.jsonl")
-        #expect(try run("UserPromptSubmit").isEmpty && record.isWorking)
-        #expect(try run("Stop").isEmpty && !record.isWorking)
+        #expect(try run("UserPromptSubmit").isEmpty && record.isWorking && record.workingSince != nil && record.doneSince == nil)
+        #expect(try run("Stop").isEmpty && !record.isWorking && record.doneSince != nil)
         ChatRecord.clean(record.folder.deletingLastPathComponent())
         #expect(record.conversation != nil)
     }
