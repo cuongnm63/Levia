@@ -458,8 +458,8 @@ import Foundation
         var lastLine: String {
             let text = lock.withLock { String(decoding: data, as: UTF8.self) }
             let lines = text.split(whereSeparator: \.isNewline)
-            // Tailscale says how it is used after the reason.
-            return String((lines.last { $0.hasPrefix("error:") } ?? lines.last ?? "").prefix(300))
+            // Tailscale and cloudflared say how they are used after the reason.
+            return String((lines.last { $0.hasPrefix("error:") } ?? lines.last { !$0.hasPrefix("See '") } ?? "").prefix(300))
         }
     }
 }

@@ -207,6 +207,15 @@ struct RemoteTests {
         #expect(try await state(RemoteTunnel.pagePort) == .connected && tunnel.host == "diff.example.com")
         #expect(try String(contentsOf: log, encoding: .utf8) == "invented \(own.path) \(RemoteTunnel.cloudflareArguments(folder: own).joined(separator: " "))\n")
         tunnel.stop()
+
+        try "#!/bin/sh\necho 'The token is not valid.' >&2\necho \"See 'cloudflared tunnel run --help'.\" >&2\nexit 1\n".write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        tunnel.reaches = { _, _ in
+            try? await Task.sleep(for: .milliseconds(500))
+            return false
+        }
+        #expect(try await state(RemoteTunnel.pagePort) == .failed("cloudflared ended: The token is not valid."))
+        tunnel.stop()
     }
 
     @Test func theServerAnswersAndASocketTalksBack() async throws {
