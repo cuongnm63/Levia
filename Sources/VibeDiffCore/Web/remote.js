@@ -79,6 +79,7 @@ function take(message) {
   if (message.event === "project") showProject(message.value)
   if (message.event === "screen" && message.tab === tab) draw(message.value)
   if (message.event === "chat" && message.tab === tab) talk(message.value)
+  if (message.event === "look") seen(message.at, message.value)
   if (message.event === "closed") { note("The project was closed on the Mac"); showProjects() }
 }
 
@@ -94,12 +95,14 @@ function note(text) {
 $("note").onclick = () => $("note").classList.remove("on")
 const attempt = work => work.catch(error => note(error.message))
 
+/// Without `button` it only says something.
 function question(title, text, button, lines = []) {
   const dialog = $("dialog"), [no, yes] = dialog.querySelectorAll("button")
   dialog.querySelector("h2").textContent = title
   dialog.querySelector("p").textContent = text
   dialog.querySelector("ul").replaceChildren(...lines.map(line => make("li", "", line)))
-  yes.textContent = button
+  no.hidden = !button
+  yes.textContent = button ?? "OK"
   return new Promise(resolve => {
     dialog.returnValue = ""
     no.onclick = () => dialog.close("no")
@@ -111,8 +114,10 @@ function question(title, text, button, lines = []) {
 
 function choose(choices) {
   const menu = $("menu")
-  menu.querySelector("ul").replaceChildren(...choices.map(([title, work]) => {
+  menu.querySelector("ul").replaceChildren(...choices.map(([title, work, detail]) => {
+    if (!work) return make("li", "group", title)
     const item = make("li"), button = make("button", "", title)
+    if (detail) button.append(make("span", "", detail))
     button.onclick = () => { menu.close(); work() }
     item.append(button)
     return item
@@ -283,6 +288,7 @@ function start() {
 }
 
 function connected() {
+  look.told = null
   if (path) enter(path); else { page("projects"); loadProjects() }
 }
 
@@ -291,7 +297,7 @@ function showProjects() {
   path = null
   project = null
   sessionStorage.removeItem("path")
-  if (tab) ask("detach").catch(() => {})
+  ask("leave").catch(() => {})
   tab = null
   page("projects")
   loadProjects()
@@ -323,19 +329,19 @@ async function enter(next) {
     project = null
     unchecked.clear()
     checkedOthers.clear()
-    shownFile = null
     tab = null
     $("message").value = ""
     $("rows").replaceChildren()
     clearTalk()
     $("tabs").replaceChildren()
     $("name").textContent = next.split("/").pop()
-    clearDiff()
-    go("chat")
+    $("branch-name").textContent = ""
+    forgetPlaces()
   }
   path = next
   sessionStorage.setItem("path", path)
   page("project")
+  render()
   screen.isNew = true
   try { await ask("watch", { path }) } catch (error) {
     if (!socket) return
@@ -343,19 +349,77 @@ async function enter(next) {
     return showProjects()
   }
   if (tab) attach(tab)
+  lookAgain()
 }
 
-function go(view) {
-  $("project").dataset.view = view
-  if (view === "chat") { fit(); toEnd(); if (isTalkAtEnd) toLatest() }
+// The places of a project. Each tab at the bottom remembers how deep one went in it.
+
+const lists = ["code", "changes", "more", "pulls", "issues", "scripts", "log"], areas = ["code", "changes", "chat", "more"]
+let stacks = {}, area = "chat", lastArea = "changes"
+/// What the views show, by `key`.
+const filled = {}
+const isDetail = place => place.view !== "chat" && !lists.includes(place.view)
+
+function forgetPlaces() {
+  stacks = Object.fromEntries(areas.map(name => [name, [{ view: name }]]))
+  for (const view in filled) delete filled[view]
+  forgetParts()
 }
-for (const button of document.querySelectorAll("[data-go]")) button.onclick = () => go(button.dataset.go)
-$("leave").onclick = showProjects
+
+/// With several columns the chat always has its own.
+const shownStack = () => stacks[isWide.matches && area === "chat" ? lastArea : area]
+
+function goTo(name) {
+  if (area === name) stacks[name] = [{ view: name }]
+  area = name
+  if (name !== "chat") lastArea = name
+  render()
+}
+
+/// `after`: the view that was tapped in. What was opened from it before goes.
+function open(place, after) {
+  const stack = shownStack(), index = stack.findLastIndex(one => one.view === after)
+  if (index >= 0) stack.splice(index + 1)
+  stack.push(place)
+  render()
+}
+
+/// Leaves `view`, and with it what was opened from there.
+function back(view) {
+  const stack = shownStack(), index = view ? stack.findLastIndex(one => one.view === view) : stack.length - 1
+  if (index > 0) stack.splice(index)
+  render()
+}
+for (const button of document.querySelectorAll(".back")) button.onclick = () => button.closest("#side") && isWide.matches ? showSide("chats") : back(button.closest("section").id)
+for (const button of document.querySelectorAll("[data-area]")) button.onclick = () => goTo(button.dataset.area)
+isWide.addEventListener("change", () => { if (!$("project").hidden) render() })
+
+function render() {
+  const wide = isWide.matches, stack = shownStack(), place = stack.at(-1), list = stack.findLast(one => lists.includes(one.view)), detail = stack.findLast(isDetail)
+  const shown = wide ? [list, detail ?? { view: "nothing" }, { view: "chat" }] : [place]
+  for (const section of document.querySelectorAll("#project > section")) section.hidden = !shown.some(one => one.view === section.id)
+  $("top").hidden = !wide && place !== stack[0]
+  for (const button of document.querySelectorAll("#project > section:not(#chat) > header > .back")) {
+    const index = stack.findLastIndex(one => one.view === button.closest("section").id)
+    button.hidden = wide && (index < 1 || isDetail(stack[index]) && !isDetail(stack[index - 1]))
+  }
+  for (const button of document.querySelectorAll("[data-area]")) button.toggleAttribute("aria-current", button.dataset.area === (wide && area === "chat" ? lastArea : area))
+  if (!wide && place.view === "chat") setSide(place.side ?? "chats", place)
+  for (const one of shown) {
+    if (!one.fill || filled[one.view] === one.key) continue
+    filled[one.view] = one.key
+    one.fill()
+  }
+  if (shown.some(one => one.view === "chat")) { fit(); toEnd(); if (isTalkAtEnd) toLatest() }
+  if (shown.some(one => one.view === "code")) showCode()
+  if (project) showFiles()
+  tellLook(shown, stack)
+}
 
 // The changes
 
 const unchecked = new Set(), checkedOthers = new Set()
-let shownFile = null, diffNumber = 0, isWorking = false
+let isWorking = false
 
 const isChecked = (file, isOther) => isOther ? checkedOthers.has(file) : !unchecked.has(file)
 const chosen = () => [...project.files.filter(([file]) => isChecked(file, false)), ...project.others.filter(([file]) => isChecked(file, true))].map(([file]) => file)
@@ -364,15 +428,25 @@ function showProject(next) {
   const before = project
   project = next
   $("name").textContent = next.name
-  for (const place of document.querySelectorAll(".place")) place.textContent = next.problem ?? next.branch
-  const count = next.files.length
-  $("to-changes").textContent = count ? `${count} changed` : "Changes"
+  $("branch-name").textContent = next.doing ?? next.branch
+  $("branch").hidden = !next.branch
+  $("branch-news").hidden = !next.news || !!next.doing
+  $("branch-news").textContent = `↓${next.news}`
+  badge("changes", next.files.length)
+  badge("more", next.waiting)
+  showMore()
   if (JSON.stringify([before?.files, before?.others]) !== JSON.stringify([next.files, next.others])) {
     showFiles()
-    if (shownFile) loadDiff(true)
+    changesCame()
   }
   enable()
   showTabs()
+}
+
+function badge(name, count) {
+  const mark = document.querySelector(`[data-area=${name}] b`)
+  mark.hidden = !count
+  mark.textContent = count > 99 ? "99+" : count
 }
 
 function showFiles() {
@@ -382,6 +456,7 @@ function showFiles() {
   }
   $("files").replaceChildren(...rows)
   $("no-changes").hidden = rows.length > 0
+  $("no-changes").textContent = project.problem ?? "Nothing has changed"
   const all = $("all-files"), number = chosen().length, total = project.files.length
   all.hidden = !total
   const own = project.files.filter(([file]) => !unchecked.has(file)).length
@@ -390,7 +465,7 @@ function showFiles() {
 }
 
 function fileRow([file, mark], isOther) {
-  const row = make("li", file === shownFile ? "shown" : ""), check = make("button", "check"), open = make("button"), what = make("span", "what")
+  const row = make("li", file === shownChange() ? "shown" : ""), check = make("button", "check"), button = make("button"), what = make("span", "what")
   const parts = file.split("/"), name = parts.pop()
   check.setAttribute("role", "checkbox")
   check.setAttribute("aria-checked", isChecked(file, isOther))
@@ -403,11 +478,13 @@ function fileRow([file, mark], isOther) {
     enable()
   }
   what.append(make("strong", "", name), make("span", "", parts.join("/")))
-  open.append(what, make("span", `mark ${{ "!": "bad", "?": "new" }[mark] ?? mark}`, mark))
-  open.onclick = () => { shownFile = file; showFiles(); clearDiff(); go("diff"); loadDiff() }
-  row.append(check, open)
+  button.append(what, markOf(mark))
+  button.onclick = () => openChange(file, "changes")
+  row.append(check, button)
   return row
 }
+
+const markOf = mark => make("span", `mark ${{ "!": "bad", "?": "new" }[mark] ?? mark}`, mark)
 
 $("all-files").onclick = () => {
   if (project.files.every(([file]) => !unchecked.has(file))) project.files.forEach(([file]) => unchecked.add(file)); else unchecked.clear()
@@ -454,32 +531,53 @@ $("push").onclick = () => work(push)
 
 // One change
 
-function clearDiff() {
-  diffNumber++
-  $("diff-rows").replaceChildren()
-  $("diff-name").textContent = shownFile?.split("/").pop() ?? ""
-  $("diff-place").textContent = shownFile?.split("/").slice(0, -1).join("/") ?? ""
-  $("diff-count").textContent = ""
-  $("diff-empty").hidden = shownFile !== null
-  $("diff-scroll").scrollTop = 0
-  isWhole = false
-  $("ask").disabled = shownFile === null
+/// What the diff on screen is of: `path`, the question for it, and the files after it.
+let change = null, isWhole = false, diffNumber = 0
+const shownChange = () => { const place = shownStack().findLast(one => one.view === "diff"); return place?.of === "changes" ? place.path : null }
+
+function changePlace(path, of, action, values, siblings) {
+  const place = { view: "diff", key: `${of} ${path}`, of, path, siblings }
+  place.fill = () => {
+    change = { path, of, action, values, siblings }
+    isWhole = false
+    showPath("diff", path)
+    $("diff-count").textContent = ""
+    $("diff-rows").replaceChildren()
+    $("diff-empty").hidden = true
+    $("diff-scroll").scrollTop = 0
+    $("next").hidden = siblings().length < 2
+    loadDiff()
+  }
+  return place
 }
 
-let isWhole = false
+function showPath(name, path) {
+  const parts = path.split("/")
+  $(`${name}-name`).textContent = parts.pop()
+  $(`${name}-place`).textContent = parts.join("/")
+}
+
+const openChange = (path, after) => open(changePlace(path, "changes", "diff", {}, () => [...project.files, ...project.others].map(([file]) => file)), after)
+
+function changesCame() {
+  if (change?.of === "changes" && filled.diff) loadDiff(true)
+  codeChanged()
+}
+
 async function loadDiff(isAgain = false) {
-  const number = ++diffNumber, file = shownFile
+  const number = ++diffNumber, mine = change
   let diff
-  try { diff = await ask("diff", { path: file, whole: isWhole }) } catch (error) { diff = { message: error.message } }
+  try { diff = await ask(mine.action, { ...mine.values, path: mine.path, whole: isWhole }) } catch (error) { diff = { message: error.message } }
   if (number !== diffNumber) return
   $("diff-empty").hidden = !diff.message
-  $("diff-empty").textContent = diff.message ?? "Choose a file to see its changes"
+  $("diff-empty").textContent = diff.message ?? ""
   if (diff.message) return $("diff-rows").replaceChildren()
   $("diff-count").replaceChildren(make("span", "plus", `+${diff.added} `), make("span", "minus", `−${diff.removed}`))
   const place = $("diff-scroll").scrollTop
-  $("diff-rows").replaceChildren(...diff.rows.map(diffRow), ...(diff.more ? [make("p", "empty", `${diff.more} more lines are only shown on the Mac`)] : []))
+  $("diff-rows").replaceChildren(...diff.rows.map(diffRow), ...moreRows(diff.more))
   $("diff-scroll").scrollTop = isAgain ? place : 0
 }
+const moreRows = count => count ? [make("p", "empty", `${count} more lines are only shown on the Mac`)] : []
 
 function diffRow([kind, number, runs]) {
   if (kind === "f") {
@@ -498,26 +596,57 @@ function diffRow([kind, number, runs]) {
 }
 
 $("next").onclick = () => {
-  const files = [...project.files, ...project.others].map(([file]) => file)
-  if (!files.length) return go("changes")
-  shownFile = files[(files.indexOf(shownFile) + 1) % files.length]
-  showFiles()
-  clearDiff()
-  loadDiff()
+  const files = change.siblings(), next = files[(files.indexOf(change.path) + 1) % files.length], { of, action, values, siblings } = change
+  if (!next) return back()
+  open(changePlace(next, of, action, values, siblings), shownStack().at(-2).view)
 }
-$("ask").onclick = () => {
-  if (!project.chats.some(chat => chat.id === tab)) select(project.chats[0]?.id)
-  $("text").value = `@${shownFile} ${$("text").value}`
-  go("chat")
+$("ask").onclick = () => toClaude(mention(change.path))
+
+const mention = file => /\s/.test(file) ? `@"${file}" ` : `@${file} `
+
+/// Nothing is sent: the person says what Claude should do with it.
+function toClaude(text) {
+  if (!isWide.matches) { area = "chat"; stacks.chat = [{ view: "chat" }] }
+  setSide("chats")
+  render()
+  const field = $("text")
+  field.value += (field.value && !/\s$/.test(field.value) ? " " : "") + text
   grow()
-  $("text").focus()
+  field.focus()
+  field.setSelectionRange(field.value.length, field.value.length)
 }
 
 // Chats and terminals
 
 let tab = null
 const drafts = new Map()
-const tabs = () => [...(project?.chats ?? []).map(one => ({ ...one, isChat: true })), ...(project?.terminals ?? [])]
+/// What stands there: the chats, the terminals of the Mac or the output of one script.
+let side = "chats", script = null
+const lastTab = {}
+const tabs = () => side === "chats" ? (project?.chats ?? []).map(one => ({ ...one, isChat: true })) : side === "terminals" ? project?.terminals ?? [] : script?.tab ? [{ id: script.tab, title: script.name }] : []
+
+function setSide(next, place) {
+  const isOther = next !== side || next === "script" && place && place.script.tab !== script?.tab
+  if (next === "script" && place) script = place.script
+  if (isOther) {
+    if (side !== "script") lastTab[side] = tab
+    side = next
+    if (project) {
+      const all = tabs()
+      select((all.find(one => one.id === lastTab[side]) ?? all[0])?.id ?? null)
+      showTabs()
+    }
+  }
+  $("side").hidden = side === "chats"
+  $("tab-row").hidden = side === "script"
+  $("side-name").textContent = side === "script" ? script.name : "Terminals"
+  showScript()
+}
+
+/// Terminals and scripts stand where the chats do.
+function showSide(next, values = {}) {
+  if (isWide.matches) { setSide(next, values); showTabs() } else open({ view: "chat", side: next, ...values }, shownStack().at(-1).view)
+}
 const shownTab = () => tabs().find(one => one.id === tab)
 
 function showTabs() {
@@ -536,7 +665,8 @@ function showTabs() {
   const one = shownTab()
   $("ended").hidden = !one?.problem
   $("ended").firstElementChild.textContent = one?.problem ?? ""
-  if (one) isChat = !!one.isChat
+  isChat = side === "chats"
+  if ($("composer").hidden !== !one) { $("composer").hidden = !one; grow() }
   showMode()
 }
 
@@ -553,13 +683,13 @@ function showMode() {
   $("text").placeholder = !isChat ? "Type a command" : !isTalk || !asked ? "Message Claude" : asked.isFree ? "Answer in your own words" : "Answer the question first"
 }
 
-function select(id, kind = tabs().find(one => one.id === id)?.isChat ?? true) {
+function select(id) {
   if (id === tab) return
   if (tab) drafts.set(tab, $("text").value)
   tab = id
   $("text").value = drafts.get(id) ?? ""
   grow()
-  isChat = kind
+  isChat = side === "chats"
   isRaw = false
   clearTalk()
   $("rows").replaceChildren()
@@ -576,9 +706,9 @@ function attach(id) {
 }
 
 $("add").onclick = () => {
-  const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id, action === "newChat"); $("text").focus() }))
+  const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id); $("text").focus() }))
+  if (side === "terminals") return add("newTerminal")()
   const choices = [["New Chat", add("newChat")], ["Continue Last Conversation", add("newChat", { continues: true })]]
-  if (project?.terminals) choices.push(["New Terminal", add("newTerminal")])
   if (tab && isChat) choices.push(isRaw ? ["Show This Chat as Messages", () => showRaw(false)] : ["Show Claude Code’s Terminal", () => showRaw(true)])
   choose(choices)
 }
@@ -695,12 +825,9 @@ function message(item) {
 }
 
 function showChange(file) {
-  if (![...project.files, ...project.others].some(([one]) => one === file)) return note(`${file} has no changes any more`)
-  shownFile = file
-  showFiles()
-  clearDiff()
-  go("diff")
-  loadDiff()
+  if (![...project.files, ...project.others].some(([one]) => one === file)) return openFile(file)
+  if (isWide.matches) { area = lastArea = "changes"; stacks.changes = [{ view: "changes" }] }
+  openChange(file, isWide.matches ? "changes" : "chat")
 }
 
 const styles = [[1, "em"], [2, "strong"], [4, "s"], [8, "code"]]
@@ -764,8 +891,13 @@ function fit() {
 }
 let fitTimer = 0
 new ResizeObserver(() => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 120); if (isAtEnd) toEnd() }).observe($("screen"))
+let tallest = 0, widest = 0
 visualViewport?.addEventListener("resize", () => {
+  if (widest !== innerWidth) [widest, tallest] = [innerWidth, 0]
+  tallest = Math.max(tallest, visualViewport.height)
   document.body.style.height = isTouch.matches ? `${visualViewport.height}px` : ""
+  // The keyboard leaves no room for the tabs.
+  document.body.classList.toggle("typing", isTouch.matches && visualViewport.height < tallest - 140)
   scrollTo(0, 0)
 })
 
@@ -905,7 +1037,3 @@ $("screen").addEventListener("paste", event => {
   event.preventDefault()
   tell({ do: "key", text, isPaste: true })
 })
-
-enable()
-boot()
-navigator.serviceWorker?.register("/worker.js").catch(() => {})

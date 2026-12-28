@@ -67,6 +67,17 @@ What stays: who controls the server or the domain can get a certificate of their
 
 - The list, the diff with its colors, commit of the chosen files, push after a question with what would be pushed. A force push is only possible on the Mac (call).
 
-## Not in the first version
+## The tabs of a project
 
-Editing files, search, pull requests, issues, scripts, notifications, pictures for Claude.
+Asked for by the user on 2026-12-28: tabs Code, Changes, Chat and More, the projects at the top left, the branch and what can be done with it at the top right.
+
+- Code is the tree of folders and files, read a folder at a time. One button finds files by name, one finds folders and opens the tree there (the user asked for two). A file is read only; Markdown can be read as it looks.
+- More has what the bar at the left of the Mac's window has besides these: pull requests, Linear only if the project shows it, scripts, terminals and the git log (call: terminals moved here from Chat, so that Chat is only Claude).
+- The tabs are at the bottom, where a thumb reaches them (call), and go away while the keyboard is open. Each one remembers how deep one went; a second tap goes back to its beginning.
+- Pull requests and issues can be answered as on the Mac, with the same questions before Approve, Request Changes and Merge. Comments on new lines are only possible on the Mac (call).
+- The branch menu does what loses nothing. Deleting a branch with commits of its own, deleting one on the remote and a forced push stay on the Mac (call).
+- The page tells the Mac what it shows, so nothing is asked of GitHub or Linear that nobody looks at.
+
+## Not in it
+
+Editing files, search in the text of files, notifications, pictures for Claude.

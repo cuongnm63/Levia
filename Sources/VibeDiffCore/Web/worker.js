@@ -1,7 +1,7 @@
 "use strict"
 
 // Only so that the app opens without the Mac, to say so. Nothing of a project is kept.
-const shell = ["/", "/remote.css", "/remote.js", "/remote.png"]
+const shell = ["/", "/remote.css", "/remote.js", "/project.js", "/remote.png"]
 
 addEventListener("install", event => {
   skipWaiting()

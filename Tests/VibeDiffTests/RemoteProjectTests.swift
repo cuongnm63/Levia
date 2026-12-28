@@ -1,0 +1,140 @@
+import AppKit
+import Foundation
+import Testing
+import VibeDiffTestSupport
+@testable import VibeDiff
+@testable import VibeDiffCore
+
+/// What the page asks of a project, besides its changes and chats.
+@Suite(.serialized) @MainActor
+struct RemoteProjectTests {
+    private final class Sent { var values: [(name: String, value: JSONValue)] = [] }
+
+    private func object(_ values: [String: JSONValue]) -> JSONValue { .object(values) }
+    private func list(_ value: JSONValue?) -> [JSONValue] { if case .array(let list)? = value { list } else { [] } }
+
+    private func open(_ fixture: WindowFixture, reviews: ReviewMonitors = ReviewMonitors(), linear: LinearMonitor = LinearMonitor()) async -> (ProjectWindowController, RemoteProject, Sent) {
+        let controller = fixture.open(command: nil, reviews: reviews, linear: linear), sent = Sent()
+        #expect(await waitUntil { controller.model.hasList })
+        return (controller, RemoteProject(controller) { name, value in sent.values.append((name, value)); return true }, sent)
+    }
+
+    @Test func filesAreListedFoundAndRead() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.write("docs/guide.md", "# Tea\n\nHot.\n")
+        fixture.makeRepo(changing: ["src/menu/a.ts": [3]])
+        let (_, project, _) = await open(fixture)
+        defer { project.end() }
+
+        let folders = try #require(try await project.work("folders", object(["paths": .array([.string(""), .string("src/menu")])])))
+        #expect(list(folders[""]).contains(.array([.string("src"), .bool(true), .string("\u{2022}")])))
+        #expect(folders["src/menu"] == .array([.array([.string("a.ts"), .bool(false), .string("M")])]))
+
+        #expect(try await project.work("find", object(["text": .string("menu"), "kind": .string("folders")])) == .array([.string("src/menu/")]))
+        #expect(try await project.work("find", object(["text": .string("a.ts"), "kind": .string("files")])) == .array([.string("src/menu/a.ts")]))
+
+        let file = try #require(try await project.work("file", object(["path": .string("src/menu/a.ts")])))
+        #expect(list(file["rows"]).count > 2 && file["blocks"] == nil)
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("file", object(["path": .string("../outside")])) }
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("file", object(["path": .string(".git/config")])) }
+        #expect(try await project.work("unheard of", .object([:])) == nil)
+    }
+
+    @Test func theLogOpensOnlyWhatItListed() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        let (_, project, _) = await open(fixture)
+        defer { project.end() }
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("commitFiles", object(["commit": .string("HEAD")])) }
+        let log = try #require(try await project.work("log", object(["skip": .number(0)]))), commit = try #require(list(log["commits"]).first?["id"])
+        #expect(log["hasMore"] == .bool(false))
+        let files = try #require(try await project.work("commitFiles", object(["commit": commit])))
+        #expect(list(files["files"]).contains(.array([.string("a.ts"), .string("A")])))
+        let diff = try #require(try await project.work("commitDiff", object(["commit": commit, "path": .string("a.ts")])))
+        #expect(diff["removed"] == .number(0) && !list(diff["rows"]).isEmpty)
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("commitDiff", object(["commit": commit, "path": .string("b.ts")])) }
+    }
+
+    @Test func branchesAreMadeSwitchedAndDeleted() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        let (controller, project, _) = await open(fixture)
+        defer { project.end() }
+        func names() async throws -> [String] { list(try await project.work("branches", .object([:]))?["branches"]).compactMap { $0["name"]?.stringValue } }
+        let first = try #require(try await project.work("branches", .object([:]))?["current"]?.stringValue)
+
+        _ = try await project.work("newBranch", object(["name": .string("tea")]))
+        #expect(await waitUntil { controller.model.head == .branch("tea") })
+        #expect(try await names().sorted() == [first, "tea"].sorted())
+        _ = try await project.work("switch", object(["reference": .string("refs/heads/" + first)]))
+        #expect(await waitUntil { controller.model.head == .branch(first) })
+        _ = try await project.work("rename", object(["reference": .string("refs/heads/tea"), "name": .string("coffee")]))
+        #expect(try await names().contains("coffee"))
+        _ = try await project.work("deleteBranch", object(["reference": .string("refs/heads/coffee")]))
+        #expect(try await names() == [first])
+        // The page showed another branch than the one that is there now.
+        await #expect(throws: (any Error).self) { _ = try await project.work("merge", object(["reference": .string("refs/heads/" + first), "current": .string("tea")])) }
+    }
+
+    @Test func onlyListedScriptsRun() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        let (_, project, _) = await open(fixture)
+        defer { project.end() }
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("run", object(["name": .string("rm"), "folder": .string("")])) }
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("run", object(["name": .string("../a.sh"), "folder": .string(""), "isFile": .bool(true)])) }
+    }
+
+    @Test func pullRequestsAreSentWhileTheyAreLookedAt() async throws {
+        let gh = try FakeGitHub(), pull = FakeGitHub.pull(12, "Coupons"), head = String(repeating: "a", count: 40), base = String(repeating: "c", count: 40)
+        try gh.answer("--method POST", "{}")
+        try gh.answerInbox(waiting: [pull])
+        try gh.answerDetails(FakeGitHub.details(pull))
+        try gh.answer("/pulls/12/files", "{\"filename\":\"src/cart.ts\",\"status\":\"modified\",\"additions\":1,\"deletions\":1}\n")
+        try gh.answer("/compare/", base)
+        try gh.answer("cart.ts?ref=\(base)", "one\ntwo\n")
+        try gh.answer("cart.ts?ref=\(head)", "one\n2\n")
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        fixture.git(["remote", "add", "origin", "git@github.com:shop/coffee.git"])
+        // The app is behind others: a phone still sees them.
+        let reviews = ReviewMonitors(make: { source in
+            ReviewMonitor(source, pauses: .init(list: .milliseconds(100), open: .milliseconds(100), idle: .seconds(600)), isActive: { false }, connect: { GitHubClient(repositories: source.repositories, environment: gh.environment) })
+        })
+        let (_, project, sent) = await open(fixture, reviews: reviews)
+        defer { project.end() }
+        let id = object(["repository": .string("shop/coffee"), "number": .number(12)])
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("review", object(["pull": id, "answer": .string("approve"), "commit": .string(head)])) }
+
+        _ = try await project.work("look", object(["list": .string("pulls")]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pulls" && self.list(self.list($0.value["groups"]).first?["pulls"]).first?["title"] == .string("Coupons") } })
+        _ = try await project.work("look", object(["pull": id]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pull" && $0.value["commit"] == .string(head) && self.list($0.value["files"]).count == 1 } })
+        let diff = try #require(try await project.work("pullDiff", object(["pull": id, "path": .string("src/cart.ts")])))
+        #expect(diff["added"] == .number(1) && diff["removed"] == .number(1))
+
+        // Another commit than the one that was on the page.
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("review", object(["pull": id, "answer": .string("approve"), "commit": .string(base)])) }
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("mergePull", object(["pull": id, "method": .string("squash"), "commit": .string(base)])) }
+        #expect(gh.calls("--method POST").isEmpty && gh.calls("--method PUT").isEmpty)
+        _ = try await project.work("review", object(["pull": id, "answer": .string("approve"), "commit": .string(head)]))
+        #expect(gh.calls("--method POST").count == 1)
+    }
+
+    @Test func issuesNeedTheirProjectToShowThem() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        let (_, project, sent) = await open(fixture)
+        defer { project.end() }
+        _ = try await project.work("look", object(["list": .string("issues"), "issue": .string("TEA-7")]))
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("issueComment", object(["number": .string("TEA-7"), "text": .string("Hello")])) }
+        await pump(0.6)
+        #expect(sent.values.isEmpty)
+    }
+}

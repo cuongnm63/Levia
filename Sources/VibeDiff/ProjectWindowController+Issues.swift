@@ -40,7 +40,7 @@ extension ProjectWindowController {
             let issue = IssueViewController(number: number, summary: summary, monitor: linear)
             issue.isOnBranch = { [weak self] in self?.branchIssue?.number == number }
             issue.onBranch = { [weak self] in self?.askForBranch(for: $0) }
-            issue.onSendToClaude = { [weak self] in self?.sendToClaude($0) }
+            issue.onSendToClaude = { [weak self] in if let self { sendToClaude(textForClaude($0)) } }
             issue.onOpen = { [weak self] in self?.showIssue($0.number, $0) }
             issue.onOpenParent = { [weak self] in self?.showIssue($0.number) }
             issue.onFail = { [weak self] in self?.report($0, $1) }
@@ -60,9 +60,9 @@ extension ProjectWindowController {
         return folders.contains { ClaudeAccount.skills(in: $0).contains(String(Self.usualIssueCommand.dropFirst())) } ? Self.usualIssueCommand : nil
     }
 
-    private func sendToClaude(_ details: LinearDetails) {
+    func textForClaude(_ details: LinearDetails) -> String {
         let command = project.linear.command ?? knownIssueCommand ?? ""
-        sendToClaude(command.isEmpty ? ClaudeMention.issue(details) : ClaudeMention.issue(details.issue, for: command))
+        return command.isEmpty ? ClaudeMention.issue(details) : ClaudeMention.issue(details.issue, for: command)
     }
 
     // MARK: The issue of the branch

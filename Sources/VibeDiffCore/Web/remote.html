@@ -16,6 +16,7 @@
 <link rel="manifest" id="manifest" href="/remote.webmanifest">
 <link rel="stylesheet" href="/remote.css">
 <script src="/remote.js" defer></script>
+<script src="/project.js" defer></script>
 </head>
 <body>
 <noscript>This page needs JavaScript.</noscript>
@@ -54,15 +55,23 @@
   <div class="scroll"><ul id="open-projects" class="list"></ul><h2 id="recent-title" hidden>Recent</h2><ul id="recent-projects" class="list"></ul></div>
 </main>
 
-<div id="project" data-view="chat" hidden>
-  <section id="changes" aria-label="Changes">
-    <header>
-      <button class="back" data-go="chat" aria-label="Back to the chat"></button>
-      <div class="title"><strong>Changes</strong><span class="place"></span></div>
-      <button class="chip only-narrow" data-go="chat">Chat</button>
-    </header>
+<svg width="0" height="0" hidden><symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol><symbol id="i-changes" viewBox="0 0 24 24"><path d="M12 4v10M7 9h10M7 19h10"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4.5 4v-4H4z"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol><symbol id="i-branch" viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="8.5" r="2.3"/><path d="M7 8v8M17 11c0 3.5-4 4-8 5"/></symbol><symbol id="i-pull" viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="18.5" r="2.3"/><path d="M7 8v8M17 16V9q0-3.5-3.5-3.5H12M14.5 3L12 5.5 14.5 8"/></symbol><symbol id="i-issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/></symbol><symbol id="i-script" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 19h8"/></symbol><symbol id="i-log" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6.5l2 2.5H21V19H3z"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4.5 4.5V21H6zM14 3v5h4.5"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol></svg>
+
+<div id="project" hidden>
+  <header id="top">
+    <button id="switch" aria-haspopup="dialog" aria-label="Switch project"><i class="online"></i><strong id="name"></strong><i class="caret"></i></button>
+    <button id="branch" aria-haspopup="dialog" aria-label="Branch"><svg class="icon" aria-hidden="true"><use href="#i-branch"/></svg><span id="branch-name"></span><b id="branch-news" hidden></b></button>
+  </header>
+
+  <section id="code" class="list-view" aria-label="Code" hidden>
+    <div id="finders"><button id="find-file"><svg class="icon" aria-hidden="true"><use href="#i-find"/></svg>Find File</button><button id="find-folder"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Find Folder</button></div>
+    <form id="finder" role="search" hidden><input id="find" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" id="find-end" class="quiet">Cancel</button></form>
+    <div class="scroll"><ul id="found" class="list" hidden></ul><ul id="tree"></ul><p id="tree-empty" class="empty" hidden></p></div>
+  </section>
+
+  <section id="changes" class="list-view" aria-label="Changes" hidden>
     <div class="scroll">
-      <p id="no-changes" class="empty" hidden>Nothing has changed</p>
+      <p id="no-changes" class="empty" hidden></p>
       <button id="all-files" class="all" role="checkbox" aria-checked="true"></button>
       <ul id="files" class="list"></ul>
     </div>
@@ -73,23 +82,39 @@
     </footer>
   </section>
 
-  <section id="diff" aria-label="Diff">
-    <header>
-      <button class="back" data-go="changes" aria-label="Back to the changes"></button>
-      <div class="title"><strong id="diff-name"></strong><span id="diff-place"></span></div>
-      <span id="diff-count" class="count"></span>
-    </header>
-    <div class="scroll" id="diff-scroll"><p id="diff-empty" class="empty">Choose a file to see its changes</p><div id="diff-rows"></div></div>
+  <section id="more" class="list-view" aria-label="More" hidden><div class="scroll"><ul id="places" class="list"></ul></div></section>
+  <section id="pulls" class="list-view" aria-label="Pull requests" hidden><header><button class="back" aria-label="Back"></button><div class="title"><strong id="pulls-title">Pull Requests</strong></div></header><div class="scroll"></div></section>
+  <section id="issues" class="list-view" aria-label="Issues" hidden><header><button class="back" aria-label="Back"></button><div class="title"><strong>Linear</strong></div></header><div id="states" class="chips" role="tablist"></div><div class="scroll"></div></section>
+  <section id="scripts" class="list-view" aria-label="Scripts" hidden><header><button class="back" aria-label="Back"></button><div class="title"><strong>Scripts</strong></div></header><div class="scroll"></div></section>
+  <section id="log" class="list-view" aria-label="Git log" hidden><header><button class="back" aria-label="Back"></button><div class="title"><strong>Git Log</strong></div><button id="log-all" class="chip" aria-pressed="false">All Branches</button></header><div class="scroll"><ul id="commits" class="list"></ul><button id="log-more" class="all" hidden>Show older commits</button></div></section>
+
+  <section id="nothing" class="detail-view" hidden><p class="empty">Choose something on the left to see it here</p></section>
+  <section id="file" class="detail-view" aria-label="File" hidden>
+    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="file-name"></strong><span id="file-place"></span></div><button id="file-look" class="chip" hidden></button></header>
+    <div class="scroll" id="file-scroll"><p id="file-empty" class="empty" hidden></p><div id="file-text" class="claude" hidden></div><div id="file-rows" class="rows"></div></div>
+    <footer class="pair"><button id="file-ask">Ask Claude</button><button id="file-changes">Show Changes</button></footer>
+  </section>
+  <section id="diff" class="detail-view" aria-label="Diff" hidden>
+    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="diff-name"></strong><span id="diff-place"></span></div><span id="diff-count" class="count"></span></header>
+    <div class="scroll" id="diff-scroll"><p id="diff-empty" class="empty" hidden></p><div id="diff-rows" class="rows"></div></div>
     <footer class="pair"><button id="ask">Ask Claude</button><button id="next" class="main">Next File</button></footer>
   </section>
+  <section id="commit-page" class="detail-view" aria-label="Commit" hidden><header><button class="back" aria-label="Back"></button><div class="title"><strong id="commit-name"></strong><span id="commit-place"></span></div></header><div class="scroll"></div></section>
+  <section id="pull" class="detail-view" aria-label="Pull request" hidden>
+    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="pull-name"></strong><span id="pull-place"></span></div></header>
+    <div id="pull-pages" class="chips" role="tablist"><button role="tab" data-page="overview">Overview</button><button role="tab" data-page="files">Files</button></div>
+    <div class="scroll page"></div>
+    <footer class="pair"><button id="pull-ask">Ask Claude</button><button id="pull-answer" class="main">Review</button></footer>
+  </section>
+  <section id="issue" class="detail-view" aria-label="Issue" hidden>
+    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="issue-name"></strong><span id="issue-place"></span></div></header>
+    <div class="scroll page"></div>
+    <footer class="pair"><button id="issue-ask">Ask Claude</button><button id="issue-comment" class="main">Comment</button></footer>
+  </section>
 
-  <section id="chat" aria-label="Chats and terminals">
-    <header>
-      <button class="back" id="leave" aria-label="Back to the projects"></button>
-      <div class="title"><strong id="name"></strong><span class="place"></span></div>
-      <button id="to-changes" class="chip only-narrow" data-go="changes"></button>
-    </header>
-    <nav><div id="tabs" role="tablist"></div><button id="add" aria-label="New chat or terminal" aria-haspopup="menu">+</button></nav>
+  <section id="chat" aria-label="Chats and terminals" hidden>
+    <header id="side" hidden><button class="back" aria-label="Back"></button><div class="title"><strong id="side-name"></strong><span id="side-place"></span></div><button id="side-act" class="chip" hidden></button></header>
+    <nav id="tab-row"><div id="tabs" role="tablist"></div><button id="add" aria-label="New chat or terminal" aria-haspopup="menu">+</button></nav>
     <div id="screen" tabindex="0" role="log" aria-label="Terminal"><div id="rows"></div><div id="cursor" hidden></div></div>
     <div id="talk" role="log" aria-label="Conversation" hidden><div id="messages"></div><p id="hint" class="empty" hidden></p><div id="pending"></div><p id="working" hidden><i></i><i></i><i></i><span>Claude is working</span></p></div>
     <div id="question" role="group" aria-label="Claude asks" hidden><pre></pre><div id="answers"></div><div class="pair"><button id="refuse">Cancel</button><button id="to-terminal">Show Terminal</button></div></div>
@@ -102,8 +127,23 @@
       <form id="composer"><textarea id="text" rows="1" placeholder="Message Claude" aria-label="Message"></textarea><button type="button" id="stop" aria-label="Stop Claude" hidden></button><button class="send" aria-label="Send">↑</button></form>
     </footer>
   </section>
+
+  <nav id="tabbar" aria-label="Project">
+    <button data-area="code"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span>Code</span></button>
+    <button data-area="changes"><svg class="icon" aria-hidden="true"><use href="#i-changes"/></svg><span>Changes</span><b hidden></b></button>
+    <button data-area="chat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span></button>
+    <button data-area="more"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg><span>More</span><b hidden></b></button>
+  </nav>
 </div>
 
+<dialog id="branches" aria-label="Branches">
+  <header><div class="title"><strong>Branches</strong><span id="branches-head"></span></div><button id="branches-end" class="quiet">Done</button></header>
+  <div id="stopped" hidden><p></p><div class="pair"><button id="abort">Abort</button><button id="continue" class="main">Continue</button></div></div>
+  <div id="git-actions"></div>
+  <input id="find-branch" type="search" placeholder="Find a branch" aria-label="Find a branch" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="scroll"><ul id="branch-list" class="list"></ul></div>
+</dialog>
+<dialog id="write"><form method="dialog"><h2></h2><p></p><textarea rows="5"></textarea><label hidden><input type="checkbox"><span></span></label><div id="write-actions"></div><button type="button" id="write-end" class="quiet">Cancel</button></form></dialog>
 <dialog id="dialog"><h2></h2><p></p><ul></ul><div class="pair"><button value="no">Cancel</button><button value="yes" class="main"></button></div></dialog>
 <dialog id="menu"><ul></ul></dialog>
 <div id="note" role="status"></div>

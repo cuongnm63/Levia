@@ -266,7 +266,7 @@ public struct ChatConversation: Sendable {
     }
 
     /// Markdown in the pieces that a page can show as text alone.
-    static func blocks(_ markdown: String) -> [JSONValue] {
+    public static func blocks(_ markdown: String) -> [JSONValue] {
         func inline(_ all: [MarkdownDocument.Inline]) -> JSONValue {
             .array(all.map { piece in
                 switch piece {

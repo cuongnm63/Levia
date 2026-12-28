@@ -25,7 +25,10 @@ final class LinearMonitor {
     private let connect: (_ key: String) async -> LinearClient
     private let isActive: () -> Bool
     private let pauses: Pauses
-    private struct Interest: Equatable { var list = false, issue: String? }
+    /// `isRemote`: on a phone, which is seen also while the app is behind others.
+    private struct Interest: Equatable {
+        var list = false, issue: String?, isRemote = false
+    }
     private var interests: [ObjectIdentifier: Interest] = [:]
     /// Branches whose issue was asked for; false when that failed.
     private var looked: [String: Bool] = [:]
@@ -96,16 +99,21 @@ final class LinearMonitor {
     // MARK: Who wants to see what
 
     private var watched: Set<String> { Set(interests.values.compactMap(\.issue)) }
-    private var listPause: Duration? { isConnected && isActive() && problem != .notLoggedIn && interests.values.contains(where: \.list) ? pauses.list : nil }
-    private var issuePause: Duration? { isConnected && isActive() && problem != .notLoggedIn && !watched.isEmpty ? pauses.open : nil }
+    private var listPause: Duration? { isConnected && problem != .notLoggedIn && isSeen(\.list) ? pauses.list : nil }
+    private var issuePause: Duration? { isConnected && problem != .notLoggedIn && isSeen { $0.issue != nil } ? pauses.open : nil }
+
+    private func isSeen(_ has: (Interest) -> Bool) -> Bool {
+        let isActive = isActive()
+        return interests.values.contains { has($0) && (isActive || $0.isRemote) }
+    }
 
     private func plan() {
         listPoller.plan()
         issuePoller.plan()
     }
 
-    func watch(_ window: AnyObject, list: Bool, issue: String?) {
-        let id = ObjectIdentifier(window), before = interests[id], new = Interest(list: list, issue: issue)
+    func watch(_ window: AnyObject, list: Bool, issue: String?, isRemote: Bool = false) {
+        let id = ObjectIdentifier(window), before = interests[id], new = Interest(list: list, issue: issue, isRemote: isRemote)
         guard before != new else { return }
         interests[id] = new
         guard isConnected else { return }
@@ -114,7 +122,7 @@ final class LinearMonitor {
     }
 
     func forget(_ window: AnyObject) {
-        interests[ObjectIdentifier(window)] = nil
+        guard interests.removeValue(forKey: ObjectIdentifier(window)) != nil else { return }
         plan()
     }
 

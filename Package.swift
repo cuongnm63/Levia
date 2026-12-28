@@ -37,7 +37,7 @@ let package = Package(
                 .embedInCode("Queries/javascript.scm"), .embedInCode("Queries/jsx.scm"),
                 .embedInCode("Queries/typescript.scm"), .embedInCode("Queries/css.scm"),
                 .embedInCode("Queries/scss.scm"), .embedInCode("Queries/json.scm"),
-                .embedInCode("Web/remote.html"), .embedInCode("Web/remote.css"), .embedInCode("Web/remote.js"),
+                .embedInCode("Web/remote.html"), .embedInCode("Web/remote.css"), .embedInCode("Web/remote.js"), .embedInCode("Web/project.js"),
                 .embedInCode("Web/worker.js"), .embedInCode("Web/remote.png"), .embedInCode("Web/remote-512.png"),
             ]
         ),

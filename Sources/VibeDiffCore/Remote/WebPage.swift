@@ -6,6 +6,7 @@ public enum WebPage {
         "/": ("text/html; charset=utf-8", PackageResources.remote_html),
         "/remote.css": ("text/css; charset=utf-8", PackageResources.remote_css),
         "/remote.js": ("text/javascript; charset=utf-8", PackageResources.remote_js),
+        "/project.js": ("text/javascript; charset=utf-8", PackageResources.project_js),
         "/worker.js": ("text/javascript; charset=utf-8", PackageResources.worker_js),
         "/remote.png": ("image/png", PackageResources.remote_png),
         "/remote-512.png": ("image/png", PackageResources.remote_512_png),

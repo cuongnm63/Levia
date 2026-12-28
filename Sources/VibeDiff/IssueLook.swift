@@ -47,10 +47,10 @@ enum IssueLook {
         }
     }
 
-    enum Piece: Equatable { case text(String), picture(URL, title: String) }
+    nonisolated enum Piece: Equatable { case text(String), picture(URL, title: String) }
 
     /// The pictures that Linear keeps, and the text between them. Those from elsewhere stay links: to load one tells its server who reads the issue.
-    static func pieces(_ markdown: String) -> [Piece] {
+    nonisolated static func pieces(_ markdown: String) -> [Piece] {
         var pieces: [Piece] = [], lines: [String] = [], inCode = false
         func end() {
             let text = lines.joined(separator: "\n")
@@ -80,7 +80,7 @@ enum IssueLook {
     static func text(_ markdown: String) -> NSAttributedString { ReviewText.render(readable(markdown)) }
 
     /// Without the marks of sections that close, which only Linear has. In code they are lines of a diff.
-    static func readable(_ markdown: String) -> String {
+    nonisolated static func readable(_ markdown: String) -> String {
         var inCode = false
         return markdown.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).map { line in
             if line.drop(while: { $0 == " " }).hasPrefix("```") { inCode.toggle() }

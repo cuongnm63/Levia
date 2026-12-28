@@ -28,6 +28,12 @@ nonisolated enum RemoteDiff {
         ])
     }
 
+    /// A whole file as it is.
+    static func file(_ text: TextLines, path: String) -> [String: JSONValue] {
+        let colors = Colors(text, path: path, isNeeded: true), count = min(text.count, mostRows)
+        return ["rows": .array((0..<count).map { .array([.string("c"), .number(Double($0 + 1)), .array(runs(text[$0], colors.spans($0), nil))]) }), "more": .number(Double(text.count - count))]
+    }
+
     /// The colors of one side, read a hundred lines at a time.
     private final class Colors {
         private let tree: SyntaxTree?, lines: LineColors?, count: Int

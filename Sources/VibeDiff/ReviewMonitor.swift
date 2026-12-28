@@ -103,7 +103,8 @@ final class ReviewMonitor {
     private let storage: KeyValueStorage?
     private let isActive: () -> Bool
     private let pauses: Pauses
-    private struct Interest { var list = false, pull: PullRequestID? }
+    /// `isRemote`: on a phone, which is seen also while the app is behind others.
+    private struct Interest { var list = false, pull: PullRequestID?, isRemote = false }
     private var interests: [ObjectIdentifier: Interest] = [:]
     /// The search of a service needs a moment to know about a review.
     private var answered: [PullRequestID: (state: ReviewState, date: ContinuousClock.Instant)] = [:]
@@ -141,22 +142,24 @@ final class ReviewMonitor {
         pullPoller.plan()
     }
 
-    private var isListWatched: Bool { interests.values.contains { $0.list } }
     private var watchedPulls: Set<PullRequestID> { Set(interests.values.compactMap(\.pull)) }
 
     private var listPause: Duration? {
         guard isUsed, !interests.isEmpty else { return nil }
-        let isSeen = isActive() && isListWatched
+        let isActive = isActive(), isSeen = interests.values.contains { $0.list && (isActive || $0.isRemote) }
         // Nothing to wait for but the user.
         if problem?.needsUser == true { return isSeen ? pauses.list : nil }
         return isSeen ? pauses.list : max(pauses.idle, pauses.list)
     }
 
-    private var pullPause: Duration? { watchedPulls.isEmpty ? nil : isActive() ? pauses.open : max(pauses.idle, pauses.open) }
+    private var pullPause: Duration? {
+        let isActive = isActive()
+        return watchedPulls.isEmpty ? nil : interests.values.contains { $0.pull != nil && (isActive || $0.isRemote) } ? pauses.open : max(pauses.idle, pauses.open)
+    }
 
     /// What a window shows; a window that shows neither still has the number on its icon.
-    func watch(_ window: AnyObject, list: Bool, pull: PullRequestID?) {
-        let id = ObjectIdentifier(window), before = interests[id], new = Interest(list: list, pull: pull)
+    func watch(_ window: AnyObject, list: Bool, pull: PullRequestID?, isRemote: Bool = false) {
+        let id = ObjectIdentifier(window), before = interests[id], new = Interest(list: list, pull: pull, isRemote: isRemote)
         guard before?.list != list || before?.pull != pull else { return }
         interests[id] = new
         if list { isUsed = true }
@@ -165,7 +168,7 @@ final class ReviewMonitor {
     }
 
     func forget(_ window: AnyObject) {
-        interests[ObjectIdentifier(window)] = nil
+        guard interests.removeValue(forKey: ObjectIdentifier(window)) != nil else { return }
         if interests.isEmpty { listPoller.stop() }
         pullPoller.plan()
     }

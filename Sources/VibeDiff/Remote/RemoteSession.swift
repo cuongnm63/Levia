@@ -10,6 +10,8 @@ final class RemoteSession {
     private let isAllowed: () async -> Bool
 
     private weak var project: ProjectWindowController?
+    /// Its files, branches, scripts, pull requests and issues.
+    private var parts: RemoteProject?
     private var projectTask: Task<Void, Never>?
     private weak var tab: NSViewController?
     private weak var lent: ProjectTerminalView?
@@ -28,7 +30,7 @@ final class RemoteSession {
         (self.socket, self.device, self.hub, self.isAllowed) = (socket, device, hub, isAllowed)
     }
 
-    private struct Problem: Error { let text: String }
+    private typealias Problem = RemoteProblem
 
     func run() async {
         while let data = await socket.receive() {
@@ -48,6 +50,8 @@ final class RemoteSession {
 
     func end() {
         projectTask?.cancel()
+        parts?.end()
+        parts = nil
         leaveTab()
         socket.cancel()
     }
@@ -63,7 +67,7 @@ final class RemoteSession {
         do {
             await send(["id": id, "ok": try await work(action, message)])
         } catch {
-            let text = (error as? Problem)?.text ?? (error as? GitError)?.message ?? (error is CancellationError ? "It was stopped." : error.localizedDescription)
+            let text = (error as? Problem)?.text ?? (error as? GitError)?.message ?? (error as? ReviewProblem)?.text ?? (error as? LinearProblem)?.text ?? (error is CancellationError ? "It was stopped." : error.localizedDescription)
             await send(["id": id, "error": .string(text)])
         }
     }
@@ -79,6 +83,9 @@ final class RemoteSession {
         case "watch":
             guard let path = message["path"]?.stringValue, let found = hub.windows()[path] else { throw Problem(text: "This project is not open on the Mac any more.") }
             watch(found)
+            return .null
+        case "leave":
+            leave()
             return .null
         case "diff": return try await diff(message)
         case "commit": return try await commit(message)
@@ -115,7 +122,10 @@ final class RemoteSession {
             try answerQuestion(message)
             return .null
         case "send": return .bool(try await submit(message["text"]?.stringValue ?? ""))
-        default: throw Problem(text: "This page is older than VibeDiff. Load it again.")
+        default:
+            if ["run", "stop"].contains(action), !hub.allowsTerminals { throw Problem(text: "Terminals and scripts are turned off in VibeDiff on the Mac.") }
+            guard let answer = try await parts?.work(action, message) else { throw Problem(text: project == nil ? "This project is not open on the Mac any more." : "This page is older than VibeDiff. Load it again.") }
+            return answer
         }
     }
 
@@ -137,7 +147,10 @@ final class RemoteSession {
     }
 
     private func watch(_ window: ProjectWindowController) {
-        if project !== window { leaveTab() }
+        if project !== window || parts == nil {
+            leave()
+            parts = RemoteProject(window) { [weak self] name, value in await self?.send(["event": .string("look"), "at": .string(name), "value": value]) ?? false }
+        }
         project = window
         plan = nil
         projectTask?.cancel()
@@ -154,22 +167,26 @@ final class RemoteSession {
         }
     }
 
+    private func leave() {
+        projectTask?.cancel()
+        leaveTab()
+        parts?.end()
+        parts = nil
+        project = nil
+        plan = nil
+    }
+
     private static func state(of window: ProjectWindowController, withTerminals: Bool) -> JSONValue {
         let model = window.model
         func value(_ file: ChangedFile) -> JSONValue {
-            let status = switch file.status {
-            case .modified: "M"
-            case .added: "A"
-            case .deleted: "D"
-            case .renamed: "R"
-            case .unchanged: ""
-            }
-            let mark = file.isConflicted ? "!" : file.isUntracked ? "?" : status
-            return .array([.string(file.path), .string(mark)])
+            .array([.string(file.path), .string(RemoteProject.mark(file))])
         }
         return .object([
             "name": .string(window.folder.lastPathComponent), "branch": .string(model.head?.title ?? ""), "problem": model.displayedError.map(JSONValue.string) ?? .null,
             "news": .number(Double(model.newCommits)), "isBusy": .bool(model.activity != nil), "isStopped": .bool(model.operation != nil),
+            "doing": .text(model.activity?.title ?? model.operation?.title), "isRunning": .bool(window.hasRunningCommand),
+            "requests": .string(window.reviews.service.requests), "waiting": .count(window.reviews.inbox?[.waiting].count ?? 0), "hasIssues": .bool(window.showsIssues),
+            "hasScripts": .bool(withTerminals && model.hasScripts), "running": .count(window.runner.runningCount),
             "files": .array(model.files.map(value)), "others": .array(model.unversioned.filter { file in !model.files.contains { $0.path == file.path } }.prefix(500).map(value)),
             "chats": .array(window.rightPane.chats.map { chat in
                 .object(["id": .string(id(chat)), "title": .string(window.rightPane.title(chat)), "account": chat.account.map { .string($0.name) } ?? .null, "problem": chat.problem.map(JSONValue.string) ?? .null])
@@ -223,16 +240,16 @@ final class RemoteSession {
 
     // MARK: Terminals
 
-    private static func id(_ tab: NSViewController) -> String { String(UInt(bitPattern: ObjectIdentifier(tab).hashValue), radix: 36) }
+    static func id(_ tab: NSViewController) -> String { String(UInt(bitPattern: ObjectIdentifier(tab).hashValue), radix: 36) }
 
     private func find(_ message: JSONValue) throws -> NSViewController? {
         let window = try shown()
-        let tabs: [NSViewController] = window.rightPane.chats + (hub.allowsTerminals ? window.panel.terminals : [])
+        let tabs: [NSViewController] = window.rightPane.chats + (hub.allowsTerminals ? window.panel.terminals + window.runner.runs : [])
         return tabs.first { Self.id($0) == message["tab"]?.stringValue }
     }
 
     private static func terminal(of tab: NSViewController?) -> ProjectTerminalView? {
-        ((tab as? ClaudeTab)?.terminalView ?? (tab as? TerminalViewController)?.terminalView) as? ProjectTerminalView
+        ((tab as? ClaudeTab)?.terminalView ?? (tab as? TerminalViewController)?.terminalView ?? (tab as? ScriptRun)?.terminalView) as? ProjectTerminalView
     }
 
     private func size(_ message: JSONValue) -> (cols: Int, rows: Int)? {
@@ -248,7 +265,7 @@ final class RemoteSession {
     }
 
     private func resize(_ cols: Int, _ rows: Int) {
-        guard tab is TerminalViewController, size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
+        guard let tab, !(tab is ClaudeTab), size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
         size = (cols, rows)
         lend()
         quietLooks = 0
@@ -339,7 +356,13 @@ final class RemoteSession {
             var feed = ScreenFeed()
             weak var view = Self.terminal(of: tab)
             while !Task.isCancelled {
-                guard let self, let now = Self.terminal(of: tab) else { return }
+                guard let self, let tab else { return }
+                guard let now = Self.terminal(of: tab) else {
+                    // A script that is about to start has none yet.
+                    guard tab is ScriptRun else { return }
+                    try? await Task.sleep(for: .milliseconds(200))
+                    continue
+                }
                 // It was started again.
                 if now !== view {
                     (feed, view) = (ScreenFeed(), now)
@@ -350,7 +373,7 @@ final class RemoteSession {
                 feed = next
                 if let message {
                     quietLooks = 0
-                    guard await send(["event": .string("screen"), "tab": .string(Self.id(tab!)), "value": message]) else { return }
+                    guard await send(["event": .string("screen"), "tab": .string(Self.id(tab)), "value": message]) else { return }
                 } else { quietLooks += 1 }
                 try? await Task.sleep(for: .milliseconds(quietLooks < 50 ? 40 : 200))
             }
@@ -373,7 +396,7 @@ final class RemoteSession {
     }
 
     /// Terminals were turned off.
-    func leaveTerminal() { if tab is TerminalViewController { leaveTab() } }
+    func leaveTerminal() { if !(tab is ClaudeTab) { leaveTab() } }
 
     private func close(_ message: JSONValue) throws -> JSONValue {
         guard let found = try find(message) else { return .null }

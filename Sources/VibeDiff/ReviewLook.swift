@@ -129,7 +129,7 @@ extension PullRequest {
         return .init(symbol: "circle", color: ReviewLook.running, text: group == .waiting ? "Waiting for you" : "Waiting for review")
     }
 
-    var stateName: String {
+    nonisolated var stateName: String {
         switch state {
         case .open: "Open"
         case .draft: "Draft"

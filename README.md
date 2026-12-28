@@ -69,7 +69,7 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Uses the Claude Code that is installed, so a new chat always has its latest version; a chat that is open keeps the one it began with.
 - Continues the last conversation of the project (File › Continue Last Conversation, which starts `claude --continue`), or any earlier one with Claude Code's `/resume`.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
-- Opens your projects on your phone, or in a browser on another computer, through Tailscale or a small server of your own: the chats with Claude, terminals, the changes, commit and push. See [Remote access](#remote-access).
+- Opens your projects on your phone, or in a browser on another computer, through Tailscale or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. See [Remote access](#remote-access).
 - Follows the light or dark appearance of macOS. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
 
 ## Remote access
@@ -87,9 +87,11 @@ There is no password: the phone makes a key of its own that cannot leave it, and
 
 The connection is encrypted between the phone and the Mac, also where Tailscale has to pass it on, and nothing at home has to be opened. Only the devices in your Tailscale account reach the page at all. VibeDiff uses `tailscale serve`, never `funnel`, which would open it to everybody. Tailscale knows your devices and could add one to your network, but that one would still not be paired.
 
+At the bottom are four tabs. Code has the folders and files, with a search for each. Changes has what is not committed. Chat has Claude Code. More has pull requests, Linear if the project shows it, scripts, terminals and the git log. The name at the top left changes to another project. The branch at the top right opens the list of branches, to switch, make, merge, rebase, rename or delete one, and to pull, push, fetch and stash. What would lose something for good, such as a forced push, stays on the Mac.
+
 A chat is shown as messages, with Claude's questions as buttons, and leaves the terminal on the Mac as wide as it is. For the menus of commands such as `/config`, choose Show Claude Code's Terminal with +.
 
-A paired phone can do almost as much as somebody at the Mac. Terminals can be turned off by themselves, but Claude Code can still run what you allow it to.
+A paired phone can do almost as much as somebody at the Mac. Terminals and scripts can be turned off by themselves, but Claude Code can still run what you allow it to.
 
 The Mac has to be awake. VibeDiff keeps it from falling asleep by itself, but not when its lid closes.
 
