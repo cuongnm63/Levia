@@ -1,9 +1,12 @@
 import Foundation
 
-/// Colors line by line for what has no grammar here: shell scripts, YAML and `.env` files. It knows as much of the languages as their colors need.
+/// Colors line by line for what has no grammar here: shell scripts, YAML, `.env` files and all of `CodeLanguage`. It knows as much of the languages as their colors need.
 public struct LineColors: Sendable {
-    public enum Kind: Sendable {
-        case environment, shell, yaml
+    public enum Kind: Equatable, Sendable {
+        case environment, shell, yaml, markup, styles, settings, make, markdown
+        /// HTML with PHP in it.
+        case template
+        case code(CodeLanguage)
 
         /// `firstLine` can name the shell of a file without an extension.
         public init?(path: String, firstLine: Substring = "") {
@@ -11,32 +14,44 @@ public struct LineColors: Sendable {
             let name = (path as NSString).lastPathComponent.lowercased()
             if ["yml", "yaml"].contains((name as NSString).pathExtension) { self = .yaml; return }
             if ShellScript.isOne(path) || [".bashrc", ".bash_profile", ".bash_aliases", ".profile", ".zshrc", ".zprofile", ".zshenv"].contains(name) { self = .shell; return }
+            if let kind = Kind(name: name) { self = kind; return }
             if name.contains(".env") { self = .environment; return }
-            guard firstLine.contains(/^#!.*\b(?:sh|bash|zsh|ksh|dash)\b/) else { return nil }
-            self = .shell
+            if firstLine.contains(/^#!.*\b(?:sh|bash|zsh|ksh|dash)\b/) { self = .shell; return }
+            self.init(program: firstLine)
         }
 
         /// After a code fence's opening backticks.
         public init?(markdownHint: String) {
-            switch markdownHint.split(whereSeparator: \.isWhitespace).first?.lowercased() {
+            let word = markdownHint.split(whereSeparator: \.isWhitespace).first?.lowercased() ?? ""
+            switch word {
             case "sh", "bash", "zsh", "shell", "console", "shellsession", "terminal": self = .shell
             case "yaml", "yml": self = .yaml
             case "env", "dotenv": self = .environment
-            default: return nil
+            default: self.init(word: word)
             }
         }
     }
 
     /// What is still open where a line begins.
-    private struct State: Sendable, Equatable {
+    struct State: Sendable, Equatable {
         enum Mode: Sendable, Equatable {
             case plain, singleQuoted, doubleQuoted
             /// Up to a line with only `end`.
             case heredoc(end: [UInt16], dropsTabs: Bool, isLiteral: Bool)
             /// A YAML text whose lines stand further right than `parent`.
             case block(parent: Int)
+            /// The comment and the string of `CodeRules` with these numbers.
+            case comment(Int, depth: Int), text(Int)
+            /// Up to a line that begins with `end`.
+            case lines(end: [UInt16])
         }
+        /// Between the tags of a page, or in one of them.
+        enum Markup: Sendable, Equatable { case text, comment, tag, value(Unicode.Scalar), code }
+        enum Section: Sendable, Equatable { case script, style, front }
         var mode = Mode.plain
+        var markup = Markup.text, section: Section?
+        /// In the first line, in PHP, and behind the colon of a style.
+        var isStart = false, isInside = false, isValue = false
         /// Open brackets of YAML.
         var depth = 0
         /// The line before ended with a backslash.
@@ -53,12 +68,14 @@ public struct LineColors: Sendable {
         guard text.text.utf8.count <= SyntaxTree.byteLimit else { return nil }
         self.text = text
         self.kind = kind
-        guard kind != .environment else { states = []; return }
+        guard kind != .environment, kind != .settings else { states = []; return }
         var state = State(), states: [State] = []
+        state.isStart = true
         states.reserveCapacity(text.count)
         for line in 0..<text.count {
             states.append(state)
             _ = Self.scan(text[line], kind, &state)
+            state.isStart = false
         }
         self.states = states
     }
@@ -79,12 +96,19 @@ public struct LineColors: Sendable {
         case .environment: return EnvironmentFiles.spans(in: line)
         case .shell: return shell(units, &state)
         case .yaml: return yaml(units, &state)
+        case .markup: return markup(units, &state)
+        case .template: return template(units, &state)
+        case .styles: return styles(units, &state)
+        case .settings: return settings(units)
+        case .make: return make(units, &state)
+        case .markdown: return markdown(units, &state)
+        case .code(let language): return code(units, language.rules, &state)
         }
     }
 
     // MARK: Parts of a line
 
-    private struct Line {
+    struct Line {
         let units: [UInt16]
         var index = 0
         var spans: [TokenSpan] = []
@@ -173,7 +197,7 @@ public struct LineColors: Sendable {
     /// A command follows.
     private static let leading: Set<String> = ["if", "then", "elif", "else", "while", "until", "do", "time", "!", "exec"]
 
-    private static func shell(_ units: [UInt16], _ state: inout State) -> [TokenSpan] {
+    static func shell(_ units: [UInt16], _ state: inout State) -> [TokenSpan] {
         var line = Line(units)
         if case .heredoc(let end, let dropsTabs, let isLiteral) = state.mode {
             if Array(dropsTabs ? units.drop { $0 == 0x09 } : units[...]) == end {
@@ -385,13 +409,13 @@ public struct LineColors: Sendable {
         return line.spans
     }
 
-    private static func valueKind(_ value: String) -> TokenKind {
+    static func valueKind(_ value: String) -> TokenKind {
         if ["true", "false", "null", "yes", "no", "on", "off", "~"].contains(value.lowercased()) { return .keyword }
         return value.first.map { $0.isNumber || "+-.".contains($0) } == true && Double(value.replacingOccurrences(of: "_", with: "")) != nil ? .number : .string
     }
 }
 
-private extension Unicode.Scalar {
+extension Unicode.Scalar {
     var isDigit: Bool { value >= 0x30 && value <= 0x39 }
     var isInName: Bool { isDigit || value >= 0x41 && value <= 0x5A || value >= 0x61 && value <= 0x7A || value == 0x5F }
     /// Of a word of the shell.

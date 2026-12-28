@@ -7,14 +7,14 @@ public enum Language: Sendable, CaseIterable {
     public init?(path: String) {
         let name = (path as NSString).lastPathComponent.lowercased()
         // They are JSON, also without saying so.
-        if [".babelrc", ".eslintrc", ".prettierrc", ".stylelintrc", ".swcrc", ".lintstagedrc", "composer.lock"].contains(name) { self = .json; return }
+        if [".babelrc", ".eslintrc", ".prettierrc", ".stylelintrc", ".swcrc", ".lintstagedrc", "composer.lock", "package.resolved"].contains(name) { self = .json; return }
         switch (name as NSString).pathExtension {
         case "js", "jsx", "mjs", "cjs": self = .javascript
         case "ts", "mts", "cts": self = .typescript
         case "tsx": self = .tsx
-        case "css": self = .css
+        case "css", "pcss", "postcss": self = .css
         case "scss": self = .scss
-        case "json", "jsonc", "json5", "webmanifest", "code-workspace": self = .json
+        case "json", "jsonc", "json5", "jsonl", "ndjson", "geojson", "ipynb", "webmanifest", "code-workspace", "xcstrings": self = .json
         default: return nil
         }
     }

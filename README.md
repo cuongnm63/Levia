@@ -235,7 +235,12 @@ These figures are for VibeDiff alone. `claude` is a separate program and needs i
 - One git repository per window. A folder that holds several repositories does not work as one project; open each repository on its own.
 - Files over 2 MB and binary files show a short message instead of their content.
 - Lines over 2,000 characters are cut on screen and have no colors.
-- Syntax colors exist for JavaScript, JSX, TypeScript, TSX, CSS, SCSS and JSON, in files up to 512 KB, and simpler ones for shell scripts, YAML and every file with `.env` in its name. Everything else is plain text.
+- Syntax colors exist for JavaScript, JSX, TypeScript, TSX, CSS, SCSS and JSON, in files up to 512 KB, and simpler ones, which know words, strings and comments, for:
+  - Swift, Java, Kotlin, Go, Rust, C, C++, Objective-C, C#, PHP, Python, Ruby, Dart, Scala, Groovy, Lua, Haskell, Elixir, R, Perl, PowerShell, Zig, Julia and Solidity
+  - HTML, XML, SVG, Vue, Svelte, Astro, Less, Sass and Markdown
+  - SQL, GraphQL, Protocol Buffers, Prisma, Terraform, TOML, INI, YAML, shell scripts, Dockerfiles, Makefiles and every file with `.env` in its name
+
+  Everything else is plain text. Usages, folding and going to a definition need the first group.
 - ⌘-click does not go into installed packages; it says which one a name comes from. The type of a value is not known, so a method of one is looked for by name in all classes and objects, with a list when there are several. Removed lines and files from the git log have no links.
 - Pull requests are those of the service where `origin` is, or else the first remote that VibeDiff knows; without any, those on GitHub. Only those of the repositories in the project's remotes are listed, so for a fork the original has to be a remote too; a project without remotes lists all of yours on GitHub. GitHub Enterprise and Bitbucket Data Center are not recognized. A GitLab server is recognized by "gitlab" in its name or by a login in `glab`.
 - The services tell only servers when something changes, so VibeDiff asks: every 5 seconds for the one on screen, every 10 for the list, once a minute for the number on the icon while neither is shown or another app is in front. Bitbucket allows about 1,000 requests per hour, so there it is every 30 seconds, 60 and 5 minutes. GitHub's search, which makes the list, can itself be some seconds late. Comments on code go on lines that changed or are at most 3 lines from a change, which is what GitHub takes, and each is sent at once, not collected into a review. Nothing is put into a merge queue or merged past the rules of the repository. The list holds at most 50 waiting ones, the page the latest 50 comments and 50 reviews, and people show with their initial instead of a picture.

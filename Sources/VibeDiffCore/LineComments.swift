@@ -16,18 +16,17 @@ public struct CommentMarks: Equatable, Sendable {
             self = language == .css ? .block : tree?.isBetweenTags(line: line, of: text) == true ? .jsx : .slashes
             return
         }
-        if LineColors.Kind(path: path, firstLine: text.count > 0 ? text[0] : "") != nil { self = .hash; return }
-        let name = (path as NSString).lastPathComponent.lowercased(), end = (name as NSString).pathExtension
-        if name == "dockerfile" || name.hasPrefix("dockerfile.") || name == "makefile" || name == "gemfile" || name == "codeowners" || name == ".npmrc" || name == ".editorconfig" || (name.hasPrefix(".") && name.hasSuffix("ignore")) {
-            self = .hash
-            return
-        }
-        switch end {
-        case "swift", "java", "kt", "kts", "go", "rs", "c", "h", "cc", "cpp", "hpp", "m", "mm", "cs", "php", "dart", "scala", "groovy", "gradle", "less", "sass", "styl", "proto", "prisma", "sol", "zig": self = .slashes
-        case "py", "rb", "toml", "conf", "graphql", "gql", "pl", "r", "ex", "exs", "tf", "mk", "cmake", "ps1", "properties", "dockerfile": self = .hash
-        case "sql", "lua", "hs": self = .dashes
-        case "html", "htm", "xml", "svg", "md", "mdx", "markdown", "plist", "vue", "svelte", "astro": self = ["html", "htm", "vue", "svelte", "astro"].contains(end) ? Self.section(line, in: text) : .markup
-        default: return nil
+        let end = (path.lowercased() as NSString).pathExtension
+        switch LineColors.Kind(path: path, firstLine: text.count > 0 ? text[0] : "") {
+        case .environment, .shell, .yaml, .make: self = .hash
+        case .settings: self = end == "ini" ? CommentMarks(";") : .hash
+        case .styles, .template: self = .slashes
+        case .markdown: self = .markup
+        case .markup: self = ["html", "htm", "vue", "svelte", "astro"].contains(end) ? Self.section(line, in: text) : .markup
+        case .code(let language):
+            guard let mark = language.rules.comment else { return nil }
+            self.init(mark)
+        case nil: return nil
         }
     }
 

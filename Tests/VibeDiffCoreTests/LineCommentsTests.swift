@@ -38,6 +38,10 @@ struct LineCommentsTests {
         check("select 1\n", 0...0, "a.sql", "-- select 1\n")
         check("<script>\nlet a\n</script>\n<p/>\n", 1...1, "a.vue", "<script>\n// let a\n</script>\n<p/>\n")
         check("<script>\nlet a\n</script>\n<p/>\n", 3...3, "a.vue", "<script>\nlet a\n</script>\n<!-- <p/> -->\n")
+        check("a = 1\n", 0...0, "a.py", "# a = 1\n")
+        check("a\n", 0...0, "a.kt", "// a\n")
+        check("a=1\n", 0...0, "a.ini", "; a=1\n")
+        check("# a\n", 0...0, "a.md", "<!-- # a -->\n")
         #expect(toggled("a\n", 0...0, "a.txt") == nil)
     }
 
