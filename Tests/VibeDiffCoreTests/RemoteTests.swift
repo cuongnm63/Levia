@@ -157,7 +157,7 @@ struct RemoteTests {
         exec sleep 30
         """.write(to: program, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
-        let tunnel = RemoteTunnel(folder: folder, findTailscale: { program })
+        let tunnel = RemoteTunnel(folder: folder.appending(path: "new"), findTailscale: { program })
         var asked: [String] = []
         tunnel.reaches = { host, _ in
             asked.append(host)
@@ -169,6 +169,8 @@ struct RemoteTests {
         for _ in 0..<200 where tunnel.state != .connected { try await Task.sleep(for: .milliseconds(50)) }
         #expect(tunnel.state == .connected && tunnel.host == "mac.tail1234.ts.net" && asked == ["mac.tail1234.ts.net"])
         #expect(try String(contentsOf: log, encoding: .utf8) == "1 status --json --peers=false\n1 serve --https=443 http://127.0.0.1:47820\n")
+        // For the next start, should this one not end as it should.
+        #expect(try Int(String(contentsOf: folder.appending(path: "new/processes"), encoding: .utf8)) != nil)
         tunnel.stop()
         #expect(tunnel.state == .off && tunnel.host == nil)
     }

@@ -63,9 +63,11 @@ import Foundation
 
     private var key: URL { folder.appending(path: "id_ed25519") }
 
+    private func makeFolder() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
+
     /// The key that the server has to know; made the first time.
     public func publicKey() async throws -> String {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try makeFolder()
         if !FileManager.default.fileExists(atPath: key.path) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen")
@@ -208,6 +210,7 @@ import Foundation
 
     /// The whole way, as a browser would go it: nothing else tells whether all of it works.
     private func check(_ host: String, _ advice: String) async {
+        keepProcesses()
         let answers = await reaches(host, mark)
         guard !Task.isCancelled else { return }
         keepProcesses()
@@ -330,6 +333,7 @@ import Foundation
     private var processList: URL { folder.appending(path: "processes") }
 
     private func keepProcesses() {
+        try? makeFolder()
         try? workers.compactMap(\.pid).map(String.init).joined(separator: "\n").write(to: processList, atomically: true, encoding: .utf8)
     }
 
