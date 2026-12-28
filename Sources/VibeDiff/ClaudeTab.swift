@@ -54,8 +54,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func loadView() {
-        let root = TerminalContainerView()
-        root.onAppearanceChange = { [weak self] in self?.applyColors() }
+        let root = NSView()
         host.wantsLayer = true
 
         barLabel.lineBreakMode = .byTruncatingTail
@@ -96,12 +95,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         let terminal = TerminalViewController.makeTerminal(in: host, delegate: clipboardGuard, folder: URL(fileURLWithPath: "/"))
         terminal.processDelegate = self
         terminalView = terminal
-        applyColors()
-    }
-
-    private func applyColors() {
-        guard let terminalView else { return }
-        TerminalViewController.applyColors(to: terminalView, host: host, appearance: view.effectiveAppearance)
+        if let terminalView { TerminalViewController.applyColors(to: terminalView, host: host) }
     }
 
     var hasFocus: Bool {

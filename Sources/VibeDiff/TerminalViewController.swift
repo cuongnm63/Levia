@@ -3,15 +3,6 @@ import AppKit
 import SwiftTerm
 import VibeDiffCore
 
-class TerminalContainerView: NSView {
-    var onAppearanceChange: (() -> Void)?
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        onAppearanceChange?()
-    }
-}
-
 /// Passes everything on to the terminal view, which is its own delegate, except a program's question for the clipboard (OSC 52).
 /// The view answers that one with what the user copied last, and its method cannot be overridden.
 final class ClipboardGuard: TerminalViewDelegate {
@@ -99,9 +90,8 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
     }
 
     override func loadView() {
-        let root = TerminalContainerView()
+        let root = NSView()
         host.wantsLayer = true
-        root.onAppearanceChange = { [weak self] in self?.applyColors() }
 
         barLabel.lineBreakMode = .byTruncatingTail
         barLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -148,7 +138,7 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
         let terminal = Self.makeTerminal(in: host, delegate: clipboardGuard, folder: folder)
         terminal.processDelegate = self
         terminalView = terminal
-        applyColors()
+        if let terminalView { Self.applyColors(to: terminalView, host: host) }
     }
 
     static func makeTerminal(in host: NSView, delegate: ClipboardGuard, folder: URL) -> LocalProcessTerminalView {
@@ -172,23 +162,13 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
             ?? NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)
     }
 
-    private func applyColors() {
-        guard let terminalView else { return }
-        Self.applyColors(to: terminalView, host: host, appearance: view.effectiveAppearance)
-    }
-
-    /// `appearance`: the outer view's, which reports the change; the host inside still has the old one then.
-    static func applyColors(to terminalView: LocalProcessTerminalView, host: NSView, appearance: NSAppearance) {
-        let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        func color(_ v: CGFloat) -> NSColor { NSColor(srgbRed: v, green: v, blue: v, alpha: 1) }
-        // The terminal takes the color apart, so it must not be one that changes.
-        appearance.performAsCurrentDrawingAppearance { terminalView.nativeBackgroundColor = Theme.background.usingColorSpace(.sRGB) ?? color(dark ? 0 : 1) }
+    static func applyColors(to terminalView: LocalProcessTerminalView, host: NSView) {
+        let text = NSColor(srgbRed: 0.85, green: 0.85, blue: 0.85, alpha: 1)
+        terminalView.nativeBackgroundColor = Theme.background
         host.layer?.backgroundColor = terminalView.nativeBackgroundColor.cgColor
-        terminalView.nativeForegroundColor = dark ? color(0.85) : color(0.12)
-        terminalView.caretColor = dark ? color(0.85) : color(0.12)
-        terminalView.selectedTextBackgroundColor = dark
-            ? NSColor(srgbRed: 0.24, green: 0.34, blue: 0.52, alpha: 1)
-            : NSColor(srgbRed: 0.70, green: 0.82, blue: 0.98, alpha: 1)
+        terminalView.nativeForegroundColor = text
+        terminalView.caretColor = text
+        terminalView.selectedTextBackgroundColor = NSColor(srgbRed: 0.24, green: 0.34, blue: 0.52, alpha: 1)
     }
 
     /// Call when the terminal is first shown, also behind a collapsed pane; the shell waits for the pane's final size.

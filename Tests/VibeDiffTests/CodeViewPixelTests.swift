@@ -41,7 +41,7 @@ struct CodeViewPixelTests {
         return (rep, CGFloat(rep.pixelsWide) / view.visibleRect.width, appearance)
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func textNumbersSignsAndFoldLabelUseTheThemeColors(_ name: NSAppearance.Name) {
         let fixture = CodeFixture(width: 900, height: 400)
         fixture.show(CodeFixture.sample(["let value = 1", "keep going"]))
@@ -66,7 +66,7 @@ struct CodeViewPixelTests {
     }
 
     /// One bitmap as large as the pane costs about 17 MB on a Retina display.
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func nothingBehindTheCodeHasABitmapOfThePanesSize(_ name: NSAppearance.Name) async throws {
         let fixture = CodeFixture(width: 900, height: 400)
         let appearance = NSAppearance(named: name)!
@@ -85,21 +85,7 @@ struct CodeViewPixelTests {
         #expect(distance(rgb(color, appearance), rgb(Theme.background, appearance)) < 0.01)
     }
 
-    @Test func theBackgroundFollowsALiveSwitchBetweenLightAndDark() async throws {
-        let fixture = CodeFixture(width: 900, height: 400)
-        fixture.show(CodeFixture.diff(count: 100, changed: [50]))
-        let pane = fixture.controller.view
-        for name in [NSAppearance.Name.darkAqua, .aqua, .darkAqua] {
-            let appearance = NSAppearance(named: name)!
-            fixture.window.appearance = appearance
-            let wanted = rgb(Theme.background, appearance)
-            #expect(await waitUntil(3) {
-                pane.layer?.backgroundColor.flatMap(NSColor.init(cgColor:)).map { distance(rgb($0, appearance), wanted) < 0.01 } ?? false
-            }, "\(name.rawValue)")
-        }
-    }
-
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func foldLabelUsesTheGutterColor(_ name: NSAppearance.Name) {
         let fixture = CodeFixture(width: 900, height: 400)
         fixture.show(CodeFixture.diff(count: 100, changed: [50]))
@@ -141,7 +127,7 @@ struct CodeViewPixelTests {
         #expect(probe(lightRep, scale: lightScale, region: region, expected: [0, 0, 1], background: [1, 1, 1]).nearest < 0.2)
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func syntaxColorsReachTheScreenOnPlainAddedAndRemovedRows(_ name: NSAppearance.Name) async {
         let fixture = CodeFixture(width: 900, height: 400)
         let old = "let keep = 1\nconst gone = 1 // c\nlet end = 2\n"
@@ -165,7 +151,7 @@ struct CodeViewPixelTests {
         #expect(result.nearest < 0.12, "comment \(name.rawValue): \(result.nearest)")
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func plainTextAfterAColoredRunKeepsTheTextColor(_ name: NSAppearance.Name) {
         let fixture = CodeFixture(width: 900, height: 400)
         // The string is colored; everything after it is not, and must not inherit its color.
@@ -215,7 +201,7 @@ struct CodeViewPixelTests {
         return fixture
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func aLongLineNeverDrawsOverTheOtherHalf(_ name: NSAppearance.Name) {
         let fixture = longAndShort(.split)
         let view = fixture.codeView
@@ -236,7 +222,7 @@ struct CodeViewPixelTests {
         }
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func theWholeFileHasMarksBesideWhatChanged(_ name: NSAppearance.Name) {
         let fixture = CodeFixture(width: 900, height: 400)
         fixture.controller.mode = .full
@@ -251,7 +237,7 @@ struct CodeViewPixelTests {
         #expect(isColor(pixel(rep, scale, x: 600, y: 1.5 * line), Theme.background, appearance) && isColor(pixel(rep, scale, x: bar, y: 0.5 * line), Theme.background, appearance))
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua], DiffMode.allCases)
+    @Test(arguments: [NSAppearance.Name.darkAqua], DiffMode.allCases)
     func theDifferingPartOfALineHasAStrongerTint(_ name: NSAppearance.Name, _ mode: DiffMode) {
         let fixture = CodeFixture(width: 900, height: 400)
         fixture.controller.mode = mode
@@ -271,7 +257,7 @@ struct CodeViewPixelTests {
         }
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua], DiffMode.allCases)
+    @Test(arguments: [NSAppearance.Name.darkAqua], DiffMode.allCases)
     func matchesAreDrawnOverRowsMarksAndTheSelection(_ name: NSAppearance.Name, _ mode: DiffMode) {
         let fixture = CodeFixture(width: 900, height: 400)
         fixture.controller.mode = mode
@@ -299,7 +285,7 @@ struct CodeViewPixelTests {
         #expect(isColor(color(at: 2, 2.5), Theme.inactiveSelection, appearance))
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func theOpenedLineHasABandThatLeavesTheGutterAlone(_ name: NSAppearance.Name) {
         let fixture = CodeFixture(width: 900, height: 400)
         fixture.controller.mode = .full

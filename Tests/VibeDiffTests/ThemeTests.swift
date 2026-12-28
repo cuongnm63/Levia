@@ -20,7 +20,7 @@ struct ThemeTests {
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func tokenColorsAreReadableOnPlainAddedAndRemovedRows(_ name: NSAppearance.Name) {
         for raw in 1...13 {
             let kind = TokenKind(rawValue: UInt8(raw))!
@@ -34,7 +34,7 @@ struct ThemeTests {
     }
 
     /// The stronger tint costs some contrast, so the marks have their own limits.
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func textStaysReadableOnTheMarksWithinALine(_ name: NSAppearance.Name) {
         for (row, mark) in [(Theme.addedRow, Theme.addedInline), (Theme.removedRow, Theme.removedInline)] {
             #expect(contrast(Theme.text, mark, name) >= 4.5)
@@ -49,7 +49,7 @@ struct ThemeTests {
         }
     }
 
-    @Test(arguments: [NSAppearance.Name.darkAqua, .aqua])
+    @Test(arguments: [NSAppearance.Name.darkAqua])
     func matchesStandOutAndTheirTextStaysReadable(_ name: NSAppearance.Name) {
         for (label, fill) in [("match", Theme.match), ("current", Theme.currentMatch), ("line", Theme.markedLine)] {
             #expect(contrast(Theme.text, fill, name) >= 4.5, "\(label) \(name.rawValue)")

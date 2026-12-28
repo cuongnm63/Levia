@@ -838,7 +838,7 @@ async function showStashes() {
 
 // The icons of files, as on the Mac
 
-const iconNumbers = new Map(), iconDrawings = new Map(), isDark = matchMedia("(prefers-color-scheme: dark)")
+const iconNumbers = new Map(), iconDrawings = new Map()
 let missingIcons = new Map()
 
 function fileIcon(path, isFolder = false, isOpen = false) {
@@ -857,9 +857,8 @@ function fileIcon(path, isFolder = false, isOpen = false) {
 
 function paintIcon(picture) {
   const drawing = iconDrawings.get(iconNumbers.get(picture.dataset.key) + (picture.isOpen ? 1 : 0))
-  if (drawing) picture.src = `data:image/svg+xml;base64,${drawing[isDark.matches ? 1 : 0]}`
+  if (drawing) picture.src = `data:image/svg+xml;base64,${drawing}`
 }
-isDark.addEventListener("change", () => document.querySelectorAll("img.type").forEach(paintIcon))
 
 async function loadIcons() {
   const asked = missingIcons, keys = [...asked.keys()]

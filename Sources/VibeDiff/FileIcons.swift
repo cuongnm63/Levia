@@ -24,7 +24,7 @@ enum FileIcons {
     }
 
     /// An SVG image, for a page.
-    static func drawing(_ number: Int, onDark: Bool) -> Data { pack.drawing(number, onDark: onDark) }
+    static func drawing(_ number: Int) -> Data { pack.drawing(number) }
 
     static func number(_ icon: FileIcon) -> Int {
         let key = switch icon {
@@ -45,13 +45,8 @@ enum FileIcons {
 
     private static func draw(_ number: Int) -> NSImage {
         let size = NSSize(width: size, height: size)
-        let drawings = [false, true].map { bitmap(NSImage(data: pack.drawing(number, onDark: $0)), size) }
-        // Asked again in another appearance.
-        let image = NSImage(size: size, flipped: false) { rect in
-            let isDark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            drawings[isDark ? 1 : 0]?.draw(in: rect)
-            return true
-        }
+        let image = NSImage(size: size)
+        if let drawing = bitmap(NSImage(data: pack.drawing(number)), size) { image.addRepresentation(drawing) }
         return image
     }
 

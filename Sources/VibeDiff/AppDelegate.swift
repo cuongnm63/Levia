@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// Before the folders the app is launched with are opened, which would already start the list.
     func applicationWillFinishLaunching(_ notification: Notification) {
+        NSApp.appearance = NSAppearance(named: .darkAqua)
         recent.importOnce(NSDocumentController.shared.recentDocumentURLs)
     }
 

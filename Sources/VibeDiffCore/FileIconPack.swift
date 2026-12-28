@@ -78,9 +78,9 @@ public final class FileIconPack {
         return expressions.icon(name: name, path: path, above: best?[0] ?? -1) ?? best?[1]
     }
 
-    /// An SVG image.
-    public func drawing(_ icon: Int, onDark: Bool) -> Data {
-        let place = index.icons[onDark ? index.dark[icon] ?? icon : icon], start = icons.startIndex + place[0]
+    /// An SVG image, as it is on a dark background.
+    public func drawing(_ icon: Int) -> Data {
+        let place = index.icons[index.dark[icon] ?? icon], start = icons.startIndex + place[0]
         return Self.unpacked(icons[start..<(start + place[1])])
     }
 

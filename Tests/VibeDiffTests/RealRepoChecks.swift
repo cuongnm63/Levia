@@ -265,7 +265,6 @@ struct RealRepoChecks {
     @Test(.enabled(if: repo != nil)) func picturesOfSearchAndFind() async throws {
         let folder = try #require(Self.repo)
         let environment = ProcessInfo.processInfo.environment
-        let name = environment["VIBEDIFF_CHECK_LIGHT"] == nil ? "" : "-light"
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApplication.shared.finishLaunching()
         let storage = MemoryStorage()
@@ -273,7 +272,7 @@ struct RealRepoChecks {
         storage.write(NSStringFromRect(NSRect(x: 80, y: 80, width: 1280, height: 800)), "VibeDiff.windowFrame")
         let controller = ProjectWindowController(folder: URL(fileURLWithPath: folder), startupCommand: nil, chat: WindowFixture.noClaude, storage: storage)
         let window = try #require(controller.window)
-        window.appearance = NSAppearance(named: name.isEmpty ? .darkAqua : .aqua)
+        window.appearance = NSAppearance(named: .darkAqua)
         controller.showWindow(nil)
         window.orderFrontRegardless()
         defer { window.close() }
@@ -285,7 +284,7 @@ struct RealRepoChecks {
             await pump(0.7)
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            process.arguments = ["-x", "-o", "-l\(window.windowNumber)", "\(Self.out)/\(file)\(name).png"]
+            process.arguments = ["-x", "-o", "-l\(window.windowNumber)", "\(Self.out)/\(file).png"]
             try? process.run()
             process.waitUntilExit()
         }
@@ -329,14 +328,12 @@ struct RealRepoChecks {
         fixture.controller.apply(selection: file, loaded: try await client.load(file, since: base), hasChanges: true)
         #expect(await waitUntil { !fixture.codeView.rows.isEmpty && (Language(path: path) == nil || fixture.codeView.colorSource?(.new, 0..<1).first?.isEmpty == false) })
         print("SCROLL", fixture.codeView.firstVisibleRow, fixture.codeView.firstVisibleOffset, fixture.codeView.frame, fixture.codeView.visibleRect, fixture.controller.scrollView.frame)
-        for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
-            fixture.window.appearance = NSAppearance(named: appearance)
-            fixture.window.contentView?.layoutSubtreeIfNeeded()
-            let view = try #require(fixture.window.contentView)
-            let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-            view.cacheDisplay(in: view.bounds, to: rep)
-            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: Self.out + "/pane-\(name).png"))
-        }
+        fixture.window.appearance = NSAppearance(named: .darkAqua)
+        fixture.window.contentView?.layoutSubtreeIfNeeded()
+        let view = try #require(fixture.window.contentView)
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: Self.out + "/pane.png"))
     }
 
     /// Edits the open file above the visible area from outside and checks that the text stays where it is.

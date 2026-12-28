@@ -251,7 +251,6 @@ final class TutorialShade: NSWindow {
         let whole = NSRect(origin: .zero, size: frame.size), space: CGFloat = min(area.width, area.height) < 120 ? 4 : 1
         let hole = area.offsetBy(dx: -frame.minX, dy: -frame.minY).insetBy(dx: -space, dy: -space).intersection(whole.insetBy(dx: 2, dy: 2))
         guard !hole.isEmpty else { return }
-        let isDark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         // As round as the window; too round is not seen, too little shows outside of it.
         let corner: CGFloat = window.styleMask.contains(.fullScreen) ? 0 : ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0)) ? 20 : 10
         let radius = min(8, hole.width / 2, hole.height / 2), outline = CGPath(roundedRect: hole, cornerWidth: radius, cornerHeight: radius, transform: nil)
@@ -273,8 +272,8 @@ final class TutorialShade: NSWindow {
             layer.path = path
             CATransaction.commit()
         }
-        dim.fillColor = NSColor.black.withAlphaComponent(isDark ? 0.5 : 0.32).cgColor
-        window.effectiveAppearance.performAsCurrentDrawingAppearance { ring.strokeColor = Theme.commentMark.cgColor }
+        dim.fillColor = NSColor.black.withAlphaComponent(0.5).cgColor
+        ring.strokeColor = Theme.commentMark.cgColor
         self.hole = hole
     }
 }

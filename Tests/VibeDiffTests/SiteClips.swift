@@ -136,7 +136,7 @@ struct SiteClips {
         let shop = try CoffeeShop(), gh = try FakeGitHub()
         try shop.answer(gh)
         shop.git(["remote", "add", "origin", "git@github.com:coffee/shop.git"])
-        let film = try await Film("review", shop, size: NSSize(width: 1240, height: 775), appearance: .aqua, reviews: ReviewMonitors(make: { source in
+        let film = try await Film("review", shop, size: NSSize(width: 1240, height: 775), reviews: ReviewMonitors(make: { source in
             ReviewMonitor(source, pauses: .init(list: .seconds(5), open: .seconds(5), idle: .seconds(60)), isActive: { true }, connect: { GitHubClient(repositories: source.repositories, environment: gh.environment) })
         })), controller = film.controller
         controller.split.sideItem.isCollapsed = true
@@ -176,7 +176,7 @@ private final class Film {
     private let writer: AVAssetWriter, input: AVAssetWriterInput, adaptor: AVAssetWriterInputPixelBufferAdaptor
     private var count: Int64 = 0, pointer = NSPoint.zero, press: CGFloat = 0, last: CGImage?
 
-    init(_ name: String, _ shop: CoffeeShop, size: NSSize, appearance: NSAppearance.Name = .darkAqua, claude: URL? = nil, reviews: ReviewMonitors = ReviewMonitors()) async throws {
+    init(_ name: String, _ shop: CoffeeShop, size: NSSize, claude: URL? = nil, reviews: ReviewMonitors = ReviewMonitors()) async throws {
         PrivatePasteboard.install()
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApplication.shared.finishLaunching()
@@ -193,8 +193,8 @@ private final class Film {
         window = controller.window!
         keep = [shop, config]
         // Also for the windows that this one opens.
-        NSApplication.shared.appearance = NSAppearance(named: appearance)
-        window.appearance = NSAppearance(named: appearance)
+        NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        window.appearance = NSAppearance(named: .darkAqua)
         window.animationBehavior = .none
         window.setFrame(NSRect(x: 40, y: 40, width: size.width, height: size.height), display: true)
         controller.showWindow(nil)

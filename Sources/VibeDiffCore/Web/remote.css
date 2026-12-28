@@ -4,13 +4,6 @@
   --t1: #b392f0; --t2: #9ecb8f; --t3: #e6b673; --t4: #868995; --t5: #7db4f5; --t6: #6fc3c9; --t7: #d7b1e0; --t8: #e6b673; --t9: #7db4f5; --t10: #d5b778;
   --mono: Menlo, ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", "DejaVu Sans Mono", monospace; --code: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", "Roboto Mono", "DejaVu Sans Mono", monospace;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    --back: #fff; --raised: #f4f4f7; --pressed: #e7e7ed; --line: #e6e6eb; --text: #1d1d24; --soft: #666874; --accent: #c2246a; --fill: #d6377c; --on-fill: #fff; --track: #f8d0e1; --badge: #dcdce4;
-    --asks: #8a6200; --on-asks: #fff; --done: #1c7f4d; --on-done: #fff; --added: #067d17; --removed: #b3261e; --added-row: #e3f4e6; --removed-row: #fbe3e4; --added-mark: #a6e0b3; --removed-mark: #fbbabf; --found: #fbe7a1; --found-here: #f5b83d; --found-row: #f0f0f6;
-    --t1: #6f42c1; --t2: #067415; --t3: #9a5b00; --t4: #707070; --t5: #1a5fb4; --t6: #0b7285; --t7: #871094; --t8: #9a5b00; --t9: #1a5fb4; --t10: #8a5a00;
-  }
-}
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; background: var(--back); color: var(--text); font: 15px/1.35 system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }

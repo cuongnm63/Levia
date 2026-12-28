@@ -55,10 +55,7 @@ struct ScriptTests {
         #expect(controller.scriptButton.name == "dev" && hidden(controller, controller.runButton) == false && controller.stopButton.isEnabled)
         #expect(controller.runButton.toolTip?.hasPrefix("Restart") == true)
         #expect(await waitUntil { String(decoding: run.terminalView?.getBufferAsData() ?? Data(), as: UTF8.self).contains("hello dev") })
-        for (name, isDark) in [(NSAppearance.Name.darkAqua, true), (.aqua, false)] {
-            controller.window?.appearance = NSAppearance(named: name)
-            #expect(await waitUntil { ((run.terminalView?.nativeBackgroundColor.usingColorSpace(.sRGB)?.redComponent ?? 0.5) < 0.5) == isDark })
-        }
+        #expect(run.terminalView?.nativeBackgroundColor == Theme.background)
         // Next to its output: again, and stop.
         #expect(run.runButton.symbol == "arrow.clockwise" && run.stopButton.isEnabled && run.runButton.frame.width == ActionButton.size)
         let before = run.pid

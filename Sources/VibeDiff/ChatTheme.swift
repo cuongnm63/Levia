@@ -1,13 +1,7 @@
 import AppKit
 
-/// Colors and fonts of the chat pane, for light and dark.
+/// Colors and fonts of the chat pane.
 enum ChatTheme {
-    nonisolated private static func dynamic(light: UInt32, dark: UInt32) -> NSColor {
-        NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? rgb(dark) : rgb(light)
-        }
-    }
-
     nonisolated private static func rgb(_ value: UInt32) -> NSColor {
         NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,
                 blue: CGFloat(value & 0xFF) / 255, alpha: 1)
@@ -15,27 +9,27 @@ enum ChatTheme {
 
     static let background = Theme.background
     /// Brighter than code: prose is read in longer stretches.
-    nonisolated static let text = dynamic(light: 0x1F2328, dark: 0xD6D8DD)
-    nonisolated static let strongText = dynamic(light: 0x000000, dark: 0xFFFFFF)
-    nonisolated static let secondaryText = dynamic(light: 0x656D76, dark: 0x9196A0)
+    nonisolated static let text = rgb(0xD6D8DD)
+    nonisolated static let strongText = rgb(0xFFFFFF)
+    nonisolated static let secondaryText = rgb(0x9196A0)
     // Opaque: a translucent fill makes the layer commit rasterize on the CPU, about 50 ms for one bubble.
-    nonisolated static let bubble = dynamic(light: 0xF0F0F4, dark: 0x212228)
-    static let error = dynamic(light: 0xCF222E, dark: 0xE06C75)
-    static let succeeded = dynamic(light: 0x1A7F37, dark: 0x6AAB73)
-    static let cardBackground = dynamic(light: 0xF7F7FA, dark: 0x17181C)
-    static let cardBorder = dynamic(light: 0xDCDCE4, dark: 0x2E3037)
+    nonisolated static let bubble = rgb(0x212228)
+    static let error = rgb(0xE06C75)
+    static let succeeded = rgb(0x6AAB73)
+    static let cardBackground = rgb(0x17181C)
+    static let cardBorder = rgb(0x2E3037)
     static let inputBackground = Theme.raised
     static let separator = Theme.separator
-    nonisolated static let codeBackground = dynamic(light: 0xF5F6F8, dark: 0x15161A)
-    nonisolated static let codeBorder = dynamic(light: 0xDFE2E7, dark: 0x34363C)
+    nonisolated static let codeBackground = rgb(0x15161A)
+    nonisolated static let codeBorder = rgb(0x34363C)
     /// A name or a path within a sentence.
-    nonisolated static let inlineCode = dynamic(light: 0xA8301F, dark: 0xF2A38F)
-    nonisolated static let inlineCodeBackground = dynamic(light: 0xF3F1F0, dark: 0x2B2A2C)
-    nonisolated static let inlineCodeBorder = dynamic(light: 0xE2DEDC, dark: 0x3F3C3E)
-    nonisolated static let added = dynamic(light: 0x1A7F37, dark: 0x7CC386)
-    nonisolated static let removed = dynamic(light: 0xCF222E, dark: 0xEC8089)
-    nonisolated static let link = dynamic(light: 0x0969DA, dark: 0x589DF6)
-    nonisolated static let quoteBar = dynamic(light: 0xD0D7DE, dark: 0x4A4D54)
+    nonisolated static let inlineCode = rgb(0xF2A38F)
+    nonisolated static let inlineCodeBackground = rgb(0x2B2A2C)
+    nonisolated static let inlineCodeBorder = rgb(0x3F3C3E)
+    nonisolated static let added = rgb(0x7CC386)
+    nonisolated static let removed = rgb(0xEC8089)
+    nonisolated static let link = rgb(0x589DF6)
+    nonisolated static let quoteBar = rgb(0x4A4D54)
 
     nonisolated static let bodySize: CGFloat = 14
     nonisolated static let smallSize: CGFloat = 13

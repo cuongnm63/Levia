@@ -179,7 +179,7 @@ final class RemoteProject {
         func number(_ icon: FileIcon) -> JSONValue {
             let number = FileIcons.number(icon), isFolder = if case .folder = icon { true } else { false }
             for one in isFolder ? [number, number + 1] : [number] where known.insert(one).inserted {
-                drawings["\(one)"] = .array([false, true].map { .string(FileIcons.drawing(one, onDark: $0).base64EncodedString()) })
+                drawings["\(one)"] = .string(FileIcons.drawing(one).base64EncodedString())
             }
             return .number(Double(number))
         }

@@ -173,9 +173,9 @@ struct RemoteProjectTests {
         #expect(first.file == .number(Double(file)) && first.folder == FileIcons.number(.folder("src", isOpen: false)))
         // The open folder comes along.
         #expect(Set(first.drawings.keys) == ["\(file)", "\(first.folder)", "\(first.folder + 1)"])
-        guard case .array(let looks)? = first.drawings["\(file)"], case .string(let light) = looks[0] else { throw GitError(message: "No drawing") }
-        let drawing = try #require(Data(base64Encoded: light))
-        #expect(looks.count == 2 && String(decoding: drawing, as: UTF8.self).contains("<svg"))
+        guard case .string(let icon)? = first.drawings["\(file)"] else { throw GitError(message: "No drawing") }
+        let drawing = try #require(Data(base64Encoded: icon))
+        #expect(String(decoding: drawing, as: UTF8.self).contains("<svg"))
         #expect(try ask([first.file, .number(Double(first.folder)), .number(Double(first.folder + 1))]).drawings.isEmpty)
     }
 }

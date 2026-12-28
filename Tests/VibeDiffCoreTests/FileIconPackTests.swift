@@ -20,8 +20,6 @@ struct FileIconPackTests {
     }
 
     @Test func everyIconIsADrawing() {
-        for icon in 0..<pack.count { #expect(String(decoding: pack.drawing(icon, onDark: false), as: UTF8.self).hasSuffix("</svg>"), "\(icon)") }
-        let readme = pack.file("README.md")
-        #expect(pack.drawing(readme, onDark: true) != pack.drawing(readme, onDark: false))
+        for icon in 0..<pack.count { #expect(String(decoding: pack.drawing(icon), as: UTF8.self).hasSuffix("</svg>"), "\(icon)") }
     }
 }

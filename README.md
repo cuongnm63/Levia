@@ -4,13 +4,13 @@ VibeDiff is a small macOS app for people who let [Claude Code](https://www.claud
 
 It changes your project only through what you type in the code and the git actions you choose: such as committing, pulling and pushing, and what is done with branches, commits and stashes. For small corrections you can type in the open file; it has no code completion, language servers or plugins. Leaving those out is what keeps it light: it takes between 35 and 140 MB of memory, and each `claude` its own.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="website/media/window-dark.webp"><img src="website/media/window-light.webp" alt="The changed files at the left, a file with its changes marked in the middle, Claude Code at the right"></picture>
+<img src="website/media/window-dark.webp" alt="The changed files at the left, a file with its changes marked in the middle, Claude Code at the right">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="website/media/read-dark.webp"><img src="website/media/read-light.webp" alt="A click on the mark beside a change shows what was there before"></picture>
+<img src="website/media/read-dark.webp" alt="A click on the mark beside a change shows what was there before">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="website/media/review-dark.webp"><img src="website/media/review-light.webp" alt="A pull request with its description, reviewers, checks and files"></picture>
+<img src="website/media/review-dark.webp" alt="A pull request with its description, reviewers, checks and files">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="website/media/issues-dark.webp"><img src="website/media/issues-light.webp" alt="The issues of Linear with their sub-issues, one of them open, and the chat with its number and title in Claude Code's input"></picture>
+<img src="website/media/issues-dark.webp" alt="The issues of Linear with their sub-issues, one of them open, and the chat with its number and title in Claude Code's input">
 
 These are pictures of the app's real window, on an invented repository, with stand-ins for Claude Code, GitHub and Linear.
 
@@ -71,7 +71,7 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Notifies you when Claude asks something, or is done after 30 seconds or more, unless you are looking at that chat. VibeDiff › Notify When Claude Asks or Is Done turns it off.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
 - Opens your projects on your phone, or in a browser on another computer, through Tailscale, a Cloudflare Tunnel or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. The projects can be searched there and are in the same groups as on the Mac, and code can fill the screen sideways. See [Remote access](#remote-access).
-- Follows the light or dark appearance of macOS. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
+- Is always dark. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
 
 ## Remote access
 

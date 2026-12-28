@@ -48,16 +48,13 @@ enum ReviewLook {
         }
     }
 
-    static let open = dynamic(light: 0x1A7F37, dark: 0x4CB782)
-    static let merged = dynamic(light: 0x7A4FD0, dark: 0x8A7CF0)
-    static let closed = dynamic(light: 0xCF222E, dark: 0xE5534B)
-    static let running = dynamic(light: 0x9A6700, dark: 0xD9A53A)
+    static let open = rgb(0x4CB782)
+    static let merged = rgb(0x8A7CF0)
+    static let closed = rgb(0xE5534B)
+    static let running = rgb(0xD9A53A)
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> NSColor {
-        func rgb(_ value: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
-        }
-        return NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? rgb(dark) : rgb(light) }
+    private static func rgb(_ value: UInt32) -> NSColor {
+        NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
     static func symbol(_ name: String, _ color: NSColor, size: CGFloat, weight: NSFont.Weight = .regular) -> NSImage? {

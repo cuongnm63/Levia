@@ -69,7 +69,7 @@ final class ScriptRun: NSViewController, LocalProcessTerminalViewDelegate {
     }
 
     /// Takes the keyboard while there is no terminal to have it.
-    private final class RunView: TerminalContainerView {
+    private final class RunView: NSView {
         var takesKeyboard: () -> Bool = { false }
         override var acceptsFirstResponder: Bool { takesKeyboard() }
     }
@@ -77,7 +77,6 @@ final class ScriptRun: NSViewController, LocalProcessTerminalViewDelegate {
     override func loadView() {
         let root = RunView()
         root.takesKeyboard = { [weak self] in self?.terminalView == nil }
-        root.onAppearanceChange = { [weak self] in self?.applyColors() }
         host.wantsLayer = true
         statusLabel.font = .systemFont(ofSize: 13)
         statusLabel.textColor = .secondaryLabelColor
@@ -114,10 +113,6 @@ final class ScriptRun: NSViewController, LocalProcessTerminalViewDelegate {
         ])
         view = root
         showState()
-    }
-
-    private func applyColors() {
-        if let terminalView { TerminalViewController.applyColors(to: terminalView, host: host, appearance: view.effectiveAppearance) }
     }
 
     // MARK: Its address
@@ -184,7 +179,7 @@ final class ScriptRun: NSViewController, LocalProcessTerminalViewDelegate {
         let terminal = TerminalViewController.makeTerminal(in: host, delegate: clipboardGuard, folder: plan.folder)
         terminal.processDelegate = self
         terminalView = terminal
-        applyColors()
+        if let terminalView { TerminalViewController.applyColors(to: terminalView, host: host) }
         view.layoutSubtreeIfNeeded()
         state = .running
         // No shell in between: a script's name is an argument, never part of a command.

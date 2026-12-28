@@ -29,11 +29,8 @@ struct TerminalPaddingTests {
         fixture.selectTerminal()
         let controller = fixture.open(command: nil)
         #expect(await waitUntil { controller.terminal.terminalView != nil })
-        for name in [NSAppearance.Name.darkAqua, .aqua] {
-            controller.window?.appearance = NSAppearance(named: name)
-            controller.window?.contentView?.layoutSubtreeIfNeeded()
-            check(controller)
-        }
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        check(controller)
         controller.window?.setContentSize(NSSize(width: 1100, height: 700))
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         check(controller)

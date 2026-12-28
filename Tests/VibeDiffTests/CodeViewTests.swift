@@ -389,20 +389,6 @@ struct CodeViewTests {
         #expect(fixture.codeView.visibleText.contains("a"))
     }
 
-    @Test func themeColorsDifferBetweenLightAndDark() {
-        func value(_ color: NSColor, _ name: NSAppearance.Name) -> [CGFloat] {
-            var result: [CGFloat] = []
-            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
-                let c = color.usingColorSpace(.sRGB)!
-                result = [c.redComponent, c.greenComponent, c.blueComponent]
-            }
-            return result
-        }
-        for color in [Theme.text, Theme.background, Theme.addedRow, Theme.removedRow, Theme.foldRow, Theme.selection, Theme.gutterText] {
-            #expect(value(color, .aqua) != value(color, .darkAqua))
-        }
-    }
-
     @Test func topRowInsideARemovedBlockStaysOnThatRow() {
         let fixture = CodeFixture(width: 800, height: 100)
         let old = TextLines(CodeFixture.lines(0..<300))
