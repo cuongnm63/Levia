@@ -30,10 +30,10 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 
 With the router:
 
-    browser  --TLS-->  router :443  -->  Caddy on the Mac :47443  -->  VibeDiff on 127.0.0.1
+    browser  --TLS-->  router :443  -->  Caddy on the Mac :443  -->  VibeDiff on 127.0.0.1
 
 - VibeDiff asks ip.me for the address every five minutes, sooner when nothing comes through, and sets an A record that lives a minute. First the record, then Caddy: the certificate needs the name.
-- Another port on the Mac than 443, which Tailscale may hold.
+- Port 443 on the Mac as well (chosen by the user): the rule in the router has the same number twice, and some routers cannot do it otherwise. macOS needs no administrator for it. Tailscale holds it only while it serves something.
 - Some routers do not let the Mac reach itself from inside. With a valid certificate on its own port the window then says that it is ready but could not look from outside.
 - Not covered: a provider that shares one address between homes. ip.me then answers, but nothing comes in.
 

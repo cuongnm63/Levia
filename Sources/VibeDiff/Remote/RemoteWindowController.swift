@@ -157,7 +157,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         setUpButton.isEnabled = hub.isComplete
         tokenButton.isEnabled = RemoteTunnel.Place.isName(hub.serverDomain)
         tokenButton.title = hub.hasToken ? "Change Token\u{2026}" : "Set Token\u{2026}"
-        routerNote.stringValue = "In the router, send port 443 (TCP) to \(HomeAddress.current() ?? "this Mac"), port \(RemoteTunnel.directPort). Let it give this Mac always the same address."
+        routerNote.stringValue = "In the router, send port \(RemoteTunnel.directPort) (TCP) to \(HomeAddress.current() ?? "this Mac"), also port \(RemoteTunnel.directPort) there. Let it give this Mac always the same address."
         onSwitch.isEnabled = !isSwitching && (hub.isOn || hub.isComplete)
         for field in [domain, server] { field.isEnabled = !hub.isOn }
     }

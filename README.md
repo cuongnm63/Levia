@@ -101,7 +101,7 @@ Without Tailscale the phone can come straight to the Mac, under a name of your o
 
 1. Choose Your router and domain in the window and fill in the address, such as `vibediff.example.com`.
 2. At Cloudflare, make a token with the template Edit zone DNS, for this domain only, and save it with Set Token…. It is kept in the keychain.
-3. In the router, send port 443 (TCP) to the address and the port that the window shows, and let the router give this Mac always the same address.
+3. In the router, send port 443 (TCP) to the address that the window shows, also port 443 there, and let the router give this Mac always the same address.
 4. Turn the switch on.
 
 VibeDiff asks ip.me for the address of your network every five minutes and changes the record at Cloudflare when it is another one, so no other program has to do that. It changes only the record that it made. Cloudflare answers where the name leads and sees nothing of what you do. Everybody can look up the address of your network by that name and reach the page, which has nothing to type in for a phone that is not paired.

@@ -38,8 +38,8 @@ import Foundation
     static let user = "vibediff"
     /// Where the server listens for us, on its own loopback only.
     static let farPort = 8443
-    /// Where the router has to send port 443. Always the same, because the user writes it down there.
-    public static let directPort: UInt16 = 47443
+    /// Where the router has to send port 443: the same one, because some routers cannot change it on the way. macOS lets every program listen there.
+    public static let directPort: UInt16 = 443
 
     public private(set) var state = State.off { didSet { if state != oldValue { onChange() } } }
     public var onChange: () -> Void = {}
@@ -241,7 +241,7 @@ import Foundation
                 do { workers = [try caddyWorker(caddy, Self.caddyfile(domain, isOpen: true, storage: certificates, tlsPort: Self.directPort, webPort: webPort), environment)] } catch { return state = .failed(error.localizedDescription) }
                 workers.forEach { $0.start() }
             }
-            await check(domain, "Check that the router sends port 443 to port \(Self.directPort) of this Mac.", isDirect: true)
+            await check(domain, "Check that the router sends port \(Self.directPort) to this Mac.", isDirect: true)
         }
     }
 
