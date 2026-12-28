@@ -78,6 +78,7 @@ function take(message) {
   }
   if (message.event === "project") showProject(message.value)
   if (message.event === "screen" && message.tab === tab) draw(message.value)
+  if (message.event === "chat" && message.tab === tab) talk(message.value)
   if (message.event === "closed") { note("The project was closed on the Mac"); showProjects() }
 }
 
@@ -326,6 +327,7 @@ async function enter(next) {
     tab = null
     $("message").value = ""
     $("rows").replaceChildren()
+    clearTalk()
     $("tabs").replaceChildren()
     $("name").textContent = next.split("/").pop()
     clearDiff()
@@ -345,7 +347,7 @@ async function enter(next) {
 
 function go(view) {
   $("project").dataset.view = view
-  if (view === "chat") { fit(); toEnd() }
+  if (view === "chat") { fit(); toEnd(); if (isTalkAtEnd) toLatest() }
 }
 for (const button of document.querySelectorAll("[data-go]")) button.onclick = () => go(button.dataset.go)
 $("leave").onclick = showProjects
@@ -534,31 +536,50 @@ function showTabs() {
   const one = shownTab()
   $("ended").hidden = !one?.problem
   $("ended").firstElementChild.textContent = one?.problem ?? ""
-  $("text").placeholder = one && !one.isChat ? "Type a command" : "Message Claude"
+  if (one) isChat = !!one.isChat
+  showMode()
 }
 
-function select(id) {
+let isChat = true, isRaw = false
+/// A chat is messages; its terminal is only shown when asked for, and keeps its size.
+function showMode() {
+  const isTalk = isChat && !isRaw
+  $("talk").hidden = !isTalk
+  $("screen").hidden = $("keys").hidden = isTalk
+  $("screen").classList.toggle("fixed-size", isChat)
+  $("raw").hidden = !(isChat && isRaw)
+  $("question").hidden = !isTalk || !asked
+  $("stop").hidden = !isTalk || !isBusy
+  $("text").placeholder = !isChat ? "Type a command" : !isTalk || !asked ? "Message Claude" : asked.isFree ? "Answer in your own words" : "Answer the question first"
+}
+
+function select(id, kind = tabs().find(one => one.id === id)?.isChat ?? true) {
   if (id === tab) return
   if (tab) drafts.set(tab, $("text").value)
   tab = id
   $("text").value = drafts.get(id) ?? ""
   grow()
+  isChat = kind
+  isRaw = false
+  clearTalk()
   $("rows").replaceChildren()
   $("cursor").hidden = true
   if (id) attach(id); else ask("detach").catch(() => {})
 }
 
 function attach(id) {
+  showMode()
   const { cols, rows } = measure()
   screen.cols = cols
   screen.height = rows
-  attempt(ask("attach", { tab: id, cols, rows }))
+  attempt(ask("attach", { tab: id, cols, rows, terminal: isRaw }))
 }
 
 $("add").onclick = () => {
-  const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id); $("text").focus() }))
+  const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id, action === "newChat"); $("text").focus() }))
   const choices = [["New Chat", add("newChat")], ["Continue Last Conversation", add("newChat", { continues: true })]]
   if (project?.terminals) choices.push(["New Terminal", add("newTerminal")])
+  if (tab && isChat) choices.push(isRaw ? ["Show This Chat as Messages", () => showRaw(false)] : ["Show Claude Code’s Terminal", () => showRaw(true)])
   choose(choices)
 }
 
@@ -569,6 +590,155 @@ async function closeTab(one) {
   } catch (error) { note(error.message) }
 }
 $("again").onclick = () => attempt(ask("again", { tab }))
+
+// A chat as messages
+
+let items = [], asked = null, isBusy = false, sent = [], isTalkAtEnd = true
+$("talk").onscroll = () => { const box = $("talk"); isTalkAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60 }
+const toLatest = () => { $("talk").scrollTop = $("talk").scrollHeight }
+new ResizeObserver(() => { if (isTalkAtEnd) toLatest() }).observe($("talk"))
+
+function clearTalk() {
+  items = []
+  sent = []
+  asked = null
+  isBusy = false
+  isTalkAtEnd = true
+  $("messages").replaceChildren()
+  $("pending").replaceChildren()
+  $("hint").hidden = true
+  $("working").hidden = true
+}
+
+function showRaw(isOn) {
+  isRaw = isOn
+  clearTalk()
+  $("rows").replaceChildren()
+  screen.lines.clear()
+  attach(tab)
+}
+$("to-terminal").onclick = () => showRaw(true)
+$("to-talk").onclick = () => showRaw(false)
+
+const plain = text => text.replace(/\s+/g, " ").trim()
+
+function talk(next) {
+  const box = $("messages"), wasBusy = isBusy
+  if (next.items) {
+    const open = [...box.children].slice(next.from).map(one => one.querySelector("details")?.open)
+    while (box.children.length > next.from) box.lastChild.remove()
+    items = [...items.slice(0, next.from), ...next.items]
+    next.items.forEach((item, index) => {
+      const row = message(item)
+      if (open[index]) { const details = row.querySelector("details"); if (details) details.open = true }
+      box.append(row)
+    })
+    const said = next.items.filter(item => item.kind === "you").map(item => plain(item.text))
+    sent = sent.filter(one => !said.includes(plain(one.text)))
+  }
+  isBusy = next.isWorking
+  if (wasBusy && !isBusy) sent = []
+  const isNewQuestion = next.question && next.question.number !== asked?.number
+  asked = next.question ?? null
+  showSent()
+  $("working").hidden = !isBusy
+  $("hint").hidden = items.length > 0 || sent.length > 0 || isBusy || !!asked
+  $("hint").textContent = next.isStarting ? "Starting Claude Code" : "Nothing said yet"
+  if (isNewQuestion) showQuestion()
+  showMode()
+  if (isTalkAtEnd || isNewQuestion) toLatest()
+}
+
+function showSent() {
+  $("pending").replaceChildren(...sent.map(one => message({ kind: "you", text: one.text })))
+}
+
+function showQuestion() {
+  const card = $("question")
+  card.querySelector("pre").textContent = asked.text
+  $("answers").replaceChildren(...asked.answers.map(answer => {
+    const button = make("button", "", answer.title)
+    if (answer.detail) button.append(make("span", "", answer.detail))
+    button.onclick = () => reply(answer.number)
+    return button
+  }))
+  card.querySelector("pre").scrollTop = 0
+}
+const reply = answer => attempt(ask("answer", { question: asked.number, answer }))
+$("refuse").onclick = () => reply(null)
+$("stop").onclick = () => tell({ do: "key", text: "\x1b" })
+
+function message(item) {
+  const row = make("div", item.kind)
+  if (item.kind === "you") {
+    row.append(make("p", "", item.text || " "))
+    if (item.images) row.firstChild.append(make("small", "", item.images === 1 ? "1 picture" : `${item.images} pictures`))
+  } else if (item.kind === "note") {
+    row.classList.toggle("bad", !!item.isProblem)
+    row.textContent = item.text
+  } else if (item.kind === "claude") row.append(...item.blocks.map(block))
+  else if (item.kind === "tools") {
+    const details = make("details"), summary = make("summary", "", item.text), list = make("ul")
+    if (item.calls.some(call => call.state === "failed")) summary.classList.add("bad")
+    list.append(...item.calls.map(call => {
+      const line = make("li", call.state)
+      if (!call.path) { line.textContent = call.title; return line }
+      const button = make("button", "", call.title)
+      button.onclick = () => showChange(call.path)
+      line.append(button)
+      return line
+    }))
+    details.append(summary, list)
+    row.append(details)
+  }
+  return row
+}
+
+function showChange(file) {
+  if (![...project.files, ...project.others].some(([one]) => one === file)) return note(`${file} has no changes any more`)
+  shownFile = file
+  showFiles()
+  clearDiff()
+  go("diff")
+  loadDiff()
+}
+
+const styles = [[1, "em"], [2, "strong"], [4, "s"], [8, "code"]]
+function inline(pieces) {
+  return pieces.map(one => {
+    if (typeof one === "string") return one
+    const [text, style, address] = one
+    if (address) {
+      if (!/^(https?|mailto):/i.test(address)) return text
+      const link = make("a", "", text)
+      link.href = address
+      link.target = "_blank"
+      link.rel = "noopener noreferrer"
+      return link
+    }
+    return styles.filter(([bit]) => style & bit).reverse().reduce((inner, [, tag]) => { const outer = make(tag); outer.append(inner); return outer }, text)
+  })
+}
+
+function block(one) {
+  let element
+  if (one.is === "code") { element = make("pre"); element.append(make("code", "", one.text.replace(/\n$/, ""))) }
+  else if (one.is === "rule") element = make("hr")
+  else if (one.is === "table") {
+    element = make("div", "table")
+    const table = make("table"), line = (cells, tag) => { const row = make("tr"); row.append(...cells.map(cell => { const box = make(tag); box.append(...inline(cell)); return box })); return row }
+    table.append(line(one.header, "th"), ...one.rows.map(cells => line(cells, "td")))
+    element.append(table)
+  } else {
+    element = make(one.is === "h" ? "h3" : "p", one.is === "li" ? `item in${Math.min(4, one.depth)}` : "")
+    if (one.is === "li") element.append(make("span", "", one.marker))
+    const text = make("span")
+    text.append(...inline(one.text))
+    element.append(text)
+  }
+  if (one.quote) element.classList.add("quote")
+  return element
+}
 
 // The screen of a terminal
 
@@ -585,7 +755,7 @@ function measure() {
 
 /// A keyboard that covers half of a phone changes nothing: Claude Code would draw everything again for it.
 function fit() {
-  if (!tab || !$("screen").clientWidth) return
+  if (!tab || isChat || !$("screen").clientWidth) return
   const { cols, rows } = measure()
   if (cols === screen.cols && (rows === screen.height || isTouch.matches && rows < screen.height)) return
   screen.cols = cols
@@ -691,13 +861,21 @@ $("composer").onsubmit = async event => {
   if (isSending || !to) return
   if (!text.trim()) return
   isSending = true
-  isAtEnd = true
+  isAtEnd = isTalkAtEnd = true
   try {
     if (await ask("send", { text })) {
       if (tab === to && field.value === text) field.value = ""
       drafts.delete(to)
       grow()
-    } else note("Claude Code did not take the text. Is it asking something? Answer with the keys first.")
+      if (isChat && !isRaw && tab === to) {
+        const one = { text }
+        if (!items.slice(-3).some(item => item.kind === "you" && plain(item.text) === plain(text))) sent.push(one)
+        showSent()
+        toLatest()
+        // Some commands leave nothing in the conversation.
+        setTimeout(() => { if (!isBusy && sent.includes(one)) { sent = sent.filter(other => other !== one); showSent() } }, 8000)
+      }
+    } else note(isRaw ? "Claude Code did not take the text. Is it asking something? Answer with the keys first." : "Claude Code did not take the text. Answer its question first, or look at its terminal with +.")
   } catch (error) { note(error.message) }
   isSending = false
 }

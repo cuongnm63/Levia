@@ -91,12 +91,15 @@
     </header>
     <nav><div id="tabs" role="tablist"></div><button id="add" aria-label="New chat or terminal" aria-haspopup="menu">+</button></nav>
     <div id="screen" tabindex="0" role="log" aria-label="Terminal"><div id="rows"></div><div id="cursor" hidden></div></div>
+    <div id="talk" role="log" aria-label="Conversation" hidden><div id="messages"></div><p id="hint" class="empty" hidden></p><div id="pending"></div><p id="working" hidden><i></i><i></i><i></i><span>Claude is working</span></p></div>
+    <div id="question" role="group" aria-label="Claude asks" hidden><pre></pre><div id="answers"></div><div class="pair"><button id="refuse">Cancel</button><button id="to-terminal">Show Terminal</button></div></div>
+    <div id="raw" hidden><span>Claude Code’s terminal, as wide as on the Mac</span><button id="to-talk">Show Chat</button></div>
     <div id="ended" hidden><span></span><button id="again">Start Again</button></div>
     <footer>
       <div id="keys">
         <button data-text="&#27;">esc</button><button data-text="&#9;">tab</button><button data-text="&#27;[Z">⇧tab</button><button id="ctrl" aria-pressed="false">ctrl</button><button data-key="left" class="only-wide" aria-label="Left">←</button><button data-key="up" aria-label="Up">↑</button><button data-key="down" aria-label="Down">↓</button><button data-key="right" class="only-wide" aria-label="Right">→</button><button data-text="&#13;" aria-label="Return">⏎</button>
       </div>
-      <form id="composer"><textarea id="text" rows="1" placeholder="Message Claude" aria-label="Message"></textarea><button class="send" aria-label="Send">↑</button></form>
+      <form id="composer"><textarea id="text" rows="1" placeholder="Message Claude" aria-label="Message"></textarea><button type="button" id="stop" aria-label="Stop Claude" hidden></button><button class="send" aria-label="Send">↑</button></form>
     </footer>
   </section>
 </div>

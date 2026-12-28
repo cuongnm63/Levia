@@ -1,4 +1,5 @@
 import AppKit
+import VibeDiffCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controllers: [String: ProjectWindowController] = [:]
@@ -50,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Shortcuts.shared.storage = storage
         NSApp.activate()
         remote.startIfOn()
+        Task.detached { ChatRecord.clean() }
         // An open event from Finder or `open -a` arrives around launch; wait for it before showing anything else.
         DispatchQueue.main.async { [self] in Task { await openAgain() } }
     }

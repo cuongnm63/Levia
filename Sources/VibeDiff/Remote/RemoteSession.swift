@@ -20,6 +20,9 @@ final class RemoteSession {
     /// What the user was asked about.
     private var plan: PushPlan?
     private var isSending = false
+    /// What Claude Code asks in the shown chat, with a number that an answer has to name.
+    private var question: (value: ChatQuestion, number: Int)?
+    private var questions = 0
 
     init(_ socket: WebSocket, _ device: RemoteDevice, hub: RemoteHub, isAllowed: @escaping () async -> Bool) {
         (self.socket, self.device, self.hub, self.isAllowed) = (socket, device, hub, isAllowed)
@@ -92,8 +95,13 @@ final class RemoteSession {
             guard hub.allowsTerminals else { throw Problem(text: "Terminals are turned off in VibeDiff on the Mac.") }
             return .string(Self.id(try shown().panel.addTerminal()))
         case "attach":
-            guard let tab = try find(message), let size = size(message) else { throw Problem(text: "It was closed on the Mac.") }
-            attach(tab, size.cols, size.rows)
+            guard let tab = try find(message) else { throw Problem(text: "It was closed on the Mac.") }
+            if let chat = tab as? ClaudeTab {
+                attach(chat, asTerminal: message["terminal"] == .bool(true))
+            } else {
+                guard let size = size(message) else { throw Problem(text: "It was closed on the Mac.") }
+                attach(tab, size.cols, size.rows)
+            }
             return .null
         case "detach":
             leaveTab()
@@ -103,6 +111,9 @@ final class RemoteSession {
             (try find(message) as? TerminalViewController)?.startAgain()
             return .null
         case "close": return try close(message)
+        case "answer":
+            try answerQuestion(message)
+            return .null
         case "send": return .bool(try await submit(message["text"]?.stringValue ?? ""))
         default: throw Problem(text: "This page is older than VibeDiff. Load it again.")
         }
@@ -230,27 +241,100 @@ final class RemoteSession {
     }
 
     private func lend() {
-        guard let view = Self.terminal(of: tab) else { return }
+        // A chat keeps the size it has on the Mac.
+        guard !(tab is ClaudeTab), let view = Self.terminal(of: tab) else { return }
         view.lend(to: ObjectIdentifier(self), cols: size.cols, rows: size.rows)
         lent = view
     }
 
     private func resize(_ cols: Int, _ rows: Int) {
-        guard tab != nil, size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
+        guard tab is TerminalViewController, size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
         size = (cols, rows)
         lend()
         quietLooks = 0
     }
 
-    private func attach(_ tab: NSViewController, _ cols: Int, _ rows: Int) {
+    private func show(_ tab: NSViewController) {
         leaveTab()
         self.tab = tab
-        size = (cols, rows)
         if !tab.isViewLoaded || tab.view.window == nil, tab.view.bounds.width < 100 { tab.view.setFrameSize(NSSize(width: 800, height: 600)) }
-        lend()
-        (tab as? ClaudeTab)?.startUnseen()
-        (tab as? TerminalViewController)?.startUnseen()
         quietLooks = 0
+    }
+
+    private func attach(_ tab: NSViewController, _ cols: Int, _ rows: Int) {
+        show(tab)
+        size = (cols, rows)
+        lend()
+        (tab as? TerminalViewController)?.startUnseen()
+        followScreen(of: tab)
+    }
+
+    private func attach(_ chat: ClaudeTab, asTerminal: Bool) {
+        show(chat)
+        chat.startUnseen()
+        if asTerminal { followScreen(of: chat) } else { followConversation(of: chat) }
+    }
+
+    /// Messages instead of the terminal: the conversation from its file, and a question from the screen.
+    private func followConversation(of chat: ClaudeTab) {
+        screenTask = Task { [weak self, weak chat] in
+            var conversation: ChatConversation?, sent: [JSONValue] = [], last: JSONValue?
+            while !Task.isCancelled {
+                guard let self, let chat, let view = Self.terminal(of: chat) else { return }
+                let record = chat.record, root = view.folder
+                let (next, isNew, screen) = await Self.read(conversation ?? ChatConversation(root: root ?? URL(filePath: "/")), root == nil ? nil : record?.conversation, view)
+                guard !Task.isCancelled else { return }
+                if root != nil { conversation = next }
+                let asked = ChatQuestion(rows: screen)
+                if asked != question?.value {
+                    questions += 1
+                    question = asked.map { ($0, questions) }
+                }
+                let isWorking = chat.isRunning && asked == nil && !next.isInterrupted && (record?.isWorking == true || screen.contains { $0.contains("esc to interrupt") })
+                var state: [String: JSONValue] = ["isWorking": .bool(isWorking), "isStarting": .bool(!chat.isRunning && chat.problem == nil)]
+                if let question { state["question"] = Self.value(question.value, question.number) }
+                if isNew || last != .object(state) {
+                    last = .object(state)
+                    if isNew || sent.isEmpty {
+                        let items = await Self.page(next), same = zip(items, sent).prefix { $0 == $1 }.count
+                        sent = items
+                        (state["from"], state["items"]) = (.number(Double(same)), .array(Array(items[same...])))
+                    }
+                    guard !Task.isCancelled, await send(["event": .string("chat"), "tab": .string(Self.id(chat)), "value": .object(state)]) else { return }
+                    quietLooks = 0
+                } else { quietLooks += 1 }
+                try? await Task.sleep(for: .milliseconds(quietLooks < 100 ? 200 : 600))
+            }
+        }
+    }
+
+    @concurrent private static func read(_ conversation: ChatConversation, _ file: URL?, _ view: TerminalView) async -> (ChatConversation, Bool, [String]) {
+        var conversation = conversation
+        let isNew = conversation.read(file)
+        return (conversation, isNew, view.terminalContentSnapshot(region: .history(maximumScrollbackRows: 0))?.rows.map(\.text) ?? [])
+    }
+
+    @concurrent private static func page(_ conversation: ChatConversation) async -> [JSONValue] { conversation.page() }
+
+    private static func value(_ question: ChatQuestion, _ number: Int) -> JSONValue {
+        .object(["number": .number(Double(number)), "text": .string(question.text.joined(separator: "\n")), "isFree": .bool(question.free != nil),
+                 "answers": .array(question.answers.filter { $0 != question.free }.map { .object(["number": .number(Double($0.number)), "title": .string($0.title), "detail": .string($0.detail)]) })])
+    }
+
+    private static func rows(_ view: TerminalView) -> [String] { view.terminalContentSnapshot(region: .history(maximumScrollbackRows: 0))?.rows.map(\.text) ?? [] }
+
+    /// Only for the question that the page showed, and only while it is still on the screen.
+    private func answerQuestion(_ message: JSONValue) throws {
+        guard let question, message["question"] == .number(Double(question.number)), let view = Self.terminal(of: tab), ChatQuestion(rows: Self.rows(view)) == question.value else {
+            throw Problem(text: "Claude Code asks something else by now.")
+        }
+        quietLooks = 0
+        if message["answer"] == .null { return view.send(txt: "\u{1B}") }
+        guard case .number(let number)? = message["answer"], number < 10, question.value.answers.contains(where: { Double($0.number) == number }) else { throw Problem(text: "Answer this one in the terminal.") }
+        view.send(txt: String(Int(number)))
+    }
+
+    private func followScreen(of tab: NSViewController) {
         screenTask = Task { [weak self, weak tab] in
             var feed = ScreenFeed()
             weak var view = Self.terminal(of: tab)
@@ -285,6 +369,7 @@ final class RemoteSession {
         lent?.takeBack(from: ObjectIdentifier(self))
         lent = nil
         tab = nil
+        question = nil
     }
 
     /// Terminals were turned off.
@@ -328,6 +413,12 @@ final class RemoteSession {
             view.send(txt: text.replacing("\n", with: "\r") + "\r")
             return true
         }
+        if let asked = ChatQuestion(rows: Self.rows(view)) {
+            // Its keys would answer it.
+            guard let free = asked.free, free.number < 10 else { return false }
+            view.send(txt: String(free.number))
+            try await Task.sleep(for: .milliseconds(250))
+        }
         let last = text.filter { !$0.isWhitespace }.suffix(8), before = Self.screen(view), pasted = "[Pastedtext"
         let counts = (before.ranges(of: last).count, before.ranges(of: pasted).count)
         let isBracketed = view.terminalInputStateSnapshot()?.bracketedPasteMode == true
@@ -351,6 +442,6 @@ final class RemoteSession {
 
     /// Without spaces and line breaks, which depend on the width.
     private static func screen(_ view: ProjectTerminalView) -> String {
-        view.visibleRowsText(0..<view.terminalDimensions.rows).joined().filter { !$0.isWhitespace && $0 != "\u{2502}" }
+        rows(view).joined().filter { !$0.isWhitespace && $0 != "\u{2502}" }
     }
 }

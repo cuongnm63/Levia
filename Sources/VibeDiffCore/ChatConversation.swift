@@ -1,0 +1,293 @@
+import Foundation
+
+/// A conversation as a page shows it, read from Claude Code's own file while it grows. The format of that file is
+/// internal to Claude Code: what cannot be read is skipped.
+public struct ChatConversation: Sendable {
+    public enum Part: Equatable, Sendable {
+        case you(String, images: Int), claude([JSONValue]), tool(Tool), note(String, isProblem: Bool)
+    }
+
+    public struct Tool: Equatable, Sendable {
+        enum Kind: Hashable { case command, edit, read, search, fetch, other }
+        let id: String, kind: Kind, title: String, path: String?
+    }
+
+    /// Only the end of a long conversation is read, and only its last parts are shown.
+    static let area = 4_000_000, limit = 400
+
+    private struct Entry { let parent: String?, message: String?, parts: [Part], isInterruption: Bool }
+
+    private let root: URL
+    private var file: URL?
+    private var offset: UInt64 = 0
+    private var rest = Data()
+    private var isCut = false
+    private var entries: [String: Entry] = [:]
+    /// Of one answer, in their order: calls made at once hang beside each other, not below.
+    private var answers: [String: [String]] = [:]
+    private var leaf: String?
+    private var results: [String: Bool] = [:]
+
+    public init(root: URL) { self.root = root }
+
+    /// True when there is something new. A conversation can move to another file, as after `/clear`.
+    public mutating func read(_ next: URL?) -> Bool {
+        var isNew = false
+        if next != file {
+            self = ChatConversation(root: root)
+            file = next
+            isNew = true
+        }
+        guard let file, let handle = try? FileHandle(forReadingFrom: file) else { return isNew }
+        defer { try? handle.close() }
+        guard let end = try? handle.seekToEnd(), end != offset else { return isNew }
+        if end < offset {
+            self = ChatConversation(root: root)
+            self.file = file
+        }
+        if offset == 0, end > UInt64(Self.area) {
+            offset = end - UInt64(Self.area)
+            isCut = true
+        }
+        let isMiddle = isCut && entries.isEmpty && rest.isEmpty
+        guard (try? handle.seek(toOffset: offset)) != nil, let data = try? handle.read(upToCount: Int(end - offset)) else { return isNew }
+        offset += UInt64(data.count)
+        rest.append(data)
+        var lines = rest.split(separator: 0x0A, omittingEmptySubsequences: false)
+        rest = Data(lines.popLast() ?? Data())
+        if isMiddle, !lines.isEmpty { lines.removeFirst() }
+        lines.forEach { add(Data($0)) }
+        return true
+    }
+
+    // MARK: Lines
+
+    private mutating func add(_ line: Data) {
+        guard !line.isEmpty, let value = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let type = value["type"] as? String else { return }
+        if type == "last-prompt" {
+            if let given = value["leafUuid"] as? String, entries[given] != nil { leaf = given }
+            return
+        }
+        guard let id = value["uuid"] as? String else { return }
+        let parent = value["parentUuid"] as? String ?? value["logicalParentUuid"] as? String
+        let isAside = value["isSidechain"] as? Bool == true
+        let isHidden = isAside || value["isMeta"] as? Bool == true || value["isCompactSummary"] as? Bool == true
+        let message = value["message"] as? [String: Any], content = message?["content"]
+        var parts: [Part] = [], isInterruption = false, isAnswerOfTool = false
+        switch type {
+        case "user":
+            let blocks = content as? [[String: Any]] ?? (content as? String).map { [["type": "text", "text": $0]] } ?? []
+            for block in blocks where block["type"] as? String == "tool_result" {
+                isAnswerOfTool = true
+                if let call = block["tool_use_id"] as? String { results[call] = block["is_error"] as? Bool != true }
+            }
+            guard !isHidden else { break }
+            let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: "\n")
+            isInterruption = text.hasPrefix("[Request interrupted by user")
+            parts = isInterruption ? [.note("Interrupted", isProblem: false)] : Self.typed(text, images: blocks.count { $0["type"] as? String == "image" })
+        case "assistant":
+            guard !isHidden else { break }
+            let blocks = content as? [[String: Any]] ?? []
+            if value["isApiErrorMessage"] as? Bool == true {
+                parts = [.note(blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"), isProblem: true)]
+            } else if message?["model"] as? String != "<synthetic>" { parts = blocks.compactMap(part) }
+        case "attachment":
+            // What was typed while Claude was working.
+            guard !isHidden, let given = value["attachment"] as? [String: Any], given["type"] as? String == "queued_command" else { break }
+            let blocks = given["prompt"] as? [[String: Any]] ?? []
+            parts = Self.typed(given["prompt"] as? String ?? blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"), images: blocks.count { $0["type"] as? String == "image" })
+        case "system":
+            if value["subtype"] as? String == "compact_boundary" { parts = [.note("The conversation was compacted", isProblem: false)] }
+        default: break
+        }
+        let answer = type == "assistant" ? message?["id"] as? String : nil
+        entries[id] = Entry(parent: parent, message: answer, parts: parts, isInterruption: isInterruption)
+        if let answer { answers[answer, default: []].append(id) }
+        guard !isAside, ["user", "assistant", "attachment", "system"].contains(type) else { return }
+        // The results of calls made at once come one by one, each below its own call.
+        if isAnswerOfTool, let leaf, leaf != parent, entries[leaf]?.message != nil, entries[leaf]?.message == parent.flatMap({ entries[$0]?.message }) { return }
+        leaf = id
+    }
+
+    private func part(_ block: [String: Any]) -> Part? {
+        switch block["type"] as? String {
+        case "text":
+            guard let text = block["text"] as? String, text.contains(where: { !$0.isWhitespace }) else { return nil }
+            return .claude(Self.blocks(text))
+        case "tool_use":
+            guard let id = block["id"] as? String, let name = block["name"] as? String else { return nil }
+            return .tool(tool(id, name, block["input"] as? [String: Any] ?? [:]))
+        default: return nil
+        }
+    }
+
+    /// What the person typed, without what Claude Code puts around it.
+    static func typed(_ given: String, images: Int) -> [Part] {
+        func inside(_ name: String) -> String? {
+            guard let open = given.range(of: "<\(name)>"), let close = given.range(of: "</\(name)>", range: open.upperBound..<given.endIndex) else { return nil }
+            return given[open.upperBound..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let name = inside("command-name") {
+            return [.you([name.hasPrefix("/") ? name : "/" + name, inside("command-args") ?? ""].filter { !$0.isEmpty }.joined(separator: " "), images: 0)]
+        }
+        if let command = inside("bash-input") { return [.you("! " + command, images: 0)] }
+        if let output = inside("local-command-stdout") ?? inside("bash-stdout") {
+            let clean = output.replacing(/\u{1B}\[[0-9;]*m/, with: "")
+            return clean.isEmpty ? [] : [.note(String(clean.prefix(2_000)), isProblem: false)]
+        }
+        if ["<task-notification>", "<local-command", "<bash-"].contains(where: given.hasPrefix) { return [] }
+        let text = given.replacing(/<(system-reminder|ide_[a-z_]+)>[\s\S]*?<\/\1>/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty && images == 0 ? [] : [.you(text, images: images)]
+    }
+
+    private func tool(_ id: String, _ name: String, _ input: [String: Any]) -> Tool {
+        func text(_ key: String) -> String { input[key] as? String ?? "" }
+        func line(_ text: String) -> String {
+            let first = text.trimmingCharacters(in: .whitespacesAndNewlines).prefix { !$0.isNewline }
+            return first.count > 120 ? first.prefix(120) + "\u{2026}" : String(first)
+        }
+        func made(_ kind: Tool.Kind, _ title: String, _ path: String? = nil) -> Tool { Tool(id: id, kind: kind, title: title, path: path) }
+        func file(_ kind: Tool.Kind, _ verb: String, _ key: String) -> Tool {
+            let path = inProject(text(key))
+            return made(kind, "\(verb) \(path ?? text(key))", kind == .edit ? path : nil)
+        }
+        switch name {
+        case "Bash":
+            let description = line(text("description"))
+            return made(.command, description.isEmpty ? line(text("command")) : description)
+        case "Edit", "MultiEdit": return file(.edit, "Edit", "file_path")
+        case "Write": return file(.edit, "Write", "file_path")
+        case "NotebookEdit": return file(.edit, "Edit", "notebook_path")
+        case "Read": return file(.read, "Read", "file_path")
+        case "Grep": return made(.search, "Search \u{201C}\(line(text("pattern")))\u{201D}")
+        case "Glob": return made(.search, "Find \u{201C}\(line(text("pattern")))\u{201D}")
+        case "WebSearch": return made(.search, "Search the web: \(line(text("query")))")
+        case "WebFetch": return made(.fetch, "Fetch \(URL(string: text("url"))?.host() ?? line(text("url")))")
+        case "Task", "Agent": return made(.other, "Agent: \(line(text("description")))")
+        case "ExitPlanMode": return made(.other, "Plan")
+        case "TodoWrite", "TaskCreate", "TaskUpdate": return made(.other, "Update the tasks")
+        case "AskUserQuestion":
+            let first = (input["questions"] as? [[String: Any]])?.first?["question"] as? String
+            return made(.other, "Question: \(line(first ?? ""))")
+        default:
+            guard name.hasPrefix("mcp__") else { return made(.other, name) }
+            let words = name.dropFirst(5).split(separator: "__", maxSplits: 1).map { $0.replacing(/^claude_ai_|^plugin_/, with: "").split { "_-".contains($0) }.joined(separator: " ") }
+            return made(.other, words.joined(separator: ": "))
+        }
+    }
+
+    private func inProject(_ path: String) -> String? {
+        for base in Set([root.path(percentEncoded: false), root.resolvingSymlinksInPath().path(percentEncoded: false)]) {
+            let folder = base.hasSuffix("/") ? base : base + "/"
+            if path.hasPrefix(folder), path.count > folder.count { return String(path.dropFirst(folder.count)) }
+        }
+        return nil
+    }
+
+    // MARK: The page
+
+    /// The way back from the newest message, so an answer that was taken back is not in it.
+    private var shown: (parts: [Part], isWhole: Bool, isInterrupted: Bool) {
+        var newest: [Part] = [], next = leaf, seen = Set<String>(), done = Set<String>(), isInterrupted: Bool?, isWhole = !isCut
+        while let id = next, seen.insert(id).inserted {
+            guard let entry = entries[id] else {
+                isWhole = false
+                break
+            }
+            next = entry.parent
+            if isInterrupted == nil, !entry.parts.isEmpty { isInterrupted = entry.isInterruption }
+            if let message = entry.message {
+                guard done.insert(message).inserted else { continue }
+                for id in (answers[message] ?? []).reversed() { newest += (entries[id]?.parts ?? []).reversed() }
+            } else { newest += entry.parts.reversed() }
+            if newest.count >= Self.limit {
+                isWhole = isWhole && next == nil
+                break
+            }
+        }
+        return (newest.reversed(), isWhole, isInterrupted ?? false)
+    }
+
+    public var isInterrupted: Bool { shown.isInterrupted }
+
+    /// One value for a message, a note, or the calls between two of them.
+    public func page() -> [JSONValue] {
+        let shown = shown
+        var items: [JSONValue] = [], calls: [Tool] = []
+        func finish() {
+            guard !calls.isEmpty else { return }
+            let each = calls.map { call -> JSONValue in
+                var value: [String: JSONValue] = ["title": .string(call.title), "state": .string(results[call.id].map { $0 ? "done" : "failed" } ?? "open")]
+                if let path = call.path { value["path"] = .string(path) }
+                return .object(value)
+            }
+            items.append(.object(["kind": .string("tools"), "text": .string(Self.summary(calls)), "calls": .array(each)]))
+            calls = []
+        }
+        if !shown.isWhole { items.append(.object(["kind": .string("note"), "text": .string("Older messages are only shown on the Mac")])) }
+        for part in shown.parts {
+            if case .tool(let call) = part {
+                calls.append(call)
+                continue
+            }
+            finish()
+            switch part {
+            case .you(let text, let images): items.append(.object(["kind": .string("you"), "text": .string(text), "images": .number(Double(images))]))
+            case .claude(let blocks): items.append(.object(["kind": .string("claude"), "blocks": .array(blocks)]))
+            case .note(let text, let isProblem): items.append(.object(["kind": .string("note"), "text": .string(text), "isProblem": .bool(isProblem)]))
+            case .tool: break
+            }
+        }
+        finish()
+        return items
+    }
+
+    /// "Ran 3 commands, edited 2 files", in the order they came first.
+    static func summary(_ calls: [Tool]) -> String {
+        if calls.count == 1 { return calls[0].title }
+        var order: [Tool.Kind] = [], members: [Tool.Kind: [Tool]] = [:]
+        for call in calls {
+            if members[call.kind] == nil { order.append(call.kind) }
+            members[call.kind, default: []].append(call)
+        }
+        let text = order.map { kind -> String in
+            let calls = members[kind] ?? [], files = Set(calls.map(\.title)).count
+            let (verb, count, noun) = switch kind {
+            case .command: ("ran", calls.count, "command")
+            case .edit: ("edited", files, "file")
+            case .read: ("read", files, "file")
+            case .search: ("searched", calls.count, "time")
+            case .fetch: ("fetched", calls.count, "page")
+            case .other: ("used", calls.count, "tool")
+            }
+            return "\(verb) \(count) \(noun)\(count == 1 ? "" : "s")"
+        }.joined(separator: ", ")
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// Markdown in the pieces that a page can show as text alone.
+    static func blocks(_ markdown: String) -> [JSONValue] {
+        func inline(_ all: [MarkdownDocument.Inline]) -> JSONValue {
+            .array(all.map { piece in
+                switch piece {
+                case .text(let text, let style): style.isEmpty ? .string(text) : .array([.string(text), .number(Double(style.rawValue))])
+                case .link(let text, let url): .array([.string(text), .number(0), .string(url)])
+                case .lineBreak: .string("\n")
+                }
+            })
+        }
+        return MarkdownDocument(markdown: markdown).blocks.map { block in
+            var value: [String: JSONValue] = [:]
+            switch block.kind {
+            case .paragraph: value = ["is": .string("p"), "text": inline(block.inlines)]
+            case .heading(let level): value = ["is": .string("h"), "level": .number(Double(level)), "text": inline(block.inlines)]
+            case .listItem(let depth, let marker): value = ["is": .string("li"), "depth": .number(Double(depth)), "marker": .string(marker), "text": inline(block.inlines)]
+            case .code(_, let text): value = ["is": .string("code"), "text": .string(text)]
+            case .table(let header, let rows): value = ["is": .string("table"), "header": .array(header.map(inline)), "rows": .array(rows.map { .array($0.map(inline)) })]
+            case .rule: value = ["is": .string("rule")]
+            }
+            if block.quoteDepth > 0 { value["quote"] = .number(Double(block.quoteDepth)) }
+            return .object(value)
+        }
+    }
+}

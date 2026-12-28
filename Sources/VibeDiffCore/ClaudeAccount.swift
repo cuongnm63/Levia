@@ -55,7 +55,7 @@ extension ClaudeLaunch {
     /// The same start with another login; nil leaves everything as the shell has it.
     public func using(_ account: ClaudeAccount?) -> ClaudeLaunch {
         guard let account else { return self }
-        return ClaudeLaunch(executable: executable, folder: folder, environment: account.environment(from: environment), session: session)
+        return ClaudeLaunch(executable: executable, folder: folder, environment: account.environment(from: environment), session: session, record: record)
     }
 
     /// nil when Claude Code does not answer.

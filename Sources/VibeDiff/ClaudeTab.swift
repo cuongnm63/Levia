@@ -25,6 +25,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     private var isReady = false
     private(set) var isRunning = false
     private(set) var problem: String?
+    /// What its hooks say, for the page of a phone.
+    private(set) var record: ChatRecord?
     /// What Claude Code calls the conversation, in the terminal's title.
     private(set) var conversationTitle = ""
 
@@ -135,6 +137,9 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
                 let launch = launch.using(account)
                 (terminalView as? ProjectTerminalView)?.folder = launch.folder
                 isReady = false
+                record?.end()
+                record = launch.record
+                record?.begin()
                 terminalView.setProcessOutputHandler(Self.firstOutputHandler { [weak self] in self?.becameReady() })
                 // The login environment comes without a terminal; the user's own CLAUDE_CODE_* settings stay.
                 var environment = launch.environment
@@ -212,6 +217,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     /// Releases the terminal; the caller hangs up Claude Code with the teardown, and escalates for what survives.
     func shutdown() -> [ProcessTeardown] {
         isShutDown = true
+        record?.end()
         guard let terminalView else { return [] }
         var teardowns: [ProcessTeardown] = []
         if let process = terminalView.process, process.running, process.shellPid > 1 {

@@ -9,12 +9,11 @@ public struct ClaudeLaunch: Equatable, Sendable {
 
     public let executable: URL, folder: URL, environment: [String: String]
     public var session: Session
+    /// Where its hooks write; without one it gets none.
+    public var record: ChatRecord?
 
     public var arguments: [String] {
-        switch session {
-        case .new: []
-        case .continueLast: ["--continue"]
-        }
+        (session == .continueLast ? ["--continue"] : []) + (record?.arguments ?? [])
     }
 
     /// Login environment (cached per app run, loaded again after a .notFound), repository root from GitClient, else folder,
@@ -26,7 +25,11 @@ public struct ClaudeLaunch: Equatable, Sendable {
             let result = ClaudeLaunch.prepare(folder: root, session: session, environment: environment,
                                               claudePath: UserDefaults.standard.string(forKey: "ClaudePath"))
             if case .failure(.notFound) = result { LoginEnvironmentCache.forget() }
-            return result
+            return result.map { launch in
+                var launch = launch
+                launch.record = ChatRecord(in: ChatRecord.base)
+                return launch
+            }
         }
     }
 
