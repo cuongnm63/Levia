@@ -1,13 +1,13 @@
 :root {
   --back: #191a1c; --raised: #26282c; --pressed: #34373c; --line: #2d3034; --text: #e3e5e9; --soft: #9297a0; --accent: #8cb0ff; --on-accent: #10182b;
-  --added: #73bd79; --removed: #e88f89; --added-row: #1f3527; --removed-row: #3d2529; --added-mark: #2c6a45; --removed-mark: #7b3440;
+  --added: #73bd79; --removed: #e88f89; --added-row: #1f3527; --removed-row: #3d2529; --added-mark: #2c6a45; --removed-mark: #7b3440; --found: #6b5a1e; --found-here: #f0c674; --found-row: #2f3036;
   --t1: #cf8e6d; --t2: #6cad75; --t3: #2caeba; --t4: #8e929a; --t5: #56a8f5; --t6: #b9bcd1; --t7: #c77dbb; --t8: #c77dbb; --t9: #d5b778; --t10: #bababa;
   --mono: Menlo, ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", "DejaVu Sans Mono", monospace;
 }
 @media (prefers-color-scheme: light) {
   :root {
     --back: #fff; --raised: #f0f1f4; --pressed: #e0e3e8; --line: #e6e8ec; --text: #1f2328; --soft: #6a7078; --accent: #2f65d9; --on-accent: #fff;
-    --added: #067d17; --removed: #b23247; --added-row: #e3f4e6; --removed-row: #fbe3e4; --added-mark: #a6e0b3; --removed-mark: #fbbabf;
+    --added: #067d17; --removed: #b23247; --added-row: #e3f4e6; --removed-row: #fbe3e4; --added-mark: #a6e0b3; --removed-mark: #fbbabf; --found: #fbe7a1; --found-here: #f5b83d; --found-row: #eef1f8;
     --t1: #0033b3; --t2: #067415; --t3: #1750eb; --t4: #707070; --t5: #00627a; --t6: #1f2328; --t7: #871094; --t8: #871094; --t9: #0033b3; --t10: #174ad4;
   }
 }
@@ -170,3 +170,11 @@ summary { cursor: pointer; } .facts-list { border: 1px solid var(--line); border
 }
 @media (hover: hover) { button:hover { background: var(--pressed); } button.main:hover { background: var(--accent); filter: brightness(1.08); } button.quiet:hover, nav button:hover, .back:hover, .all:hover, #switch:hover, button.path:hover { background: none; } #tree button:hover { background: var(--raised); } .list li > button:hover { background: var(--raised); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Finding */
+#find-options { padding-top: 0; } .chips [aria-pressed=true] { background: var(--accent); color: var(--on-accent); } #find-place { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .match { border: 0; } .list .match button { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0; padding: 7px 14px 7px 0; min-height: 34px; align-items: baseline; font: 13px/20px var(--mono); } .match button > span { color: var(--soft); text-align: right; padding-right: 10px; } .match code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.match mark { background: var(--found); } .look-for { flex: none; padding: 0 11px; } .look-for .icon { width: 18px; height: 18px; display: block; }
+.look-bar { display: flex; align-items: center; gap: 6px; padding: 2px 4px 8px 12px; } .look-bar[hidden] { display: none; } .look-bar input { flex: 1; min-width: 0; min-height: 42px; padding-top: 0; padding-bottom: 0; } .look-bar button { flex: none; min-height: 42px; padding: 0 12px; } .look-bar .count { font-size: 13px; color: var(--soft); min-width: 34px; text-align: center; }
+.rows .here { background: var(--found-row); }
+::highlight(found) { background-color: var(--found); } ::highlight(found-here) { background-color: var(--found-here); color: #000; }

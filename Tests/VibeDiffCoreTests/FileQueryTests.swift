@@ -32,7 +32,6 @@ struct FileQueryTests {
         #expect(try await find("src/cart").contains("Src/Cart/"))
         #expect(try await find("cart/").prefix(2) == ["Src/Cart/", "Đơn/cart/"])
         #expect(try await find("src itm") == ["Src/Cart/items/"])
-        #expect(try await tree.files(matching: try #require(FileQuery("cart")), onlyFolders: true, limit: 50) == ["Src/Cart/", "Đơn/cart/"])
         #expect(try await find("don") == ["Đơn/", "Đơn/cart/c.ts"])
         #expect(try await find("cart:3").allSatisfy { !$0.hasSuffix("/") })
     }

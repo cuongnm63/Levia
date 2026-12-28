@@ -541,6 +541,7 @@ function changePlace(path, of, action, values, siblings) {
     change = { path, of, action, values, siblings }
     isWhole = false
     showPath("diff", path)
+    endLookFor("diff")
     $("diff-count").textContent = ""
     $("diff-rows").replaceChildren()
     $("diff-empty").hidden = true
@@ -576,6 +577,7 @@ async function loadDiff(isAgain = false) {
   const place = $("diff-scroll").scrollTop
   $("diff-rows").replaceChildren(...diff.rows.map(diffRow), ...moreRows(diff.more))
   $("diff-scroll").scrollTop = isAgain ? place : 0
+  lookFor("diff", true)
 }
 const moreRows = count => count ? [make("p", "empty", `${count} more lines are only shown on the Mac`)] : []
 
@@ -585,14 +587,20 @@ function diffRow([kind, number, runs]) {
     button.onclick = () => { isWhole = true; loadDiff(true) }
     return button
   }
-  const row = make("div", kind), code = make("code")
+  const row = make("div", kind)
+  row.append(make("span", "", String(number)), codeOf(runs))
+  return row
+}
+
+/// The parts of a line, colored.
+function codeOf(runs) {
+  const code = make("code")
   for (const run of runs) {
     if (typeof run === "string") { code.append(run); continue }
     const [text, look, isMarked] = run
     code.append(make(isMarked ? "mark" : "span", look ? `t${look}` : "", text))
   }
-  row.append(make("span", "", String(number)), code)
-  return row
+  return code
 }
 
 $("next").onclick = () => {

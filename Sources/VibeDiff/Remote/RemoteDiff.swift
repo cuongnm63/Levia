@@ -19,7 +19,7 @@ nonisolated enum RemoteDiff {
                     mark = isOld ? inlineChanges(old: text, new: diff.new[pair])?.old : inlineChanges(old: diff.old[pair], new: text)?.new
                 }
                 let kind = row.isChange ? isOld ? "r" : "a" : "c"
-                return .array([.string(kind), .number(Double(line + 1)), .array(runs(text, (isOld ? old : new).spans(line), mark))])
+                return .array([.string(kind), .number(Double(line + 1)), .array(runs(text, (isOld ? old : new).spans(line), mark.map { [$0] } ?? []))])
             }
         }
         return .object([
@@ -31,7 +31,14 @@ nonisolated enum RemoteDiff {
     /// A whole file as it is.
     static func file(_ text: TextLines, path: String) -> [String: JSONValue] {
         let colors = Colors(text, path: path, isNeeded: true), count = min(text.count, mostRows)
-        return ["rows": .array((0..<count).map { .array([.string("c"), .number(Double($0 + 1)), .array(runs(text[$0], colors.spans($0), nil))]) }), "more": .number(Double(text.count - count))]
+        return ["rows": .array((0..<count).map { .array([.string("c"), .number(Double($0 + 1)), .array(runs(text[$0], colors.spans($0), []))]) }), "more": .number(Double(text.count - count))]
+    }
+
+    /// A line that a search found, without the space before it.
+    static func match(_ match: SearchMatch, _ query: SearchQuery) -> JSONValue {
+        let text = String(match.text.drop { $0.isWhitespace })
+        let marks = query.ranges(in: text).map { NSRange($0, in: text) }.map { $0.location..<($0.location + $0.length) }
+        return .array([.number(Double(match.line)), .array(runs(text[...], ExcerptColors.spans(ofLine: text, path: match.path), marks))])
     }
 
     /// The colors of one side, read a hundred lines at a time.
@@ -57,13 +64,13 @@ nonisolated enum RemoteDiff {
         }
     }
 
-    /// A text alone, or with the kind of the word and whether it is what changed.
-    private static func runs(_ line: Substring, _ spans: [TokenSpan], _ mark: Range<Int>?) -> [JSONValue] {
+    /// A text alone, or with the kind of the word and whether it is marked: what changed, or what was searched for.
+    private static func runs(_ line: Substring, _ spans: [TokenSpan], _ marks: [Range<Int>]) -> [JSONValue] {
         let text = Array(line.utf16.prefix(longestLine))
         var kinds = [UInt8](repeating: 0, count: text.count)
         for span in spans where !span.kind.isPlain { for index in span.utf16Range.clamped(to: 0..<text.count) { kinds[index] = span.kind.rawValue } }
         var runs: [JSONValue] = [], start = 0
-        func look(_ index: Int) -> (UInt8, Bool) { (kinds[index], mark?.contains(index) == true) }
+        func look(_ index: Int) -> (UInt8, Bool) { (kinds[index], marks.contains { $0.contains(index) }) }
         while start < text.count {
             let (kind, isMarked) = look(start)
             var end = start + 1

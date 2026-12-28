@@ -31,14 +31,35 @@ struct RemoteProjectTests {
         #expect(list(folders[""]).contains(.array([.string("src"), .bool(true), .string("\u{2022}")])))
         #expect(folders["src/menu"] == .array([.array([.string("a.ts"), .bool(false), .string("M")])]))
 
-        #expect(try await project.work("find", object(["text": .string("menu"), "kind": .string("folders")])) == .array([.string("src/menu/")]))
-        #expect(try await project.work("find", object(["text": .string("a.ts"), "kind": .string("files")])) == .array([.string("src/menu/a.ts")]))
+        #expect(try await project.work("find", object(["text": .string("menu")])) == .array([.string("src/menu/"), .string("src/menu/a.ts")]))
+        #expect(try await project.work("find", object(["text": .string("a.ts")])) == .array([.string("src/menu/a.ts")]))
 
         let file = try #require(try await project.work("file", object(["path": .string("src/menu/a.ts")])))
         #expect(list(file["rows"]).count > 2 && file["blocks"] == nil)
         await #expect(throws: RemoteProblem.self) { _ = try await project.work("file", object(["path": .string("../outside")])) }
         await #expect(throws: RemoteProblem.self) { _ = try await project.work("file", object(["path": .string(".git/config")])) }
         #expect(try await project.work("unheard of", .object([:])) == nil)
+    }
+
+    @Test func textIsFoundInAllFilesOrInOneFolder() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.write("docs/guide.md", "  Hot tea\nteapot\n")
+        fixture.write("src/tea.ts", "const tea = 1\n")
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        let (_, project, _) = await open(fixture)
+        defer { project.end() }
+        func files(_ more: [String: JSONValue]) async throws -> [JSONValue] { list(try await project.work("search", object(["text": .string("tea")].merging(more) { $1 }))?["files"]) }
+
+        let all = try await files([:])
+        #expect(all.map { list($0).first } == [.string("docs/guide.md"), .string("src/tea.ts")])
+        #expect(all.first == .array([.string("docs/guide.md"), .array([
+            .array([.number(1), .array([.string("Hot "), .array([.string("tea"), .number(0), .bool(true)])])]),
+            .array([.number(2), .array([.array([.string("tea"), .number(0), .bool(true)]), .string("pot")])]),
+        ])]))
+        #expect(try await files(["folder": .string("src")]).count == 1)
+        #expect(list(list(try await files(["wholeWords": .bool(true)]).first).last).count == 1)
+        #expect(try await project.work("search", object(["text": .string(" ")]))?["files"] == .array([]))
     }
 
     @Test func theLogOpensOnlyWhatItListed() async throws {

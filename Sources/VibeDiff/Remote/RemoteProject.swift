@@ -35,6 +35,7 @@ final class RemoteProject {
     }
     private(set) var look = Look()
     private var lookTask: Task<Void, Never>?
+    private var searching: Task<JSONValue, any Error>?
     private var told: [String: JSONValue] = [:]
     /// Grows with every change in a monitor.
     private var news = 0
@@ -56,6 +57,7 @@ final class RemoteProject {
 
     func end() {
         lookTask?.cancel()
+        searching?.cancel()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         reviews?.forget(self)
@@ -71,6 +73,7 @@ final class RemoteProject {
             return .null
         case "folders": return try await folders(message)
         case "find": return try await find(message)
+        case "search": return try await search(message)
         case "file": return try await file(message["path"]?.stringValue ?? "")
         case "log": return try await log(message)
         case "commitFiles": return try await files(ofCommit: message)
@@ -141,7 +144,30 @@ final class RemoteProject {
 
     private func find(_ message: JSONValue) async throws -> JSONValue {
         guard let query = FileQuery(message["text"]?.stringValue ?? "") else { return .array([]) }
-        return .list(try await files().files(matching: query, onlyFolders: message["kind"] == .string("folders"), limit: 60), JSONValue.string)
+        return .list(try await files().files(matching: query, folders: true, limit: 60), JSONValue.string)
+    }
+
+    /// As Find in Files on the Mac. A new search ends the one before.
+    private func search(_ message: JSONValue) async throws -> JSONValue {
+        let model = try model, text = message["text"]?.stringValue ?? "", limit = 200
+        var options = SearchOptions()
+        options.matchesCase = message["matchesCase"] == .bool(true)
+        options.wholeWords = message["wholeWords"] == .bool(true)
+        options.isRegex = message["isRegex"] == .bool(true)
+        options.folder = message["folder"]?.stringValue ?? ""
+        searching?.cancel()
+        guard let query = SearchQuery(text, options: options) else { return .object(["files": .array([]), "hasMore": .bool(false)]) }
+        let task = Task.detached { [options] in
+            let found = try await model.search(text, options: options, limit: limit + 1), shown = found.prefix(limit)
+            var files: [(path: String, lines: [JSONValue])] = []
+            for match in shown {
+                if files.last?.path != match.path { files.append((match.path, [])) }
+                files[files.count - 1].lines.append(RemoteDiff.match(match, query))
+            }
+            return JSONValue.object(["files": .list(files) { .array([.string($0.path), .array($0.lines)]) }, "hasMore": .bool(found.count > limit)])
+        }
+        searching = task
+        return try await task.value
     }
 
     private func file(_ path: String) async throws -> JSONValue {

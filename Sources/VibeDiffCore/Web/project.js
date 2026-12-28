@@ -97,6 +97,7 @@ function forgetParts() {
   tree.shown = null
   tree.isOld = true
   endFind()
+  options.folder = ""
   for (const id of ["tree", "commits"]) $(id).replaceChildren()
   for (const id of ["pulls", "issues", "scripts"]) $(id).querySelector(".scroll").replaceChildren(make("p", "empty", "Loading"))
   $("states").replaceChildren()
@@ -175,7 +176,9 @@ function beginFind(kind) {
   $("finders").hidden = true
   $("finder").hidden = false
   $("find").value = ""
-  $("find").placeholder = kind === "folders" ? "Name of a folder" : "Name of a file"
+  $("find").placeholder = kind === "text" ? "Text in all files" : "Name of a file or folder"
+  $("find-options").hidden = kind !== "text"
+  showPlace()
   $("find").setAttribute("aria-label", $("find").placeholder)
   $("find").focus()
   showFound([])
@@ -184,7 +187,7 @@ function endFind() {
   finding = null
   findNumber++
   $("finders").hidden = false
-  $("finder").hidden = $("found").hidden = true
+  $("finder").hidden = $("found").hidden = $("find-options").hidden = true
   $("tree").hidden = false
 }
 function showFound(paths) {
@@ -193,8 +196,38 @@ function showFound(paths) {
   $("tree").hidden = hasText
   $("found").replaceChildren(...paths.map(one => {
     const parts = one.replace(/\/$/, "").split("/"), name = parts.pop(), target = one.replace(/\/$/, "")
-    return line(name, parts.join("/"), null, () => finding === "folders" ? (endFind(), attempt(reveal(target, true))) : openFile(target, "code"), icon(finding === "folders" ? "folder" : "file", finding === "folders" ? "folder" : ""))
-  }), ...(hasText && !paths.length ? [make("li", "empty", finding === "folders" ? "No such folder" : "No such file")] : []))
+    const isFolder = one.endsWith("/"), at = Number(/:(\d+)$/.exec($("find").value.trim())?.[1]) || null
+    return line(name, parts.join("/"), null, () => isFolder ? (endFind(), attempt(reveal(target, true))) : openFile(target, "code", at), icon(isFolder ? "folder" : "file", isFolder ? "folder" : ""))
+  }), ...(hasText && !paths.length ? [make("li", "empty", "No such file or folder")] : []))
+}
+
+/// How Find in Files searches, kept until the next project.
+const options = { matchesCase: false, wholeWords: false, isRegex: false, folder: "" }
+for (const button of document.querySelectorAll("[data-option]")) button.onclick = () => { options[button.dataset.option] = !options[button.dataset.option]; showPlace(); $("find").oninput() }
+function showPlace() {
+  for (const button of document.querySelectorAll("[data-option]")) button.setAttribute("aria-pressed", options[button.dataset.option])
+  $("find-place").textContent = options.folder ? `In ${options.folder}` : "In Project"
+  $("find-place").setAttribute("aria-pressed", !!options.folder)
+}
+$("find-place").onclick = () => {
+  const folders = [...tree.folders].flatMap(([folder, entries]) => entries.filter(([, isFolder]) => isFolder).map(([name]) => folder ? `${folder}/${name}` : name)).sort()
+  const choice = (title, folder) => [title, () => { options.folder = folder; showPlace(); $("find").oninput() }]
+  choose([["Search in"], choice("Whole Project", ""), ...folders.slice(0, 200).map(one => choice(one, one))])
+}
+
+function showLines({ files, hasMore }) {
+  const lines = files.reduce((sum, [, some]) => sum + some.length, 0)
+  $("found").hidden = false
+  $("tree").hidden = true
+  $("found").replaceChildren(make("li", "hint", lines ? `${hasMore ? "The first " : ""}${count(lines, "line")} in ${count(files.length, "file")}` : "Not found"), ...files.flatMap(([file, some]) => [
+    fileLine(file, null, () => openFile(file, "code")),
+    ...some.map(([number, runs]) => {
+      const row = make("li", "match"), button = press("", "", () => openFile(file, "code", number))
+      button.append(make("span", "", String(number)), codeOf(runs))
+      row.append(button)
+      return row
+    }),
+  ]))
 }
 let findTimer = 0
 $("find").oninput = () => {
@@ -203,25 +236,30 @@ $("find").oninput = () => {
   if (!text) return showFound([])
   findTimer = setTimeout(async () => {
     try {
-      const found = await ask("find", { text, kind: finding })
-      if (number === findNumber) showFound(found)
-    } catch (error) { note(error.message) }
-  }, 120)
+      const found = await (finding === "text" ? ask("search", { text, ...options }) : ask("find", { text }))
+      if (number !== findNumber) return
+      $("code-scroll").scrollTop = 0
+      if (finding === "text") showLines(found); else showFound(found)
+    } catch (error) { if (number === findNumber) $("found").replaceChildren(make("li", "empty", error.message)) }
+  }, finding === "text" ? 250 : 120)
 }
-$("finder").onsubmit = event => { event.preventDefault(); $("found").querySelector("button")?.click(); $("find").blur() }
+$("finder").onsubmit = event => { event.preventDefault(); if (finding !== "text") $("found").querySelector("button")?.click(); $("find").blur() }
 $("find-file").onclick = () => beginFind("files")
-$("find-folder").onclick = () => beginFind("folders")
+$("find-text").onclick = () => beginFind("text")
 $("find-end").onclick = endFind
 
 // One file
 
-let file = null, fileNumber = 0, isRead = true
+let file = null, fileLineNumber = null, fileNumber = 0, isRead = true
 
-function openFile(target, after) {
+/// `at`: a line to begin with, from 1.
+function openFile(target, after, at = null) {
   if (isWide.matches && !after) goToArea("code")
   const place = { view: "file", key: `file ${target}`, path: target }
   place.fill = () => {
     file = target
+    fileLineNumber = at
+    endLookFor("file")
     showPath("file", target)
     $("file-rows").replaceChildren()
     $("file-text").hidden = $("file-look").hidden = $("file-empty").hidden = true
@@ -247,16 +285,97 @@ async function loadFile() {
   $("file-look").hidden = !value.blocks
   $("file-text").replaceChildren(...(value.blocks ?? []).map(block))
   showLook()
+  if (!fileLineNumber) return
+  const row = $("file-rows").children[fileLineNumber - 1]
+  if (!row || value.more && fileLineNumber > value.rows.length) return note(`Line ${fileLineNumber} is only shown on the Mac`)
+  row.classList.add("here")
+  row.scrollIntoView({ block: "center" })
 }
 function showLook() {
-  const reads = isRead && !$("file-look").hidden
+  const reads = isRead && !fileLineNumber && !$("file-look").hidden
   $("file-text").hidden = !reads
   $("file-rows").hidden = reads
   $("file-look").textContent = reads ? "Show Code" : "Read"
 }
-$("file-look").onclick = () => { isRead = !isRead; showLook() }
+$("file-look").onclick = () => { isRead = $("file-text").hidden; fileLineNumber = null; endLookFor("file"); showLook() }
 $("file-ask").onclick = () => toClaude(mention(file))
 $("file-changes").onclick = () => openChange(file, "file")
+
+// Text in the file or diff on screen, as Find in File on the Mac
+
+const lookFors = {}
+for (const name of ["file", "diff"]) {
+  const bar = make("form", "look-bar"), field = make("input"), state = make("span", "count"), one = { bar, field, state, ranges: [], at: 0 }
+  Object.assign(field, { type: "search", placeholder: "Find in this file", autocomplete: "off", spellcheck: false, enterKeyHint: "search", oninput: () => lookFor(name) })
+  field.setAttribute("autocapitalize", "off")
+  field.setAttribute("aria-label", field.placeholder)
+  const step = (title, label, by) => { const button = press(title, "", () => stepTo(name, one.at + by)); button.type = "button"; button.setAttribute("aria-label", label); return button }
+  const end = press("Done", "quiet", () => endLookFor(name))
+  end.type = "button"
+  bar.append(field, state, step("↑", "Previous match", -1), step("↓", "Next match", 1), end)
+  bar.onsubmit = event => { event.preventDefault(); stepTo(name, one.at + 1) }
+  bar.hidden = true
+  $(name).querySelector("header").after(bar)
+  $(name).querySelector(".look-for").onclick = () => {
+    if (!bar.hidden) return endLookFor(name)
+    // Only the code can be searched, not the Markdown as it reads.
+    if (name === "file" && !$("file-text").hidden) $("file-look").click()
+    bar.hidden = false
+    field.focus()
+    field.select()
+    lookFor(name)
+  }
+  lookFors[name] = one
+}
+
+function endLookFor(name) {
+  const one = lookFors[name]
+  one.bar.hidden = true
+  one.ranges = []
+  paintFound(one)
+}
+
+/// Also after the text changed: `isAgain` keeps the place.
+function lookFor(name, isAgain = false) {
+  const one = lookFors[name], text = one.field.value
+  if (one.bar.hidden) return
+  one.ranges = []
+  if (text.trim()) {
+    // Case counts only with a capital letter, as on the Mac.
+    const pattern = new RegExp(text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"), text === text.toLowerCase() ? "giu" : "gu")
+    for (const code of $(`${name}-rows`).querySelectorAll("code")) {
+      for (const match of code.textContent.matchAll(pattern)) one.ranges.push(rangeIn(code, match.index, match.index + match[0].length))
+      if (one.ranges.length >= 2000) break
+    }
+  }
+  stepTo(name, isAgain ? one.at : 0, isAgain)
+}
+
+function rangeIn(code, start, end) {
+  const range = document.createRange(), walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT)
+  let before = 0, hasStart = false
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const after = before + node.length
+    if (!hasStart && start < after) { range.setStart(node, start - before); hasStart = true }
+    if (end <= after) { range.setEnd(node, end - before); break }
+    before = after
+  }
+  return range
+}
+
+function stepTo(name, at, isQuiet = false) {
+  const one = lookFors[name], many = one.ranges.length
+  one.at = many ? (at + many) % many : 0
+  one.state.textContent = many ? `${one.at + 1}/${many}` : one.field.value.trim() ? "0" : ""
+  paintFound(one)
+  if (many && !isQuiet) one.ranges[one.at].startContainer.parentElement.closest("code").parentElement.scrollIntoView({ block: "center" })
+}
+
+function paintFound({ ranges, at }) {
+  if (!globalThis.Highlight) return
+  CSS.highlights.set("found", new Highlight(...ranges))
+  CSS.highlights.set("found-here", new Highlight(...ranges.slice(at, at + 1)))
+}
 
 // More
 

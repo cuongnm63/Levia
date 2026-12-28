@@ -55,7 +55,7 @@
   <div class="scroll"><ul id="open-projects" class="list"></ul><h2 id="recent-title" hidden>Recent</h2><ul id="recent-projects" class="list"></ul></div>
 </main>
 
-<svg width="0" height="0" hidden><symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol><symbol id="i-changes" viewBox="0 0 24 24"><path d="M12 4v10M7 9h10M7 19h10"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4.5 4v-4H4z"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol><symbol id="i-branch" viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="8.5" r="2.3"/><path d="M7 8v8M17 11c0 3.5-4 4-8 5"/></symbol><symbol id="i-pull" viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="18.5" r="2.3"/><path d="M7 8v8M17 16V9q0-3.5-3.5-3.5H12M14.5 3L12 5.5 14.5 8"/></symbol><symbol id="i-issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/></symbol><symbol id="i-script" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 19h8"/></symbol><symbol id="i-log" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6.5l2 2.5H21V19H3z"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4.5 4.5V21H6zM14 3v5h4.5"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol></svg>
+<svg width="0" height="0" hidden><symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol><symbol id="i-changes" viewBox="0 0 24 24"><path d="M12 4v10M7 9h10M7 19h10"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4.5 4v-4H4z"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol><symbol id="i-branch" viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="8.5" r="2.3"/><path d="M7 8v8M17 11c0 3.5-4 4-8 5"/></symbol><symbol id="i-pull" viewBox="0 0 24 24"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="18.5" r="2.3"/><path d="M7 8v8M17 16V9q0-3.5-3.5-3.5H12M14.5 3L12 5.5 14.5 8"/></symbol><symbol id="i-issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/></symbol><symbol id="i-script" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 19h8"/></symbol><symbol id="i-log" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6.5l2 2.5H21V19H3z"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4.5 4.5V21H6zM14 3v5h4.5"/></symbol><symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 11h6M4 16h5"/><circle cx="15.5" cy="14.5" r="4"/><path d="M18.5 17.5l3 3"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol></svg>
 
 <div id="project" hidden>
   <header id="top">
@@ -64,9 +64,10 @@
   </header>
 
   <section id="code" class="list-view" aria-label="Code" hidden>
-    <div id="finders"><button id="find-file"><svg class="icon" aria-hidden="true"><use href="#i-find"/></svg>Find File</button><button id="find-folder"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Find Folder</button></div>
+    <div id="finders"><button id="find-file"><svg class="icon" aria-hidden="true"><use href="#i-find"/></svg>Find File</button><button id="find-text"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>Find in Files</button></div>
     <form id="finder" role="search" hidden><input id="find" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" id="find-end" class="quiet">Cancel</button></form>
-    <div class="scroll"><ul id="found" class="list" hidden></ul><ul id="tree"></ul><p id="tree-empty" class="empty" hidden></p></div>
+    <div id="find-options" class="chips" hidden><button data-option="matchesCase" aria-label="Match case">Aa</button><button data-option="wholeWords" aria-label="Whole words">W</button><button data-option="isRegex" aria-label="Regular expression">.*</button><button id="find-place"></button></div>
+    <div class="scroll" id="code-scroll"><ul id="found" class="list" hidden></ul><ul id="tree"></ul><p id="tree-empty" class="empty" hidden></p></div>
   </section>
 
   <section id="changes" class="list-view" aria-label="Changes" hidden>
@@ -90,12 +91,12 @@
 
   <section id="nothing" class="detail-view" hidden><p class="empty">Choose something on the left to see it here</p></section>
   <section id="file" class="detail-view" aria-label="File" hidden>
-    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="file-name"></strong><span id="file-place"></span></div><button id="file-look" class="chip" hidden></button></header>
+    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="file-name"></strong><span id="file-place"></span></div><button id="file-look" class="chip" hidden></button><button class="chip look-for" aria-label="Find in this file"><svg class="icon" aria-hidden="true"><use href="#i-find"/></svg></button></header>
     <div class="scroll" id="file-scroll"><p id="file-empty" class="empty" hidden></p><div id="file-text" class="claude" hidden></div><div id="file-rows" class="rows"></div></div>
     <footer class="pair"><button id="file-ask">Ask Claude</button><button id="file-changes">Show Changes</button></footer>
   </section>
   <section id="diff" class="detail-view" aria-label="Diff" hidden>
-    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="diff-name"></strong><span id="diff-place"></span></div><span id="diff-count" class="count"></span></header>
+    <header><button class="back" aria-label="Back"></button><div class="title"><strong id="diff-name"></strong><span id="diff-place"></span></div><span id="diff-count" class="count"></span><button class="chip look-for" aria-label="Find in this file"><svg class="icon" aria-hidden="true"><use href="#i-find"/></svg></button></header>
     <div class="scroll" id="diff-scroll"><p id="diff-empty" class="empty" hidden></p><div id="diff-rows" class="rows"></div></div>
     <footer class="pair"><button id="ask">Ask Claude</button><button id="next" class="main">Next File</button></footer>
   </section>

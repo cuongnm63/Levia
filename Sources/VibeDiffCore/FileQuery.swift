@@ -61,12 +61,12 @@ public struct FileQuery: Sendable {
 
 extension FileTree {
     /// The best first: each word at the start of the name, in the name, in the path, or with its letters scattered over the name.
-    /// With `folders`, also those, each ended by a slash; with `onlyFolders`, nothing else.
-    @concurrent public func files(matching query: FileQuery, folders: Bool = false, onlyFolders: Bool = false, limit: Int) async -> [String] {
+    /// With `folders`, also those, each ended by a slash.
+    @concurrent public func files(matching query: FileQuery, folders: Bool = false, limit: Int) async -> [String] {
         // `depth`: for a folder, which slash in the path of its first file ends it.
         var found: [(score: Int, length: Int, index: Int, depth: Int)] = []
         var folded: [UInt8] = [], before: [UInt8] = []
-        let findsFolders = (folders || onlyFolders) && query.line == nil
+        let findsFolders = folders && query.line == nil
         for index in 0..<count {
             if index % 4_096 == 0, Task.isCancelled { return [] }
             withPath(index) { path in
@@ -88,7 +88,6 @@ extension FileTree {
                 }
                 before = folded
             }
-            if onlyFolders { continue }
             let name = (folded.lastIndex(of: 0x2F) ?? -1) + 1
             var score = 0
             for key in query.keys {
