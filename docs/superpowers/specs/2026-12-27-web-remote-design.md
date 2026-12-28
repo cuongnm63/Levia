@@ -15,8 +15,9 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 1. **The server ends the encryption** (a reverse proxy there). Least work on the Mac, but whoever takes over the server reads the password and everything after it.
 2. **The Mac ends the encryption; the server only passes bytes on.** Chosen. The certificate's key never leaves the Mac, and the server needs no program besides `sshd` and systemd.
 3. **A VPN of the user's own (WireGuard).** Safest, but every device needs a program.
-4. **Tailscale**, which is 3 without the work. Chosen by the user on 2026-12-28, before the server was tried: no server, no domain and no Caddy to look after. It is the way the window offers first; the server stays as the other one.
-5. **The router at home and a domain** (asked for by the user on 2026-12-28, who has a domain at Cloudflare and got a public address from the provider). No server and no third party in the way. The user named ddclient; VibeDiff does its part itself, because it is two requests and one program less to set up.
+4. **Tailscale**, which is 3 without the work. Chosen by the user on 2026-12-28, before the server was tried: no server, no domain and no Caddy to look after. It is the way the window offers first; the server stays as another one.
+5. **The router at home and a domain.** Built and taken out again on 2026-12-28: the user's router forwards a port only with its firewall off.
+6. **A Cloudflare Tunnel** (chosen by the user on 2026-12-28, who has a domain there). No program on the phone and nothing open at home, but Cloudflare ends the encryption, as in 1. The user knows.
 
 ## The way of a request
 
@@ -28,14 +29,13 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 - Tailscale can say who asks (`Tailscale-User-Login`), but any program on this Mac can send the same header to our port. It is not used.
 - What stays: Tailscale hands out the keys of the devices and could add one of its own; it would not be paired.
 
-With the router:
+With a Cloudflare Tunnel:
 
-    browser  --TLS-->  router :443  -->  Caddy on the Mac :443  -->  VibeDiff on 127.0.0.1
+    browser  --TLS-->  Cloudflare  <--cloudflared on the Mac--  -->  VibeDiff on 127.0.0.1:47820
 
-- VibeDiff asks ip.me for the address every five minutes, sooner when nothing comes through, and sets an A record that lives a minute. First the record, then Caddy: the certificate needs the name.
-- Port 443 on the Mac as well (chosen by the user): the rule in the router has the same number twice, and some routers cannot do it otherwise. macOS needs no administrator for it. Tailscale holds it only while it serves something.
-- Some routers do not let the Mac reach itself from inside. With a valid certificate on its own port the window then says that it is ready but could not look from outside.
-- Not covered: a provider that shares one address between homes. ip.me then answers, but nothing comes in.
+- The user makes the tunnel and its route at Cloudflare; VibeDiff gets only the token that runs it. A token for the API could do it all, but also more than that.
+- `cloudflared` runs as long as remote access is on, with a home of its own, so that other tunnels of the user stay out of it.
+- The pairing and the signatures stay as they are. They keep strangers out, not Cloudflare itself.
 
 With a server:
 

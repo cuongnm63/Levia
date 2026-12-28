@@ -4,13 +4,11 @@ import VibeDiffCore
 /// Lets a browser in: who may log in, the page and its connections, and the way to them.
 final class RemoteHub {
     static let sessionCookie = "__Host-vibediff"
-    static let port: UInt16 = 47820
 
-    enum Way: String, CaseIterable { case tailscale, direct, server }
+    enum Way: String, CaseIterable { case tailscale, cloudflare, server }
 
     private let storage: KeyValueStorage
-    private let cloudflareToken: KeychainToken
-    private let curl: URL
+    private let tunnelToken: KeychainToken
     let login: RemoteLogin
     let tunnel: RemoteTunnel
     private var server: WebServer?
@@ -31,10 +29,9 @@ final class RemoteHub {
     var onRequest: (RemoteLogin.Request) -> Void = { _ in }
 
     init(storage: KeyValueStorage, tunnel: RemoteTunnel = RemoteTunnel(folder: .applicationSupportDirectory.appending(path: "VibeDiff/remote")),
-         cloudflareToken: KeychainToken = KeychainToken(name: "VibeDiff Cloudflare"), curl: URL = URL(fileURLWithPath: "/usr/bin/curl")) {
+         tunnelToken: KeychainToken = KeychainToken(name: "VibeDiff Cloudflare Tunnel")) {
         self.storage = storage
-        self.cloudflareToken = cloudflareToken
-        self.curl = curl
+        self.tunnelToken = tunnelToken
         let state = (storage.read(Self.loginKey) as? Data).flatMap { try? PropertyListDecoder().decode(RemoteLoginState.self, from: $0) } ?? RemoteLoginState()
         hasPIN = state.hasPIN
         let keeper = Keeper(storage)
@@ -44,10 +41,7 @@ final class RemoteHub {
         }
         self.tunnel = tunnel
         tunnel.onChange = { [weak self] in self?.onChange() }
-        tunnel.pointHere = { [cloudflareToken, curl] domain in
-            let client = CloudflareClient(token: await cloudflareToken.read() ?? "", executable: curl)
-            try await client.point(domain, to: try await client.publicAddress())
-        }
+        tunnel.cloudflareToken = { await tunnelToken.read() }
         Task { [weak self, login] in
             await login.observe(request: { request in Task { @MainActor in self?.onRequest(request) } }, end: { ids in Task { @MainActor in self?.end(ids) } })
         }
@@ -96,12 +90,12 @@ final class RemoteHub {
 
     /// Known after `lookForToken`: the keychain is not read before this way was chosen.
     private(set) var hasToken = false
-    func lookForToken() async { hasToken = await cloudflareToken.read() != nil }
+    func lookForToken() async { hasToken = await tunnelToken.read() != nil }
 
-    /// Only a token that reaches the domain is kept.
-    func saveToken(_ token: String) async throws {
-        try await CloudflareClient(token: token, executable: curl).check(serverDomain)
-        try await cloudflareToken.write(token)
+    /// `text`: the token, or the command around it.
+    func saveToken(_ text: String) async throws {
+        guard let token = RemoteTunnel.tunnelToken(in: text) else { throw GitError(message: "This is no token of a tunnel. It is long and begins with eyJ.") }
+        do { try await tunnelToken.write(token) } catch { throw GitError(message: "The token could not be saved in the keychain.") }
         await lookForToken()
         onChange()
     }
@@ -110,11 +104,11 @@ final class RemoteHub {
     private var chosenWay: RemoteTunnel.Way? {
         switch way {
         case .tailscale: .tailscale
-        case .direct: RemoteTunnel.Place.isName(serverDomain) ? .direct(domain: serverDomain) : nil
+        case .cloudflare: RemoteTunnel.Place.isName(serverDomain) ? .cloudflare(domain: serverDomain) : nil
         case .server: RemoteTunnel.Place(domain: serverDomain, server: serverName).map(RemoteTunnel.Way.server)
         }
     }
-    var isComplete: Bool { chosenWay != nil && (way != .direct || hasToken) }
+    var isComplete: Bool { chosenWay != nil && (way != .cloudflare || hasToken) }
 
     func setPIN(_ digits: String?) async {
         await login.setPIN(digits)
@@ -157,7 +151,7 @@ final class RemoteHub {
     func listen() async throws {
         let handler: WebServer.Handler = { [weak self] in await self?.answer($0) ?? .response(WebResponse(503)) }
         do {
-            let first = try WebServer(port: Self.port, handler: handler)
+            let first = try WebServer(port: RemoteTunnel.pagePort, handler: handler)
             webPort = try await first.start()
             server = first
         } catch {
@@ -205,6 +199,8 @@ final class RemoteHub {
     func answer(_ request: WebRequest) async -> WebServer.Answer {
         // Another name that leads here can be a page that tries to reach this Mac.
         guard let host = request.headers["host"]?.lowercased(), !host.isEmpty, let origin = origins[host] else { return .response(WebResponse(421)) }
+        // Cloudflare also takes what is not encrypted.
+        if request.headers["x-forwarded-proto"] == "http" { return .response(WebResponse(301, headers: [("Location", origin + "/")])) }
         let isOurs = request.headers["origin"] == origin
         switch (request.method, request.path) {
         case ("GET", "/api/mark"): return .response(WebResponse(200, Data(tunnel.mark.utf8)))

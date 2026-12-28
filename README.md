@@ -69,7 +69,7 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Uses the Claude Code that is installed, so a new chat always has its latest version; a chat that is open keeps the one it began with.
 - Continues the last conversation of the project (File › Continue Last Conversation, which starts `claude --continue`), or any earlier one with Claude Code's `/resume`.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
-- Opens your projects on your phone, or in a browser on another computer, through Tailscale, your own domain or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. See [Remote access](#remote-access).
+- Opens your projects on your phone, or in a browser on another computer, through Tailscale, a Cloudflare Tunnel or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. See [Remote access](#remote-access).
 - Follows the light or dark appearance of macOS. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
 
 ## Remote access
@@ -95,16 +95,17 @@ A paired phone can do almost as much as somebody at the Mac. Terminals and scrip
 
 The Mac has to be awake. VibeDiff keeps it from falling asleep by itself, but not when its lid closes.
 
-### Through your router and domain
+### Through a Cloudflare Tunnel
 
-Without Tailscale the phone can come straight to the Mac, under a name of your own. You need a domain at Cloudflare, a router whose outside address is the one that [ip.me](https://ip.me) shows (some providers share one address between many homes; ask yours for a public one), and [Caddy](https://caddyserver.com) on the Mac (`brew install caddy`).
+With a domain at Cloudflare the phone needs no program: `cloudflared` on the Mac keeps a connection to Cloudflare open, and nothing is opened in your router.
 
-1. Choose Your router and domain in the window and fill in the address, such as `vibediff.example.com`.
-2. At Cloudflare, make a token with the template Edit zone DNS, for this domain only, and save it with Set Token…. It is kept in the keychain.
-3. In the router, send port 443 (TCP) to the address that the window shows, also port 443 there, and let the router give this Mac always the same address.
-4. Turn the switch on.
+1. Install it: `brew install cloudflared`.
+2. Choose Cloudflare Tunnel in the window, fill in the address, such as `vibediff.example.com`, and click Open Cloudflare.
+3. Make a tunnel there and copy its token into Set Token…. The install command that Cloudflare shows is not needed; VibeDiff runs the tunnel while remote access is on.
+4. In the tunnel, add a route: a published application with the address and the service `http://127.0.0.1:47820`.
+5. Turn the switch on.
 
-VibeDiff asks ip.me for the address of your network every five minutes and changes the record at Cloudflare when it is another one, so no other program has to do that. It changes only the record that it made. Cloudflare answers where the name leads and sees nothing of what you do. Everybody can look up the address of your network by that name and reach the page, which has nothing to type in for a phone that is not paired.
+Cloudflare ends the encryption and starts it again, so it could read what passes, and change it. Everybody can open the page, but a phone that is not paired finds nothing to type in. The token is kept in the keychain; whoever has it can take the place of your Mac at that address.
 
 ### Through a server of your own
 

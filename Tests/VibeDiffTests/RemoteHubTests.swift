@@ -24,6 +24,8 @@ struct RemoteHubTests {
         #expect(await status(hub, "GET / HTTP/1.1\nHost: diff.example.com") == 200)
         #expect(await status(hub, "GET / HTTP/1.1\nHost: evil.example") == 421)
         #expect(await status(hub, "GET / HTTP/1.1") == 421)
+        #expect(await status(hub, "GET / HTTP/1.1\nHost: diff.example.com\nX-Forwarded-Proto: http") == 301)
+        #expect(await status(hub, "GET / HTTP/1.1\nHost: diff.example.com\nX-Forwarded-Proto: https") == 200)
         #expect(await status(hub, "GET /api/session HTTP/1.1\nHost: diff.example.com") == 401)
         #expect(await status(hub, "GET /api/socket HTTP/1.1\n" + own) == 401)
         #expect(await status(hub, "GET /api/socket HTTP/1.1\nHost: diff.example.com\nOrigin: https://evil.example") == 403)
@@ -42,15 +44,14 @@ struct RemoteHubTests {
         #expect(!hub.isOn && hub.problem != nil && hub.webPort == 0)
     }
 
-    @Test func theRouterNeedsAnAddressAndAToken() async {
+    @Test func aTunnelNeedsAnAddressAndAToken() async {
         let hub = hub()
-        hub.way = .direct
+        hub.way = .cloudflare
         #expect(!hub.isComplete)
         hub.setPlace(domain: "diff.example.com", server: "")
-        // No keychain here: the token was not looked for.
+        // Not looked for, so that no test reads the keychain.
         #expect(!hub.isComplete && !hub.hasToken && hub.domain == "diff.example.com")
-        hub.way = .server
-        #expect(!hub.isComplete)
+        await #expect(throws: GitError.self) { try await hub.saveToken("eyJ-not-a-token") }
     }
 
     @Test func withTailscaleNoOtherNameCounts() async {

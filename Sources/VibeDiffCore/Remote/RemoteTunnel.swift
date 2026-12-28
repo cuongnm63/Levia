@@ -1,6 +1,6 @@
 import Foundation
 
-/// The way from a phone to this Mac: Tailscale, the router at home, or a server of the user's with `ssh`, which lets it listen for us. For the last two Caddy has the certificate.
+/// The way from a phone to this Mac: Tailscale, a tunnel of Cloudflare, or a server of the user's with `ssh`, which lets it listen for us, and Caddy, which has the certificate.
 @MainActor public final class RemoteTunnel {
     public struct Place: Equatable, Sendable {
         /// What the browser opens.
@@ -24,12 +24,10 @@ import Foundation
         public static func isName(_ text: String) -> Bool { text.wholeMatch(of: /([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]/) != nil }
     }
 
-    public enum Way: Equatable, Sendable { case tailscale, direct(domain: String), server(Place) }
+    public enum Way: Equatable, Sendable { case tailscale, cloudflare(domain: String), server(Place) }
 
     public enum State: Equatable, Sendable {
         case off, connecting, connected
-        /// This Mac is ready, but cannot reach itself from outside: some routers do not allow that from inside.
-        case unseen
         /// It goes on trying.
         case failed(String)
     }
@@ -38,8 +36,9 @@ import Foundation
     static let user = "vibediff"
     /// Where the server listens for us, on its own loopback only.
     static let farPort = 8443
-    /// Where the router has to send port 443: the same one, because some routers cannot change it on the way. macOS lets every program listen there.
-    public static let directPort: UInt16 = 443
+    /// Where the page is, if nothing else is there. The user writes it down at Cloudflare: never change it.
+    public static let pagePort: UInt16 = 47820
+    public static let pageAddress = "http://127.0.0.1:\(pagePort)"
 
     public private(set) var state = State.off { didSet { if state != oldValue { onChange() } } }
     public var onChange: () -> Void = {}
@@ -52,12 +51,10 @@ import Foundation
     private var way: Way?
     private var failures = 0
     /// Whether this Mac answers there; replaced in tests.
-    var reaches: (_ host: String, _ mark: String) async -> Bool = { await RemoteTunnel.answers($0, mark: $1) }
-    /// The same past the router; it still needs the right certificate.
-    var reachesHere: (_ host: String, _ mark: String) async -> Bool = { await RemoteTunnel.answers($0, mark: $1, more: ["--connect-to", "::127.0.0.1:\(RemoteTunnel.directPort)"]) }
-    /// Makes the name lead to this network.
-    public var pointHere: (_ domain: String) async throws -> Void = { _ in }
-    var findCaddy: () async -> URL? = RemoteTunnel.caddy
+    var reaches: (_ host: String, _ mark: String) async -> Bool = RemoteTunnel.answers
+    /// What lets `cloudflared` be the end of the user's tunnel.
+    public var cloudflareToken: () async -> String? = { nil }
+    var findCloudflared: () async -> URL? = RemoteTunnel.cloudflared
     private var webPort: UInt16 = 0
     private var workers: [Worker] = []
     private var watch: Task<Void, Never>?
@@ -134,8 +131,7 @@ import Foundation
          "-R", "127.0.0.1:\(farPort):127.0.0.1:\(port)", "--", "\(user)@\(place.server)"]
     }
 
-    /// `isOpen`: for the whole network and not only for this Mac.
-    static func caddyfile(_ domain: String, isOpen: Bool = false, storage: String, tlsPort: UInt16, webPort: UInt16) -> String {
+    static func caddyfile(_ place: Place, storage: String, tlsPort: UInt16, webPort: UInt16) -> String {
         """
         {
         	admin off
@@ -147,7 +143,8 @@ import Foundation
         		protocols h1 h2
         	}
         }
-        \(domain) {\(isOpen ? "" : "\n\tbind 127.0.0.1")
+        \(place.domain) {
+        	bind 127.0.0.1
         	tls {
         		issuer acme {
         			disable_http_challenge
@@ -168,7 +165,7 @@ import Foundation
         watch = Task { [weak self] in
             switch way {
             case .tailscale: await self?.runTailscale()
-            case .direct(let domain): await self?.run(domain)
+            case .cloudflare(let domain): await self?.runCloudflare(domain)
             case .server(let place): await self?.run(place)
             }
         }
@@ -193,71 +190,21 @@ import Foundation
         workers = []
     }
 
-    static func caddy() async -> URL? {
-        LoginEnvironment.executable(named: "caddy", path: (await LoginEnvironmentCache.environment()["PATH"] ?? "") + ":/opt/homebrew/bin:/usr/local/bin")
-    }
-
-    private func noCaddy() {
-        LoginEnvironmentCache.forget()
-        state = .failed("Caddy is missing. Install it with \u{201C}brew install caddy\u{201D}, then turn this on again.")
-    }
-
-    private func caddyWorker(_ caddy: URL, _ text: String, _ environment: [String: String]) throws -> Worker {
-        try makeFolder()
-        let settings = folder.appending(path: "Caddyfile")
-        try text.write(to: settings, atomically: true, encoding: .utf8)
-        return Worker(caddy, ["run", "--config", settings.path, "--adapter", "caddyfile"], environment, name: "Caddy")
-    }
-
-    private var certificates: String { folder.appending(path: "certificates").path }
-
-    // MARK: Through the router at home
-
-    private func run(_ domain: String) async {
-        let environment = await LoginEnvironmentCache.environment(), caddy = await findCaddy()
-        guard !Task.isCancelled else { return }
-        guard let caddy else { return noCaddy() }
-        endThoseLeft()
-        host = domain
-        var pointed: Date?
-        while !Task.isCancelled {
-            if pointed.map({ Date.now.timeIntervalSince($0) > (failures > 0 ? 60 : 300) }) ?? true {
-                do {
-                    try await pointHere(domain)
-                    pointed = .now
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    // The name may still be right; without it there is no certificate either.
-                    if workers.isEmpty {
-                        state = .failed((error as? GitError)?.message ?? error.localizedDescription)
-                        try? await Task.sleep(for: .seconds(30))
-                        continue
-                    }
-                }
-            }
-            guard !Task.isCancelled else { return }
-            if workers.isEmpty {
-                state = .connecting
-                do { workers = [try caddyWorker(caddy, Self.caddyfile(domain, isOpen: true, storage: certificates, tlsPort: Self.directPort, webPort: webPort), environment)] } catch { return state = .failed(error.localizedDescription) }
-                workers.forEach { $0.start() }
-            }
-            await check(domain, "Check that the router sends port \(Self.directPort) to this Mac.", isDirect: true)
-        }
-    }
-
-    // MARK: Through a server
-
     private func run(_ place: Place) async {
-        let environment = await LoginEnvironmentCache.environment(), caddy = await findCaddy()
+        let environment = await LoginEnvironmentCache.environment()
         guard !Task.isCancelled else { return }
-        guard let caddy else { return noCaddy() }
+        guard let caddy = LoginEnvironment.executable(named: "caddy", path: (environment["PATH"] ?? "") + ":/opt/homebrew/bin:/usr/local/bin") else {
+            LoginEnvironmentCache.forget()
+            return state = .failed("Caddy is missing. Install it with \u{201C}brew install caddy\u{201D}, then turn this on again.")
+        }
         do {
             _ = try await publicKey()
-            let tlsPort = try Self.freePort()
+            let tlsPort = try Self.freePort(), settings = folder.appending(path: "Caddyfile")
+            try Self.caddyfile(place, storage: folder.appending(path: "certificates").path, tlsPort: tlsPort, webPort: webPort).write(to: settings, atomically: true, encoding: .utf8)
             guard !Task.isCancelled else { return }
             endThoseLeft()
             workers = [
-                try caddyWorker(caddy, Self.caddyfile(place.domain, storage: certificates, tlsPort: tlsPort, webPort: webPort), environment),
+                Worker(caddy, ["run", "--config", settings.path, "--adapter", "caddyfile"], environment, name: "Caddy"),
                 Worker(URL(fileURLWithPath: "/usr/bin/ssh"), Self.sshArguments(place, key: key.path, knownHosts: folder.appending(path: "known_hosts").path, to: tlsPort), environment, name: "The connection to the server"),
             ]
             workers.forEach { $0.start() }
@@ -269,21 +216,57 @@ import Foundation
     }
 
     /// The whole way, as a browser would go it: nothing else tells whether all of it works.
-    private func check(_ host: String, _ advice: String, isDirect: Bool = false) async {
+    private func check(_ host: String, _ advice: String) async {
         keepProcesses()
         let answers = await reaches(host, mark)
-        // With a certificate the outside world was able to come in.
-        let isReady = isDirect && !answers ? await reachesHere(host, mark) : false
         guard !Task.isCancelled else { return }
         keepProcesses()
-        if answers { (state, failures) = (.connected, 0) } else if isReady { (state, failures) = (.unseen, 0) } else {
+        if answers { (state, failures) = (.connected, 0) } else {
             failures += 1
             // The certificate takes a moment the first time.
             if failures > 4 || workers.contains(where: { $0.problem != nil }) {
                 state = .failed(workers.compactMap(\.problem).first ?? "\(host) does not lead to this Mac yet. \(advice)")
             }
         }
-        try? await Task.sleep(for: .seconds(answers || isReady ? 120 : 5))
+        try? await Task.sleep(for: .seconds(answers ? 120 : 5))
+    }
+
+    // MARK: Cloudflare
+
+    private static func cloudflared() async -> URL? {
+        LoginEnvironment.executable(named: "cloudflared", path: (await LoginEnvironmentCache.environment()["PATH"] ?? "") + ":/opt/homebrew/bin:/usr/local/bin")
+    }
+
+    /// The token in what the user copied, which can be the whole command that Cloudflare shows.
+    public static func tunnelToken(in text: String) -> String? {
+        struct Token: Decodable { var a: String, t: String, s: String }
+        return text.matches(of: /eyJ[A-Za-z0-9+\/=]{20,1900}/).lazy.map { String($0.output) }.last {
+            Data(base64Encoded: $0).flatMap { try? JSONDecoder().decode(Token.self, from: $0) } != nil
+        }
+    }
+
+    /// The file is only there so that `endThoseLeft` knows it is ours.
+    static func cloudflareArguments(folder: URL) -> [String] {
+        ["tunnel", "--no-autoupdate", "--loglevel", "error", "--pidfile", folder.appending(path: "cloudflared.pid").path, "run"]
+    }
+
+    private func runCloudflare(_ domain: String) async {
+        let program = await findCloudflared(), token = await cloudflareToken()
+        guard !Task.isCancelled else { return }
+        guard let program else {
+            LoginEnvironmentCache.forget()
+            return state = .failed("cloudflared is missing. Install it with \u{201C}brew install cloudflared\u{201D}, then turn this on again.")
+        }
+        guard let token else { return state = .failed("Set the token of the tunnel first.") }
+        guard webPort == Self.pagePort else { return state = .failed("Another program uses port \(Self.pagePort) of this Mac, where the tunnel leads. End it, then turn this on again.") }
+        do { try makeFolder() } catch { return state = .failed(error.localizedDescription) }
+        endThoseLeft()
+        // A home of its own: settings of the user's other tunnels do not count here. The token is no argument, which every program could read.
+        let environment = ["PATH": "/usr/bin:/bin", "HOME": folder.path, "TUNNEL_TOKEN": token]
+        workers = [Worker(program, Self.cloudflareArguments(folder: folder), environment, name: "cloudflared")]
+        workers.forEach { $0.start() }
+        host = domain
+        while !Task.isCancelled { await check(domain, "Check that the tunnel at Cloudflare has a route from this name to \(Self.pageAddress).") }
     }
 
     // MARK: Tailscale
@@ -354,10 +337,10 @@ import Foundation
         }
     }
 
-    private static func answers(_ domain: String, mark: String, more: [String] = []) async -> Bool {
+    private static func answers(_ domain: String, mark: String) async -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
-        process.arguments = ["--silent", "--fail", "--max-time", "10", "--proto", "=https"] + more + ["https://\(domain)/api/mark"]
+        process.arguments = ["--silent", "--fail", "--max-time", "10", "--proto", "=https", "https://\(domain)/api/mark"]
         guard let (output, status, _) = try? await output(of: process) else { return false }
         return status == 0 && output == mark
     }

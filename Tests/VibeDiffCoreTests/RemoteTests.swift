@@ -129,9 +129,7 @@ struct RemoteTests {
         #expect(arguments.suffix(2) == ["--", "vibediff@203.0.113.7"])
         #expect(arguments.contains("127.0.0.1:8443:127.0.0.1:5000"))
         #expect(arguments.contains("UserKnownHostsFile=\"/a folder/hosts\""))
-        #expect(RemoteTunnel.caddyfile(place.domain, storage: "/s", tlsPort: 5000, webPort: 47820).contains("reverse_proxy 127.0.0.1:47820"))
-        #expect(RemoteTunnel.caddyfile("a.example", storage: "/s", tlsPort: 5000, webPort: 47820).contains("bind 127.0.0.1"))
-        #expect(!RemoteTunnel.caddyfile("a.example", isOpen: true, storage: "/s", tlsPort: 5000, webPort: 47820).contains("bind"))
+        #expect(RemoteTunnel.caddyfile(place, storage: "/s", tlsPort: 5000, webPort: 47820).contains("reverse_proxy 127.0.0.1:47820"))
         #expect(RemoteTunnel.setUp(publicKey: "ssh-ed25519 KEY").contains("restrict,port-forwarding,permitlisten=\"127.0.0.1:8443\",permitopen=\"127.0.0.1:1\" ssh-ed25519 KEY"))
     }
 
@@ -177,32 +175,37 @@ struct RemoteTests {
         #expect(tunnel.state == .off && tunnel.host == nil)
     }
 
-    @MainActor @Test func theNameComesBeforeTheCertificate() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "vibediff-direct-\(UUID().uuidString)")
+    @MainActor @Test func theTokenIsFoundInTheCommandAroundIt() {
+        let token = Data("{\"a\":\"account\",\"t\":\"tunnel\",\"s\":\"c2VjcmV0\"}".utf8).base64EncodedString()
+        #expect(RemoteTunnel.tunnelToken(in: " \(token)\n") == token)
+        #expect(RemoteTunnel.tunnelToken(in: "brew install cloudflared && sudo cloudflared service install \(token)") == token)
+        #expect(RemoteTunnel.tunnelToken(in: "invented-token") == nil)
+        #expect(RemoteTunnel.tunnelToken(in: Data("{\"alg\":\"none\",\"typ\":\"JWT\"}".utf8).base64EncodedString()) == nil)
+    }
+
+    @MainActor @Test func theTokenOfATunnelIsNoArgument() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "vibediff-cloudflare-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let program = folder.appending(path: "caddy")
-        try "#!/bin/sh\nexec sleep 30\n".write(to: program, atomically: true, encoding: .utf8)
+        let program = folder.appending(path: "cloudflared"), log = folder.appending(path: "log")
+        try "#!/bin/sh\necho \"$TUNNEL_TOKEN $HOME $*\" > '\(log.path)'\nexec sleep 30\n".write(to: program, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
-        let settings = folder.appending(path: "new/Caddyfile"), tunnel = RemoteTunnel(folder: folder.appending(path: "new"), findTailscale: { nil })
-        var pointed: [String] = [], hadSettings = true
-        tunnel.findCaddy = { program }
-        tunnel.pointHere = { domain in
-            hadSettings = FileManager.default.fileExists(atPath: settings.path)
-            pointed.append(domain)
+        let own = folder.appending(path: "new"), tunnel = RemoteTunnel(folder: own, findTailscale: { nil })
+        tunnel.findCloudflared = { program }
+        tunnel.reaches = { _, _ in
+            for _ in 0..<100 where !FileManager.default.fileExists(atPath: log.path) { try? await Task.sleep(for: .milliseconds(50)) }
+            return true
         }
-        tunnel.reaches = { _, _ in false }
-        tunnel.reachesHere = { _, _ in true }
-        tunnel.start(.direct(domain: "diff.example.com"), webPort: 47820)
-        for _ in 0..<200 where tunnel.state != .unseen { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(tunnel.state == .unseen && tunnel.host == "diff.example.com" && pointed == ["diff.example.com"] && !hadSettings)
-        #expect(try String(contentsOf: settings, encoding: .utf8).contains("https_port \(RemoteTunnel.directPort)"))
-        tunnel.stop()
-
-        tunnel.pointHere = { _ in throw GitError(message: "No token") }
-        tunnel.start(.direct(domain: "diff.example.com"), webPort: 47820)
-        for _ in 0..<200 where tunnel.state != .failed("No token") { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(tunnel.state == .failed("No token"))
+        func state(_ port: UInt16) async throws -> RemoteTunnel.State {
+            tunnel.start(.cloudflare(domain: "diff.example.com"), webPort: port)
+            for _ in 0..<200 where tunnel.state == .connecting { try await Task.sleep(for: .milliseconds(50)) }
+            return tunnel.state
+        }
+        #expect(try await state(RemoteTunnel.pagePort) == .failed("Set the token of the tunnel first."))
+        tunnel.cloudflareToken = { "invented" }
+        #expect(try await state(5000) != .connected)
+        #expect(try await state(RemoteTunnel.pagePort) == .connected && tunnel.host == "diff.example.com")
+        #expect(try String(contentsOf: log, encoding: .utf8) == "invented \(own.path) \(RemoteTunnel.cloudflareArguments(folder: own).joined(separator: " "))\n")
         tunnel.stop()
     }
 
