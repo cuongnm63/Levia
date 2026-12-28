@@ -20,7 +20,7 @@ final class ReviewsViewController: NSViewController, SidebarList {
     }
     /// false: nobody knows yet where they are.
     var isReady = false
-    private let frame = ListFrame("Pull Requests")
+    private let frame = ListFrame("Pull requests")
     var table: TreeTable { frame.table }
     var titleLabel: NSTextField { frame.titleLabel }
     var refreshButton: IconButton { frame.refreshButton }

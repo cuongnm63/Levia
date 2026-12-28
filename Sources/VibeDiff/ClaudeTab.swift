@@ -39,6 +39,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     private(set) var record: ChatRecord?
     /// The end of its conversation while Claude works; see `status`.
     var glance: ChatConversation?
+    /// A question of Claude Code waits for an answer; `ChatNotices` looks for it.
+    var isAsking = false { didSet { if isAsking != oldValue { onChange?() } } }
     /// What Claude Code calls the conversation, in the terminal's title.
     private(set) var conversationTitle = ""
 

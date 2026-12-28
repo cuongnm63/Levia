@@ -120,18 +120,18 @@ public struct GitClient: Sendable {
     }
 
     /// Lines added and removed, by path. Not for files that git does not know, nor for binary ones.
-    public func lineCounts(since base: String) async throws -> [String: (added: Int, removed: Int)] {
+    public func lineCounts(since base: String) async throws -> [String: LineCount] {
         let fields = Self.splitFields(try await runOnIndexCopy([
             "diff", "--numstat", "-z", "-M", "--no-relative",
             "--no-color", "--no-ext-diff", "--no-textconv", base, "--",
         ]))
-        var counts: [String: (added: Int, removed: Int)] = [:], index = 0
+        var counts: [String: LineCount] = [:], index = 0
         while index < fields.count {
             let parts = fields[index].split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
             guard parts.count == 3 else { break }
             // Of a renamed file both names follow.
             let isRenamed = parts[2].isEmpty, path = isRenamed ? (index + 2 < fields.count ? fields[index + 2] : "") : String(parts[2])
-            if let added = Int(parts[0]), let removed = Int(parts[1]) { counts[path] = (added, removed) }
+            if let added = Int(parts[0]), let removed = Int(parts[1]) { counts[path] = LineCount(added: added, removed: removed) }
             index += isRenamed ? 3 : 1
         }
         return counts
@@ -297,4 +297,11 @@ public struct GitClient: Sendable {
         }
         return data
     }
+}
+
+/// How many lines a file has more and less than before.
+public struct LineCount: Equatable, Sendable {
+    public var added: Int, removed: Int
+    public init(added: Int = 0, removed: Int = 0) { (self.added, self.removed) = (added, removed) }
+    public static func + (one: LineCount, other: LineCount) -> LineCount { LineCount(added: one.added + other.added, removed: one.removed + other.removed) }
 }

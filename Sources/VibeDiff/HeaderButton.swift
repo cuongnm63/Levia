@@ -25,8 +25,8 @@ class QuietButton: NSButton {
 
     func drawBackground() {
         guard isEnabled, isHovered || isHighlighted || isOpen else { return }
-        NSColor.labelColor.withAlphaComponent(isHighlighted || isOpen ? 0.16 : 0.09).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
+        NSColor.labelColor.withAlphaComponent(isHighlighted || isOpen ? 0.13 : 0.07).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
     }
 
     static func symbol(_ name: String, _ size: CGFloat, _ color: NSColor, weight: NSFont.Weight = .medium) -> NSImage? {
@@ -55,7 +55,7 @@ final class IconButton: QuietButton {
 
 /// One symbol, in a color that says what it does.
 final class ActionButton: QuietButton {
-    static let size: CGFloat = 26
+    static let size: CGFloat = 28
     private(set) var symbol = ""
     private var color = NSColor.labelColor
 
@@ -105,6 +105,12 @@ final class HeaderButton: QuietButton {
     private let icon: Icon
     private let inset: CGFloat
     private let hasArrow: Bool
+    /// Less important than the others.
+    var isSoft = false
+    /// Before the name.
+    var prefix = ""
+    /// Behind it, for the next button.
+    var hasSlash = false
     private(set) var name = ""
     private(set) var badge = 0
     /// An arrow behind the name: there is something to pull.
@@ -118,11 +124,11 @@ final class HeaderButton: QuietButton {
     /// Right click, or Control and a click.
     var onSecondaryClick: (() -> Void)?
 
-    init(icon: Icon = .none, label: String, fontSize: CGFloat = 14, weight: NSFont.Weight = .regular, inset: CGFloat = 8, widest: CGFloat? = 240, hasArrow: Bool = true) {
+    init(icon: Icon = .none, label: String, fontSize: CGFloat = 14, weight: NSFont.Weight = .regular, isCode: Bool = false, inset: CGFloat = 8, widest: CGFloat? = 240, hasArrow: Bool = true) {
         self.hasArrow = hasArrow
         self.icon = icon
         self.inset = inset
-        textFont = .systemFont(ofSize: fontSize, weight: weight)
+        textFont = isCode ? ChatTheme.code(fontSize) : .systemFont(ofSize: fontSize, weight: weight)
         super.init(frame: .zero)
         isBordered = false
         refusesFirstResponder = true
@@ -153,7 +159,7 @@ final class HeaderButton: QuietButton {
     }
 
     private func showTitle() {
-        title = shortened(name)
+        title = prefix + shortened(name)
         invalidateIntrinsicContentSize()
         needsDisplay = true
     }
@@ -170,7 +176,7 @@ final class HeaderButton: QuietButton {
     // MARK: Drawing
 
     private static let gap: CGFloat = 6
-    private static let arrowWidth: CGFloat = 10
+    private static let arrowWidth: CGFloat = 10, slashWidth: CGFloat = 13
     private var newsImage: NSImage? { Self.symbol("arrow.down", 12, Theme.news, weight: .bold) }
 
     private func image(_ color: NSColor) -> NSImage? {
@@ -187,12 +193,12 @@ final class HeaderButton: QuietButton {
     override var intrinsicContentSize: NSSize {
         let text = (title as NSString).size(withAttributes: [.font: textFont]).width
         let parts = [image(.labelColor)?.size.width, badge > 0 ? CountBadge.image(badge).size.width : nil, hasNews ? newsImage?.size.width : nil].compactMap { $0.map { $0 + Self.gap } }
-        return NSSize(width: ceil(2 * inset + parts.reduce(0, +) + text + (hasArrow ? Self.gap + Self.arrowWidth : 0)), height: Self.height)
+        return NSSize(width: ceil(2 * inset + parts.reduce(0, +) + text + (hasArrow ? Self.gap + Self.arrowWidth : 0) + (hasSlash ? Self.slashWidth : 0)), height: Self.height)
     }
 
     override func draw(_ dirtyRect: NSRect) {
         drawBackground()
-        let color: NSColor = isEnabled ? .labelColor : .tertiaryLabelColor
+        let color: NSColor = !isEnabled ? .tertiaryLabelColor : isSoft && !isHovered && !isOpen ? Theme.soft : .labelColor
         var x = inset
         func draw(_ image: NSImage?, then gap: CGFloat) {
             guard let image else { return }
@@ -207,6 +213,7 @@ final class HeaderButton: QuietButton {
         text.draw(at: NSPoint(x: x, y: ((bounds.height - size.height) / 2).rounded()))
         x += size.width + Self.gap
         if hasNews { draw(newsImage, then: Self.gap) }
+        if hasSlash { NSAttributedString(string: "/", attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.tertiaryLabelColor]).draw(at: NSPoint(x: bounds.maxX - 7, y: ((bounds.height - 18) / 2).rounded())) }
         guard hasArrow else { return }
         draw(Self.symbol("chevron.down", 9, isEnabled ? .secondaryLabelColor : .tertiaryLabelColor, weight: .semibold), then: 0)
     }

@@ -5,6 +5,11 @@ import VibeDiffCore
 
 extension ProjectWindowController {
     func setUpTabs() {
+        for (button, action, title) in [(fileTabs.askButton, #selector(addFileToClaude(_:)), "Send the file, or the selected code, to Claude"), (fileTabs.nextButton, #selector(nextFile(_:)), "Next File")] {
+            button.target = self
+            button.action = action
+            Shortcuts.shared.tip(button, title, action)
+        }
         fileTabs.onAdd = { [weak self] in self?.goToFile(nil) }
         fileTabs.onChoose = { [weak self] in self?.showProject() }
         code.keepsPlace = { [weak self] path in self?.fileTabs.tabs.contains { $0.id == path } ?? false }

@@ -10,6 +10,8 @@ protocol SidebarList {
 
 /// One list of the left pane: a title, an error, the tree, and a text when there is nothing to show.
 class SidebarListController: NSViewController, SidebarList {
+    /// The same in every pane, so that their lines meet.
+    static let headerHeight: CGFloat = 46
     let titleLabel = NSTextField(labelWithString: "")
     let errorLabel = NSTextField(wrappingLabelWithString: "")
     let emptyLabel = NSTextField(wrappingLabelWithString: "")
@@ -29,7 +31,9 @@ class SidebarListController: NSViewController, SidebarList {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func loadView() {
-        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         errorLabel.font = .systemFont(ofSize: 12)
         errorLabel.textColor = .systemRed
         errorLabel.isHidden = true
@@ -37,15 +41,15 @@ class SidebarListController: NSViewController, SidebarList {
         emptyLabel.alignment = .center
         emptyLabel.isSelectable = false
 
-        let title = NSStackView(views: [titleView, NSView()] + [titleButton].compactMap(\.self))
+        let title = NSStackView(views: [titleView, NSView()] + [titleButton].compactMap(\.self)), line = HairlineView()
         let top = NSStackView(views: [title, errorLabel])
         top.orientation = .vertical
         top.alignment = .leading
         top.spacing = 4
-        top.edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 4, right: 12)
+        top.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 12)
 
         let root = NSView()
-        for subview in [top, list, emptyLabel] as [NSView] {
+        for subview in [top, line, list, emptyLabel] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
         }
@@ -54,10 +58,12 @@ class SidebarListController: NSViewController, SidebarList {
             top.topAnchor.constraint(equalTo: root.topAnchor),
             top.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             top.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            title.widthAnchor.constraint(equalTo: top.widthAnchor, constant: -24),
-            title.heightAnchor.constraint(equalToConstant: 28),
-            errorLabel.widthAnchor.constraint(equalTo: top.widthAnchor, constant: -24),
-            list.topAnchor.constraint(equalTo: top.bottomAnchor),
+            title.widthAnchor.constraint(equalTo: top.widthAnchor, constant: -28),
+            title.heightAnchor.constraint(equalToConstant: Self.headerHeight - 1),
+            line.leadingAnchor.constraint(equalTo: root.leadingAnchor), line.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            line.topAnchor.constraint(equalTo: root.topAnchor, constant: Self.headerHeight - 1), line.heightAnchor.constraint(equalToConstant: 1),
+            errorLabel.widthAnchor.constraint(equalTo: top.widthAnchor, constant: -28),
+            list.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 6),
             list.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             list.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             listBottom,

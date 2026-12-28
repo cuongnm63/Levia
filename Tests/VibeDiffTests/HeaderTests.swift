@@ -203,9 +203,9 @@ struct HeaderTests {
 
     @Test func thePointerCountsAlsoWithATooltip() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 60, height: 60), styleMask: [.titled], backing: .buffered, defer: true)
-        let quiet = IconButton("xmark", "Close"), strip = IconStrip()
-        for view in [quiet, strip] as [NSView] { window.contentView?.addSubview(view) }
-        for button in [quiet, strip.scriptsButton, strip.gitButton] + strip.buttons.values {
+        let quiet = IconButton("xmark", "Close"), tabs = NavigationTabs(), bar = StatusBar(trailing: [])
+        for view in [quiet, tabs, bar] as [NSView] { window.contentView?.addSubview(view) }
+        for button in ([quiet, bar.scriptsButton, bar.terminalButton] as [QuietButton]) + Array(tabs.buttons.values) {
             // Its tooltip has a tracking area before ours is asked for.
             _ = button.addToolTip(button.bounds, owner: "Close" as NSString, userData: nil)
             button.updateTrackingAreas()
@@ -259,11 +259,11 @@ struct OlderToolbarTests {
         let toolbar = try #require(controller.window?.toolbar)
         let all = toolbar.items.map(\.itemIdentifier)
         if #available(macOS 15, *) { for item in toolbar.items { item.isHidden = false } }
-        for identifier in [ProjectWindowController.nodeItem, ProjectWindowController.runItem, ProjectWindowController.branchItem] {
+        for identifier in [ProjectWindowController.settingsItem, ProjectWindowController.runItem, ProjectWindowController.branchItem] {
             controller.showToolbarItem(identifier, false, canHide: false)
         }
-        #expect(toolbar.items.map(\.itemIdentifier) == all.filter { ![ProjectWindowController.nodeItem, ProjectWindowController.runItem, ProjectWindowController.branchItem].contains($0) })
-        for identifier in [ProjectWindowController.runItem, ProjectWindowController.branchItem, ProjectWindowController.nodeItem] {
+        #expect(toolbar.items.map(\.itemIdentifier) == all.filter { ![ProjectWindowController.settingsItem, ProjectWindowController.runItem, ProjectWindowController.branchItem].contains($0) })
+        for identifier in [ProjectWindowController.runItem, ProjectWindowController.branchItem, ProjectWindowController.settingsItem] {
             controller.showToolbarItem(identifier, true, canHide: false)
         }
         #expect(toolbar.items.map(\.itemIdentifier) == all)

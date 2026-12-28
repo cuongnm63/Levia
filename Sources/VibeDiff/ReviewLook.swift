@@ -179,5 +179,5 @@ nonisolated enum ReviewText {
 
 extension ReviewService {
     /// As a title.
-    var requests: String { self == .gitLab ? "Merge Requests" : "Pull Requests" }
+    var requests: String { self == .gitLab ? "Merge requests" : "Pull requests" }
 }

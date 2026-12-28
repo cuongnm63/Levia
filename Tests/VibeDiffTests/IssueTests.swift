@@ -146,7 +146,7 @@ struct IssueTests {
         list.onChoose(list.shown[0])
         #expect(settings.dropdown == nil && controller.project.linear.projects.isEmpty && controller.sidebar.issues.rows.count == 1)
         settings.linearSwitch.performClick(nil)
-        #expect(controller.isInProject && !controller.showsIssues && controller.strip.buttons[.issues]?.isHidden == true && ProjectStore(storage: fixture.storage, path: controller.project.path).linear == LinearSettings())
+        #expect(controller.isInProject && !controller.showsIssues && controller.navigation.buttons[.issues]?.isHidden == true && ProjectStore(storage: fixture.storage, path: controller.project.path).linear == LinearSettings())
         click(settings.doneButton)
         #expect(await waitUntil { controller.window?.attachedSheet == nil })
     }

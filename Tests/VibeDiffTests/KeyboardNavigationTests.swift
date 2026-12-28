@@ -37,24 +37,24 @@ struct KeyboardNavigationTests {
         #expect(await waitUntil { !controller.model.packages.isEmpty })
         let window = controller.window
         keyboard.show(1)
-        #expect(!controller.showsIssues && controller.strip.buttons[.issues]?.isHidden == true)
+        #expect(!controller.showsIssues && controller.navigation.buttons[.issues]?.isHidden == true)
         controller.showIssues(nil)
         #expect(!controller.isOnIssues)
         controller.setLinear(.init(isShown: true))
         for (number, content) in [(1, SidebarViewController.Content.files), (2, .changes), (3, .reviews), (4, .issues)] {
             #expect(keyboard.press("\(number)", code: [1: 18, 2: 19, 3: 20, 4: 21][number]!, .command))
-            #expect(controller.sidebar.shown == content && controller.strip.buttons[content]?.state == .on)
-            #expect(controller.strip.buttons[content]?.toolTip?.contains("\u{2318}\(number)") == true)
+            #expect(controller.sidebar.shown == content && controller.navigation.buttons[content]?.state == .on)
+            #expect(controller.navigation.buttons[content]?.toolTip?.contains("\u{2318}\(number)") == true)
         }
         // Those at the bottom have theirs with Option, and do what a click on them does.
-        for (number, key, code, button) in [(1, "1", 18, controller.strip.scriptsButton), (2, "2", 19, controller.strip.gitButton), (3, "3", 20, controller.strip.terminalButton)] as [(Int, String, UInt16, NSButton)] {
+        for (number, key, code, button) in [(1, "1", 18, controller.footer.scriptsButton), (2, "2", 19, controller.navigation.buttons[.history]!), (3, "3", 20, controller.footer.terminalButton)] as [(Int, String, UInt16, NSButton)] {
             #expect(button.toolTip?.contains("\u{2325}\(number)") == true)
             let before = button.state
             #expect(keyboard.press(key, code: code, .option) && button.state != before)
             #expect(keyboard.press(key, code: code, .option) && button.state == before, "\(number)")
         }
         keyboard.show(5)
-        #expect(controller.panel.isGitLogShown && controller.codeArea.isPanelShown)
+        #expect(controller.isOnHistory && controller.history.log != nil)
         keyboard.show(4)
         #expect(controller.panel.isTerminalShown && controller.terminal.hasFocus)
         keyboard.show(7)

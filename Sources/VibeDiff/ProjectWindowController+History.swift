@@ -5,7 +5,7 @@ import VibeDiffCore
 
 extension ProjectWindowController {
     func setUpHistory() {
-        strip.onGit = { [weak self] in self?.toggleGitLog(nil) }
+        history.make = { [weak self] in self?.makeLog(title: "Git Log", scope: nil) }
         let view = code.codeView
         code.sticky.onChange = { [weak self] in self?.showStickyAuthors(of: $0) }
         view.onClickLine = { [weak self] in self?.showAuthor(of: $0) }
@@ -23,23 +23,15 @@ extension ProjectWindowController {
     // MARK: Tabs
 
     @objc func toggleGitLog(_ sender: Any?) {
-        if !showProject(), codeArea.isPanelShown, panel.isGitLogShown { hidePanel() } else { showGitLog() }
+        if isOnHistory { showProject() } else { showGitLog() }
     }
 
     @objc func showGitLogItem(_ sender: Any?) { showGitLog() }
 
     func showGitLog(commit: String? = nil) {
-        let log = panel.histories.first { $0.scope == nil } ?? makeLog(title: "Git Log", scope: nil)
-        show(log)
-        if let commit { log.show(commit: commit) }
-    }
-
-    private func show(_ log: GitLogViewController) {
-        panel.show(log)
-        codeArea.showPanel(true, atLeast: 280)
-        showPanel()
-        log.refresh()
-        log.focus()
+        showSidebar(.history)
+        if let commit { history.log?.show(commit: commit) }
+        history.log?.focus()
     }
 
     func makeLog(title: String, scope: HistoryScope?) -> GitLogViewController {

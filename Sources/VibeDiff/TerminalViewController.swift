@@ -30,8 +30,8 @@ final class ClipboardGuard: TerminalViewDelegate {
 
 final class TerminalViewController: NSViewController, LocalProcessTerminalViewDelegate {
     // The host shows the terminal's background around it, so the text does not touch the pane's edge.
-    static let leftInset: CGFloat = 8
-    static let topInset: CGFloat = 6
+    static let leftInset: CGFloat = 16
+    static let topInset: CGFloat = 12
 
     private let folder: URL
     private let startupCommand: String?
@@ -181,7 +181,8 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
     static func applyColors(to terminalView: LocalProcessTerminalView, host: NSView, appearance: NSAppearance) {
         let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         func color(_ v: CGFloat) -> NSColor { NSColor(srgbRed: v, green: v, blue: v, alpha: 1) }
-        terminalView.nativeBackgroundColor = dark ? NSColor(srgbRed: 0x19 / 255, green: 0x1A / 255, blue: 0x1C / 255, alpha: 1) : color(1)
+        // The terminal takes the color apart, so it must not be one that changes.
+        appearance.performAsCurrentDrawingAppearance { terminalView.nativeBackgroundColor = Theme.background.usingColorSpace(.sRGB) ?? color(dark ? 0 : 1) }
         host.layer?.backgroundColor = terminalView.nativeBackgroundColor.cgColor
         terminalView.nativeForegroundColor = dark ? color(0.85) : color(0.12)
         terminalView.caretColor = dark ? color(0.85) : color(0.12)

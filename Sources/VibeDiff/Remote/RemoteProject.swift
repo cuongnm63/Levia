@@ -24,7 +24,7 @@ final class RemoteProject {
     /// The lines of the log as they are after so many commits, for whoever asks for the next ones.
     private var graphs: [String: CommitGraph] = [:]
     private var commitFiles: [String: [ChangedFile]] = [:]
-    private(set) var lines: [String: (added: Int, removed: Int)] = [:]
+    private(set) var lines: [String: LineCount] = [:]
     private(set) var unpushed: [Commit] = []
     private var counted = -1
     private var countTask: Task<Void, Never>?

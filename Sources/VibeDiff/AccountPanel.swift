@@ -185,7 +185,7 @@ final class AccountRow: QuietButton {
             Theme.rowSelection.setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         } else if isMarked {
-            Theme.inactiveSelection.setFill()
+            Theme.pressed.setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         } else {
             drawBackground()

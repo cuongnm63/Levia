@@ -76,9 +76,13 @@ final class ChatNotices: NSObject, UNUserNotificationCenterDelegate {
                 present.insert(id)
                 var tracker = trackers[id] ?? NoticeTracker()
                 // A chat that does nothing costs one look for a file.
-                guard chat.isRunning, tracker.began != nil || chat.record?.isWorking == true else { continue }
+                guard chat.isRunning, tracker.began != nil || chat.record?.isWorking == true else {
+                    chat.isAsking = false
+                    continue
+                }
                 let status = await chat.status(), notice = tracker.next(status, isSeen: isSeen(chat, in: window))
                 trackers[id] = tracker
+                chat.isAsking = status.kind == .asks
                 if status.kind != .asks { withdraw(RemoteSession.id(chat), unless: notice) }
                 guard let notice else { continue }
                 let name = window.folder.lastPathComponent

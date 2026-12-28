@@ -5,6 +5,8 @@ import VibeDiffCore
 
 extension ProjectWindowController {
     func setUpNode() {
+        nodeButton.isSoft = true
+        nodeButton.prefix = "Node "
         nodeButton.target = self
         nodeButton.action = #selector(chooseNode(_:))
         runner.onNode = { [weak self] in self?.showNode() }

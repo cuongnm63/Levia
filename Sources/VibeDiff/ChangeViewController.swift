@@ -64,8 +64,8 @@ private final class ChangeBox: NSView {
     override func updateLayer() {
         layer?.cornerRadius = 8
         layer?.borderWidth = 1
-        layer?.borderColor = Theme.plainTabEdge.cgColor
-        layer?.backgroundColor = Theme.frame.cgColor
+        layer?.borderColor = Theme.fieldEdge.cgColor
+        layer?.backgroundColor = Theme.raised.cgColor
     }
 }
 

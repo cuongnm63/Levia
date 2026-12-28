@@ -34,7 +34,9 @@ struct CommitPaneTests {
         #expect(controller.sidebar.shown == .changes && controller.window?.firstResponder === pane.textView && pane.window != nil)
         // Git does not know the new file yet, so it waits for a click.
         #expect(boxes(controller) == ["src/": .on, "src/a.ts": .on, "src/b.ts": .on, "c.ts": .on, "new.ts": .off])
-        #expect(pane.allBox.title == "3 of 4 files" && pane.allBox.state == .mixed && !pane.commitButton.isEnabled)
+        #expect(changes.titleLabel.stringValue == "4 files changed" && pane.allBox.state == .mixed && pane.commitButton.title == "Commit 3 files" && !pane.commitButton.isEnabled)
+        // Without a message it pushes what is committed already.
+        #expect(pane.pushButton.title == "Push" && pane.pushButton.isEnabled)
 
         // The box changes nothing else; the name shows the diff.
         let selection = controller.model.selection
@@ -46,12 +48,13 @@ struct CommitPaneTests {
         #expect(await waitUntil { controller.model.loaded != nil && controller.model.selection?.path == "src/b.ts" })
 
         pane.textView.insertText("Change two", replacementRange: pane.textView.selectedRange())
-        #expect(pane.commitButton.isEnabled && pane.pushButton.isEnabled)
+        #expect(pane.commitButton.isEnabled && pane.pushButton.title == "Commit & Push")
         controller.window?.makeFirstResponder(pane.textView)
         Keyboard(controller).press("\r", code: 36, .command)
         #expect(await waitUntil { controller.model.files.map(\.path).sorted() == ["new.ts", "src/a.ts"] })
-        #expect(await waitUntil { !changes.isCommitting && pane.message.isEmpty && pane.window == nil })
-        #expect(boxes(controller).values.allSatisfy { $0 == nil })
+        #expect(await waitUntil { pane.message.isEmpty && controller.window?.firstResponder === changes.list.table })
+        // The box stays for the files that are left.
+        #expect(changes.isCommitting && pane.window != nil && boxes(controller) == ["src/": .off, "src/a.ts": .off, "new.ts": .off])
     }
 
     @Test func foldersAndAllFilesHaveBoxes() async throws {
@@ -83,7 +86,7 @@ struct CommitPaneTests {
         changes.list.onCheck("new.ts")
         changes.commitView.focus()
         Keyboard(controller).escape()
-        #expect(!changes.isCommitting && controller.window?.firstResponder === changes.list.table)
+        #expect(changes.isCommitting && controller.window?.firstResponder === changes.list.table)
         pressCommit(controller)
         #expect(changes.commitView.message == "Half a" && changes.checkedFiles.count == 4)
     }

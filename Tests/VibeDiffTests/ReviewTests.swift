@@ -59,15 +59,15 @@ struct ReviewTests {
         let window = await Window(try fake())
         defer { window.fixture.tearDown() }
         await pump(0.5)
-        #expect(window.gh.calls.isEmpty && window.controller.strip.waiting == 0)
+        #expect(window.gh.calls.isEmpty && window.controller.navigation.waiting == 0)
         let width = window.controller.sidebar.view.frame.width
         window.controller.showReviews(nil)
-        #expect(await waitUntil { window.controller.strip.waiting == 2 })
+        #expect(await waitUntil { window.controller.navigation.waiting == 2 })
         #expect(await waitUntil { window.list.rows.compactMap(\.pull?.id.number) == [7, 12] })
         // Only those of this project are asked for.
         #expect(window.gh.calls("search(query").allSatisfy { $0.components(separatedBy: #"repo:Shop\/coffee"#).count == 4 })
         guard case .pull(_, .waiting, place: nil) = window.list.rows[1] else { Issue.record("\(window.list.rows)"); return }
-        #expect(window.controller.strip.buttons[.reviews]?.state == .on && !window.controller.strip.reviewBadge.isHidden)
+        #expect(window.controller.navigation.buttons[.reviews]?.state == .on && window.controller.navigation.buttons[.reviews]?.count == 2)
         #expect(window.controller.reviewScreen.listIsland.frame.width == ReviewScreen.defaultListWidth)
         window.list.activate(0)
         #expect(window.list.rows.count == 1)
@@ -86,7 +86,7 @@ struct ReviewTests {
         let pull = FakeGitHub.pull(12, "Coupons for everyone", ["statusCheckRollup": ["state": "FAILURE"]])
         try window.gh.answerDetails(FakeGitHub.details(pull, ["comments": ["nodes": [["id": "c", "author": ["login": "an"], "body": "Looks good", "createdAt": "2026-12-20T09:00:00Z"]]]]))
         try window.gh.answerInbox(waiting: [pull])
-        #expect(await waitUntil { texts(review.activity).contains("Looks good") && window.controller.strip.waiting == 1 })
+        #expect(await waitUntil { texts(review.activity).contains("Looks good") && window.controller.navigation.waiting == 1 })
         #expect(review.titleField.stringValue == "Coupons for everyone")
         #expect(await waitUntil { window.list.rows.count == 2 })
         // What did not change is left alone, and so is what is being typed.
@@ -148,10 +148,10 @@ struct ReviewTests {
         #expect(window.gh.calls("--method POST").count == 1 && window.gh.calls("APPROVE")[0].contains("repos/shop/coffee/pulls/12/reviews"))
         #expect(window.gh.calls("APPROVE")[0].contains(head) && window.gh.calls("APPROVE")[0].contains("\"Thanks\""))
         // GitHub's list still has it as waiting.
-        #expect(await waitUntil { window.controller.strip.waiting == 1 && composer.text.isEmpty })
+        #expect(await waitUntil { window.controller.navigation.waiting == 1 && composer.text.isEmpty })
         #expect(window.list.rows.contains { if case .pull(let pull, .reviewing, _) = $0 { pull.id.number == 12 && pull.status(in: .reviewing).text == "Approved by you" } else { false } })
         await pump(0.5)
-        #expect(window.controller.strip.waiting == 1)
+        #expect(window.controller.navigation.waiting == 1)
 
         try window.gh.answerDetails(FakeGitHub.details(FakeGitHub.pull(12, "Coupons", ["viewerLatestReview": ["state": "APPROVED", "commit": ["oid": head]]])))
         #expect(await waitUntil { composer.approveButton.title == "Approved" && !composer.approveButton.isEnabled })
@@ -235,7 +235,7 @@ struct ReviewTests {
         composer.textView.insertText("Why?", replacementRange: NSRange(location: 0, length: 0))
         click(composer.commentButton)
         #expect(await waitUntil { window.gh.calls("--method POST").count == 1 && composer.text.isEmpty })
-        #expect(window.gh.calls("--method POST")[0].contains("issues/12/comments") && window.controller.window?.attachedSheet == nil && window.controller.strip.waiting == 2)
+        #expect(window.gh.calls("--method POST")[0].contains("issues/12/comments") && window.controller.window?.attachedSheet == nil && window.controller.navigation.waiting == 2)
         // What fails is kept.
         try window.gh.answer("--method POST", "", errors: "gh: Server Error (HTTP 500)", status: 1)
         composer.textView.insertText("Again", replacementRange: NSRange(location: 0, length: 0))
@@ -672,22 +672,22 @@ struct ReviewTests {
         let controller = await open(fixture, remote: "git@gitlab.example.com:shop/web/coffee.git", ReviewMonitors(make: { source in
             ReviewMonitor(source, pauses: self.fast, isActive: { true }, connect: { GitLabClient(host: source.host, environment: glab.environment) })
         }))
-        #expect(controller.strip.service == .gitLab && controller.strip.buttons[.reviews]?.toolTip == "Merge Requests (\u{2318}3)" && controller.project.reviewService == .gitLab)
+        #expect(controller.navigation.service == .gitLab && controller.navigation.buttons[.reviews]?.toolTip == "Merge requests (\u{2318}3)" && controller.project.reviewService == .gitLab)
         controller.showReviews(nil)
         let list = controller.sidebar.reviews
-        #expect(await waitUntil { list.rows.count == 2 && controller.strip.waiting == 1 })
-        #expect(list.titleLabel.stringValue == "Merge Requests" && glab.calls.allSatisfy { $0.contains("--hostname gitlab.example.com") })
+        #expect(await waitUntil { list.rows.count == 2 && controller.navigation.waiting == 1 })
+        #expect(list.titleLabel.stringValue == "Merge requests" && glab.calls.allSatisfy { $0.contains("--hostname gitlab.example.com") })
         guard case .pull(_, .waiting, place: nil) = list.rows[1] else { Issue.record("\(list.rows)"); return }
         list.activate(1)
         let review = try #require(controller.reviewScreen.review)
         #expect(await waitUntil { review.details != nil && review.fileList.arrangedSubviews.count == 2 })
-        #expect(texts(review.stateBar).contains("coffee!12") && review.moreMenu().items.first?.title == "Open on GitLab")
+        #expect(texts(review.author).contains(" !12") && review.moreMenu().items.first?.title == "Open on GitLab")
 
         click(review.composer.approveButton)
         let sheet = try #require(controller.window?.attachedSheet)
         #expect(texts(sheet.contentView!).contains("Approve !12?") && texts(sheet.contentView!).contains("GitLab shows this"))
         controller.window?.endSheet(sheet, returnCode: .alertFirstButtonReturn)
-        #expect(await waitUntil { !glab.calls("/approve").isEmpty && controller.strip.waiting == 0 })
+        #expect(await waitUntil { !glab.calls("/approve").isEmpty && controller.navigation.waiting == 0 })
         #expect(glab.calls("/approve")[0].contains(head))
 
         (review.fileList.arrangedSubviews[1] as? PullFileRow)?.mouseDown(with: NSEvent())
@@ -722,7 +722,7 @@ struct ReviewTests {
                 await store.read().map { BitbucketClient(repositories: source.repositories, token: $0, environment: curl.environment, executable: curl.executable) }
             })
         }))
-        #expect(controller.strip.service == .bitbucket)
+        #expect(controller.navigation.service == .bitbucket)
         controller.showReviews(nil)
         let list = controller.sidebar.reviews
         #expect(await waitUntil { list.actionButton.title == "Log In\u{2026}" && !list.actionButton.isHidden })
@@ -740,7 +740,7 @@ struct ReviewTests {
         #expect(await store.read() == nil && curl.calls.isEmpty)
         #expect(await waitUntil { controller.window?.attachedSheet == nil })
         try paste(" \(good)\n")
-        #expect(await waitUntil { list.rows.count == 2 && controller.strip.waiting == 1 })
+        #expect(await waitUntil { list.rows.count == 2 && controller.navigation.waiting == 1 })
         list.activate(1)
         let review = try #require(controller.reviewScreen.review)
         // Bitbucket tells the numbers only with the files.
@@ -767,10 +767,10 @@ struct ReviewTests {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }
         let controller = await open(fixture, remote: "git@github.com:shop/coffee.git", ReviewMonitors())
-        #expect(controller.strip.service == .gitHub)
+        #expect(controller.navigation.service == .gitHub)
         fixture.git(["remote", "set-url", "origin", "git@bitbucket.org:shop/coffee.git"])
         controller.showReviews(nil)
-        #expect(await waitUntil { controller.strip.service == .bitbucket && controller.reviews.source.repositories == ["shop/coffee"] })
+        #expect(await waitUntil { controller.navigation.service == .bitbucket && controller.reviews.source.repositories == ["shop/coffee"] })
         #expect(controller.sidebar.reviews.monitor === controller.reviews)
     }
 

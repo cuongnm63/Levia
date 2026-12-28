@@ -21,6 +21,7 @@ final class PullRequestViewController: NSViewController {
     private struct State: Equatable { let details: PullRequestDetails?, problem: String?, isNew: Bool }
 
     private(set) var page = Page.overview
+    /// At the right end of the header.
     let stateBar = NSStackView()
     let overviewButton = PillButton("Overview")
     let diffButton = PillButton("Diff")
@@ -29,7 +30,7 @@ final class PullRequestViewController: NSViewController {
     let mergeButton = PillButton("Merge")
     private let modeSlot = NSStackView()
     let titleField = TextBlock(NSAttributedString())
-    private let author = NSStackView()
+    let author = NSStackView()
     let facts = FlowView(gap: NSSize(width: 36, height: 22))
     let newCommits = NSStackView()
     let body = NSStackView()
@@ -79,14 +80,14 @@ final class PullRequestViewController: NSViewController {
         fileList.spacing = 0
         activity.spacing = 12
         stateBar.spacing = 8
-        stateBar.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 10)
+        for button in [overviewButton, diffButton] { button.isPage = true }
         newCommits.spacing = 10
         newCommits.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 8)
-        author.spacing = 6
+        author.spacing = 8
         messageLabel.textColor = .secondaryLabelColor
         for button in [overviewButton, diffButton, claudeButton, reviewButton, mergeButton] { button.target = self }
         claudeButton.action = #selector(sendToClaude(_:))
-        claudeButton.fill = Theme.claudeButton
+        claudeButton.linkSymbol = "bubble.left"
         claudeButton.toolTip = "Put this \(id.service.request) in the input of the open chat"
         overviewButton.action = #selector(overviewClicked(_:))
         diffButton.action = #selector(diffClicked(_:))
@@ -98,10 +99,10 @@ final class PullRequestViewController: NSViewController {
 
         let space = NSView()
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        let pages = NSStackView(views: [overviewButton, diffButton, space, modeSlot, reviewButton, mergeButton])
-        pages.spacing = 6
-        pages.setCustomSpacing(12, after: modeSlot)
-        pages.edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
+        let pages = NSStackView(views: [overviewButton, diffButton, space, stateBar, modeSlot, reviewButton, mergeButton, claudeButton])
+        pages.spacing = 8
+        pages.setCustomSpacing(24, after: overviewButton)
+        pages.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 8)
         pages.detachesHiddenViews = true
         let newCard = CardView(newCommits), content = NSStackView(views: [newCard, overview, diffArea])
         content.orientation = .vertical
@@ -138,24 +139,20 @@ final class PullRequestViewController: NSViewController {
                 outer.addSubview(view)
             }
         }
-        add([stateBar, line, pages, content], to: root)
+        add([pages, line, content], to: root)
         add([scroll, composer], to: overview)
         add([diffMessage], to: diffArea)
         layout.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            stateBar.topAnchor.constraint(equalTo: root.topAnchor),
-            stateBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            stateBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            stateBar.heightAnchor.constraint(equalToConstant: 42),
-            line.topAnchor.constraint(equalTo: stateBar.bottomAnchor),
+            line.topAnchor.constraint(equalTo: pages.bottomAnchor),
             line.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             line.heightAnchor.constraint(equalToConstant: 1),
-            pages.topAnchor.constraint(equalTo: line.bottomAnchor),
+            pages.topAnchor.constraint(equalTo: root.topAnchor),
             pages.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             pages.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            pages.heightAnchor.constraint(equalToConstant: 44),
-            content.topAnchor.constraint(equalTo: pages.bottomAnchor),
+            pages.heightAnchor.constraint(equalToConstant: SidebarListController.headerHeight - 1),
+            content.topAnchor.constraint(equalTo: line.bottomAnchor),
             content.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
@@ -165,10 +162,10 @@ final class PullRequestViewController: NSViewController {
             scroll.topAnchor.constraint(equalTo: overview.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: overview.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: overview.trailingAnchor),
-            composer.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 4),
-            composer.bottomAnchor.constraint(equalTo: overview.bottomAnchor, constant: -16),
-            composer.leadingAnchor.constraint(equalTo: layout.main.leadingAnchor, constant: -12),
-            composer.trailingAnchor.constraint(equalTo: layout.main.trailingAnchor, constant: 12),
+            composer.topAnchor.constraint(equalTo: scroll.bottomAnchor),
+            composer.bottomAnchor.constraint(equalTo: overview.bottomAnchor),
+            composer.leadingAnchor.constraint(equalTo: overview.leadingAnchor),
+            composer.trailingAnchor.constraint(equalTo: overview.trailingAnchor),
             layout.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             layout.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             layout.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
@@ -264,7 +261,6 @@ final class PullRequestViewController: NSViewController {
         guard isViewLoaded else { return }
         details = monitor.details[id]
         if seenCommit == nil { seenCommit = details?.headCommit }
-        composer.viewer = monitor.inbox?.viewer ?? ""
         let state = State(details: details, problem: monitor.failures[id]?.text, isNew: details.map { $0.headCommit != seenCommit } ?? false)
         if state != shownState {
             let before = shownState
@@ -291,7 +287,7 @@ final class PullRequestViewController: NSViewController {
         let details = state.details
         showState(state)
         if before == nil || titleField.stringValue != pullTitle {
-            titleField.attributedStringValue = PullRequestLook.text(pullTitle, size: 24, weight: .semibold)
+            titleField.attributedStringValue = PullRequestLook.text(pullTitle, size: 23, weight: .semibold)
         }
         composer.show(details)
         showMerge()
@@ -300,7 +296,7 @@ final class PullRequestViewController: NSViewController {
         newCommits.superview?.isHidden = !state.isNew
         if state.isNew, before?.isNew != true { showNewCommits() }
         let old = before?.details
-        if before == nil || old?.summary.author != details?.summary.author || old?.headBranch != details?.headBranch || old?.baseBranch != details?.baseBranch { showAuthor(details) }
+        if before == nil || old?.summary.author != details?.summary.author || old?.headBranch != details?.headBranch || old?.baseBranch != details?.baseBranch || old?.additions != details?.additions || old?.deletions != details?.deletions { showAuthor(details) }
         guard let details else { return }
         diffButton.detail = details.fileCount > 0 ? String(details.fileCount) : ""
         if old == nil || old?.summary != details.summary || old?.checks != details.checks || old?.reviewers != details.reviewers || old?.merging != details.merging { showFacts(details) }
@@ -335,42 +331,18 @@ final class PullRequestViewController: NSViewController {
 
     private func showState(_ state: State) {
         stateBar.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        guard let shown else { return }
-        let image = NSImageView(image: ReviewLook.icon(shown.state, size: 15))
-        image.toolTip = shown.stateName
-        let name = PullRequestLook.line(PullRequestLook.text(shown.title, weight: .medium))
-        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        var views: [NSView] = [image, name]
-        if let details = state.details, details.fileCount > 0 { views.append(PullRequestLook.line(PullRequestLook.counts(details.additions, details.deletions))) }
-        let more = IconButton("ellipsis", "More", size: 24)
-        more.target = self
-        more.action = #selector(showMore(_:))
-        let space = NSView()
-        space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        views += [more, space]
+        guard shown != nil else { return }
+        var views: [NSView] = []
         if state.details != nil, let problem = state.problem {
             let warning = PullRequestLook.line(PullRequestLook.text("Not up to date", size: 13, color: ReviewLook.running))
             warning.toolTip = problem
             views.append(warning)
         }
-        let number = NSMutableAttributedString(attributedString: PullRequestLook.code((id.repository as NSString).lastPathComponent + id.label)), style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingHead
-        number.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: number.length))
-        let place = NSTextField(labelWithAttributedString: number)
-        place.toolTip = "\(id.repository) \(id.label)"
-        place.usesSingleLineMode = true
-        place.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(200), for: .horizontal)
-        let link = IconButton("link", "Copy Link", size: 24), open = IconButton("arrow.up.right.square", "Open on \(id.service.name)", size: 24)
-        for (button, action) in [(link, #selector(copyLink(_:))), (open, #selector(openPage(_:)))] {
-            button.target = self
-            button.action = action
-            button.isEnabled = state.details != nil
-        }
+        let more = IconButton("ellipsis", "More", size: 26)
+        more.target = self
+        more.action = #selector(showMore(_:))
         claudeButton.isEnabled = state.details != nil
-        for view in views + [place, link, open, claudeButton] { stateBar.addArrangedSubview(view) }
-        stateBar.setCustomSpacing(10, after: open)
-        stateBar.setCustomSpacing(14, after: place)
-        stateBar.setCustomSpacing(4, after: link)
+        for view in views + [more] { stateBar.addArrangedSubview(view) }
     }
 
     /// Who wants which branch where.
@@ -382,10 +354,10 @@ final class PullRequestViewController: NSViewController {
         name.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(490), for: .horizontal)
         var views: [NSView] = [NSImageView(image: Avatar.image(shown.author, size: 18)), name]
         if let details {
-            let branches = PullRequestLook.line(PullRequestLook.code("\(details.baseBranch) \u{2190} \(details.headBranch)"))
-            branches.toolTip = "Into \(details.baseBranch), from \(details.headBranch)"
+            let branches = PullRequestLook.line(PullRequestLook.code("\(details.headBranch) into \(details.baseBranch) \(id.label)"))
+            branches.toolTip = "Into \(details.baseBranch), from \(details.headBranch)\n\(id.repository) \(id.label)"
             branches.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            views += [PullRequestLook.line(PullRequestLook.text("\u{00B7}", color: .tertiaryLabelColor)), branches]
+            views += [branches, PullRequestLook.line(PullRequestLook.counts(details.additions, details.deletions))]
         }
         let space = NSView()
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)

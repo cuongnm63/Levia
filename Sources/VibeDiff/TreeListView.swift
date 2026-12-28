@@ -23,6 +23,10 @@ struct TreeRow: Equatable {
     var check: NSControl.StateValue?
     /// What the box does, for VoiceOver.
     var checkLabel = "Commit"
+    /// Lines that came and went.
+    var counts: LineCount?
+    /// In a list without folders: no room for an arrow.
+    var isFlat = false
 
     var isFolder: Bool { kind != .leaf }
 
@@ -53,6 +57,12 @@ final class TreeListView: NSView {
     var onReturn: (() -> Void)?
     /// One click selects, also a folder, and two open.
     var opensOnDoubleClick = false
+    /// Every row fits: names are cut, and the numbers stand at the right edge.
+    var fitsPane = false { didSet { if fitsPane != oldValue { fitNames() } } }
+    var rowHeight: CGFloat {
+        get { table.rowHeight }
+        set { if table.rowHeight != newValue { table.rowHeight = newValue } }
+    }
     var allowsMultipleSelection: Bool {
         get { table.allowsMultipleSelection }
         set { table.allowsMultipleSelection = newValue }
@@ -139,6 +149,11 @@ final class TreeListView: NSView {
 
     /// As wide as the longest name, so that the list scrolls sideways and cuts none.
     private func fitNames() {
+        scrollView.hasHorizontalScroller = !fitsPane
+        guard !fitsPane else {
+            widest = 0
+            return fitColumn()
+        }
         var widest: CGFloat = 0, measured = 0
         // Measuring takes time: only rows that could be the widest, and not too many of them.
         for row in rows where measured < 300 && TreeCell.most(row) > widest {
@@ -235,8 +250,9 @@ extension TreeCell {
     private static func width(_ text: String, _ size: CGFloat) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size)]).width) + 4 }
     /// All that is not text.
     private static func rest(_ row: TreeRow) -> CGFloat {
-        arrowEnd(depth: row.depth) + 20 + (row.check == nil ? 0 : 24) + (row.hasDot ? 15 : 0) + (row.icon == nil && row.symbol == nil ? 0 : FileIcons.size + 5) + (row.trailing.isEmpty ? 0 : 9)
+        (row.isFlat ? 11 : arrowEnd(depth: row.depth)) + 20 + (row.counts.map { countsWidth($0) + 9 } ?? 0) + (row.check == nil ? 0 : 24) + (row.hasDot ? 15 : 0) + (row.icon == nil && row.symbol == nil ? 0 : FileIcons.size + 5) + (row.trailing.isEmpty ? 0 : 9)
     }
+    private static func countsWidth(_ counts: LineCount) -> CGFloat { CGFloat(String(counts.added).count + String(counts.removed).count + 3) * 8 }
     static func width(of row: TreeRow) -> CGFloat { rest(row) + width(row.name, fontSize) + (row.trailing.isEmpty ? 0 : width(row.trailing, trailingSize)) }
     /// No letter is wider than this.
     static func most(_ row: TreeRow) -> CGFloat { rest(row) + 4 + 17 * CGFloat(row.name.utf16.count + row.trailing.utf16.count) }
@@ -337,11 +353,12 @@ final class TreeCell: NSTableCellView {
     static func arrowEnd(depth: Int) -> CGFloat { 8 + CGFloat(depth) * indent + 13 }
     private let arrow = NSImageView()
     private let icon = NSImageView()
-    let checkBox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    let checkBox: NSButton = CheckBox()
     var onCheck: (String) -> Void = { _ in }
     private let dot = NSImageView()
     private let nameField = NSTextField(labelWithString: "")
     private let trailingField = NSTextField(labelWithString: "")
+    private let countsField = NSTextField(labelWithString: "")
     private var row = TreeRow(id: "", name: "")
 
     init(identifier: NSUserInterfaceItemIdentifier) {
@@ -355,18 +372,18 @@ final class TreeCell: NSTableCellView {
         dot.symbolConfiguration = .init(pointSize: 7, weight: .regular)
         dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Running")
         checkBox.allowsMixedState = true
-        checkBox.controlSize = .small
-        checkBox.refusesFirstResponder = true
         checkBox.target = self
         checkBox.action = #selector(checked(_:))
         // By hand instead of constraints: opening a folder makes many of these at once.
-        for view in [arrow, checkBox, dot, icon, nameField, trailingField] as [NSView] { addSubview(view) }
+        trailingField.lineBreakMode = .byTruncatingMiddle
+        for view in [arrow, checkBox, dot, icon, nameField, trailingField, countsField] as [NSView] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func layout() {
         super.layout()
+        if row.isFlat { return layoutFlat() }
         var x = 8 + CGFloat(row.depth) * Self.indent
         func place(_ view: NSView, _ width: CGFloat, _ height: CGFloat) {
             guard !view.isHidden else { return }
@@ -380,6 +397,30 @@ final class TreeCell: NSTableCellView {
         place(icon, FileIcons.size, FileIcons.size)
         place(nameField, ceil(nameField.intrinsicContentSize.width), ceil(nameField.intrinsicContentSize.height))
         place(trailingField, ceil(trailingField.intrinsicContentSize.width), ceil(trailingField.intrinsicContentSize.height))
+        place(countsField, ceil(countsField.intrinsicContentSize.width), ceil(countsField.intrinsicContentSize.height))
+    }
+
+    /// The numbers at the right, and the name before its folder.
+    private func layoutFlat() {
+        var x: CGFloat = 16, end = bounds.width - 16
+        arrow.frame = .zero
+        func place(_ view: NSView, _ width: CGFloat, _ height: CGFloat, gap: CGFloat) {
+            guard !view.isHidden else { return }
+            view.frame = view.frame(forAlignmentRect: NSRect(x: x, y: ((bounds.height - height) / 2).rounded(), width: width, height: height))
+            x += width + gap
+        }
+        if !countsField.isHidden {
+            let size = countsField.intrinsicContentSize, width = ceil(size.width)
+            countsField.frame = countsField.frame(forAlignmentRect: NSRect(x: end - width, y: ((bounds.height - size.height) / 2).rounded(), width: width, height: ceil(size.height)))
+            end -= width + 10
+        }
+        place(checkBox, 16, 16, gap: 9)
+        place(icon, FileIcons.size, FileIcons.size, gap: 8)
+        place(nameField, max(0, min(ceil(nameField.intrinsicContentSize.width), end - x)), ceil(nameField.intrinsicContentSize.height), gap: 6)
+        // Less than this says nothing.
+        let room = end - x
+        trailingField.alphaValue = room < 24 ? 0 : 1
+        place(trailingField, max(0, min(ceil(trailingField.intrinsicContentSize.width), room)), ceil(trailingField.intrinsicContentSize.height), gap: 0)
     }
 
     func show(_ row: TreeRow) {
@@ -390,6 +431,9 @@ final class TreeCell: NSTableCellView {
         nameField.font = .systemFont(ofSize: Self.fontSize)
         trailingField.stringValue = row.trailing
         trailingField.isHidden = row.trailing.isEmpty
+        trailingField.alphaValue = 1
+        countsField.attributedStringValue = row.counts?.text() ?? NSAttributedString()
+        countsField.isHidden = countsField.attributedStringValue.length == 0
         if case .folder(let isOpen) = row.kind {
             arrow.image = NSImage(systemSymbolName: isOpen ? "chevron.down" : "chevron.right", accessibilityDescription: isOpen ? "Open" : "Closed")
         } else {

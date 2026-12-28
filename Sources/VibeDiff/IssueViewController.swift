@@ -47,14 +47,14 @@ final class IssueViewController: NSViewController {
         root.onCopy = { [weak self] in self?.copyLink(nil) }
         stateBar.spacing = 8
         stateBar.setClippingResistancePriority(.defaultLow, for: .horizontal)
-        stateBar.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 10)
+        stateBar.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 8)
         author.spacing = 6
         messageLabel.textColor = .secondaryLabelColor
         for (button, action) in [(branchButton, #selector(createBranch(_:))), (claudeButton, #selector(sendToClaude(_:)))] {
             button.target = self
             button.action = action
         }
-        claudeButton.fill = Theme.claudeButton
+        claudeButton.linkSymbol = "bubble.left"
         claudeButton.toolTip = "Put this issue in the input of the open chat"
         let top = NSStackView(views: [Self.outdented(parentBox), titleField, author, messageLabel]), bottom = NSStackView(views: [body, Self.outdented(parts), activity])
         for stack in [top, bottom, parentBox, parts, body, activity] {
@@ -81,23 +81,26 @@ final class IssueViewController: NSViewController {
         composer.sendButton.toolTip = "Send the comment (\u{2318}\u{21A9})"
         composer.onTextChange = { [monitor, number] in monitor.drafts[number] = $0.isEmpty ? nil : $0 }
         composer.onSend = { [weak self] in self?.comment() }
-        let box = InputBox(), line = SeparatorLine()
+        let box = InputBox(), line = SeparatorLine(), bottomLine = HairlineView()
         box.wantsLayer = true
+        box.cornerRadius = 8
         composer.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(composer)
-        for view in [stateBar, line, scroll, box] as [NSView] {
+        for view in [stateBar, line, scroll, bottomLine, box] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(view)
         }
         layout.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            stateBar.topAnchor.constraint(equalTo: root.topAnchor), stateBar.heightAnchor.constraint(equalToConstant: 42),
+            stateBar.topAnchor.constraint(equalTo: root.topAnchor), stateBar.heightAnchor.constraint(equalToConstant: SidebarListController.headerHeight - 1),
             stateBar.leadingAnchor.constraint(equalTo: root.leadingAnchor), stateBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             line.topAnchor.constraint(equalTo: stateBar.bottomAnchor), line.heightAnchor.constraint(equalToConstant: 1),
             line.leadingAnchor.constraint(equalTo: root.leadingAnchor), line.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             scroll.topAnchor.constraint(equalTo: line.bottomAnchor), scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            box.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 4), box.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -16),
-            box.leadingAnchor.constraint(equalTo: layout.main.leadingAnchor, constant: -12), box.trailingAnchor.constraint(equalTo: layout.main.trailingAnchor, constant: 12),
+            bottomLine.topAnchor.constraint(equalTo: scroll.bottomAnchor), bottomLine.heightAnchor.constraint(equalToConstant: 1),
+            bottomLine.leadingAnchor.constraint(equalTo: root.leadingAnchor), bottomLine.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            box.topAnchor.constraint(equalTo: bottomLine.bottomAnchor, constant: 13), box.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -14),
+            box.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16), box.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
             composer.topAnchor.constraint(equalTo: box.topAnchor), composer.bottomAnchor.constraint(equalTo: box.bottomAnchor),
             composer.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12), composer.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -8),
             layout.topAnchor.constraint(equalTo: scroll.contentView.topAnchor), layout.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
@@ -131,7 +134,7 @@ final class IssueViewController: NSViewController {
         let before = shownState
         shownState = state
         showState(state)
-        titleField.attributedStringValue = PullRequestLook.text(shown?.title ?? number, size: 24, weight: .semibold)
+        titleField.attributedStringValue = PullRequestLook.text(shown?.title ?? number, size: 23, weight: .semibold)
         if before == nil || before?.details?.issue.parent != details?.issue.parent { showParent() }
         messageLabel.isHidden = details != nil
         messageLabel.stringValue = state.problem ?? "Loading\u{2026}"
@@ -175,19 +178,14 @@ final class IssueViewController: NSViewController {
     private func showState(_ state: State) {
         stateBar.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let place = PullRequestLook.line(PullRequestLook.text(shown?.number ?? number, color: .secondaryLabelColor))
-        let name = PullRequestLook.line(PullRequestLook.text(shown?.title ?? "", weight: .medium)), space = NSView()
+        let space = NSView()
         place.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(760), for: .horizontal)
-        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        // Two letters of it say nothing.
-        name.widthAnchor.constraint(greaterThanOrEqualToConstant: min(90, name.fittingSize.width)).isActive = true
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        let more = IconButton("ellipsis", "More", size: 24), link = IconButton("link", "Copy Title as Link (\u{2318}C)", size: 24), open = IconButton("arrow.up.right.square", "Open in Linear", size: 24)
-        for (button, action) in [(more, #selector(showMore(_:))), (link, #selector(copyLink(_:))), (open, #selector(openPage(_:)))] {
-            button.target = self
-            button.action = action
-            button.isEnabled = shown != nil
-        }
-        var views: [NSView] = [shown.flatMap { IssueLook.icon($0.state, size: 15) }.map { NSImageView(image: $0) }, place, name, more, space].compactMap(\.self)
+        let more = IconButton("ellipsis", "More", size: 26)
+        more.target = self
+        more.action = #selector(showMore(_:))
+        more.isEnabled = shown != nil
+        var views: [NSView] = [shown.flatMap { IssueLook.icon($0.state, size: 15) }.map { NSImageView(image: $0) }, place, space].compactMap(\.self)
         if state.details != nil, let problem = state.problem {
             let warning = PullRequestLook.line(PullRequestLook.text("Not up to date", color: ReviewLook.running))
             warning.toolTip = problem
@@ -197,11 +195,9 @@ final class IssueViewController: NSViewController {
         branchButton.title = state.isOnBranch ? "On Its Branch" : "Create Branch\u{2026}"
         branchButton.toolTip = shown.map { state.isOnBranch ? "The current branch is for this issue" : "Start \($0.branch)" }
         claudeButton.isEnabled = state.details != nil
-        for view in views + [link, open, branchButton, claudeButton] { stateBar.addArrangedSubview(view) }
-        stateBar.setCustomSpacing(4, after: link)
-        stateBar.setCustomSpacing(10, after: open)
-        // Without room for all, these go first; the menu has them too.
-        for (index, view) in [name, link, open, branchButton].enumerated() { stateBar.setVisibilityPriority(NSStackView.VisibilityPriority(100 + 100 * Float(index)), for: view) }
+        for view in views + [more, branchButton, claudeButton] { stateBar.addArrangedSubview(view) }
+        // Without room for all, this one goes first; the menu has it too.
+        stateBar.setVisibilityPriority(NSStackView.VisibilityPriority(200), for: branchButton)
     }
 
     private func showAuthor(_ details: LinearDetails) {

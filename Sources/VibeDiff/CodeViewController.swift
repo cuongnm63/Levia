@@ -31,7 +31,7 @@ private final class ThemedView: NSView {
 
 /// The middle pane: a header with the path and counts above the diff, or a centered message.
 final class CodeViewController: NSViewController {
-    static let headerHeight: CGFloat = 32
+    static let headerHeight = SidebarListController.headerHeight
     static let rowsAboveFirstChange = 3
 
     let model: ProjectModel
@@ -55,7 +55,7 @@ final class CodeViewController: NSViewController {
     }
     /// Whoever keeps that choice; without it there is none.
     var onOpensChanges: ((Bool) -> Void)?
-    let changesBox = NSButton(checkboxWithTitle: "Show changes", target: nil, action: nil)
+    let changesBox: NSButton = CheckBox("Show changes")
     /// By the diff's hunks.
     var openChanges: [Int: OpenChange] = [:]
     var isFollowing = false
@@ -71,7 +71,11 @@ final class CodeViewController: NSViewController {
     private let pathLabel = NSTextField(labelWithString: "")
     private let countsLabel = NSTextField(labelWithString: "")
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
-    private let header = ThemedView(drawsSeparator: true)
+    /// The path, the counts, and the ways to show the file. Whoever takes it out of here gives it a place.
+    let header: NSView = ThemedView(drawsSeparator: true)
+    private let hasHeader: Bool
+    /// At the right end of the header.
+    var headerEnd: NSView?
     /// See `ChangedFile.id`.
     private var shownPath: String?
     private var shownDiff: FileDiff?
@@ -130,7 +134,8 @@ final class CodeViewController: NSViewController {
     /// True while a file that was asked for by key is on its way to the screen.
     var isPreparing: Bool { waiting != nil || pendingArrival != nil }
 
-    init(model: ProjectModel, mode: DiffMode = .unified, syntax: SyntaxColors = SyntaxColors()) {
+    init(model: ProjectModel, mode: DiffMode = .unified, hasHeader: Bool = true, syntax: SyntaxColors = SyntaxColors()) {
+        self.hasHeader = hasHeader
         self.model = model
         chosenMode = mode
         self.syntax = syntax
@@ -145,7 +150,6 @@ final class CodeViewController: NSViewController {
         pathLabel.textColor = Theme.text
         pathLabel.lineBreakMode = .byTruncatingMiddle
         pathLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        countsLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
         countsLabel.setContentHuggingPriority(.required, for: .horizontal)
         countsLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         messageLabel.alignment = .center
@@ -186,15 +190,14 @@ final class CodeViewController: NSViewController {
         pageButton.target = self
         pageButton.action = #selector(togglePage(_:))
         changesBox.isHidden = true
-        changesBox.font = .systemFont(ofSize: 13)
-        changesBox.refusesFirstResponder = true
         changesBox.toolTip = "Show What Was There Without a Click on the Mark"
         changesBox.target = self
         changesBox.action = #selector(toggleOpensChanges(_:))
-        let trailing = NSStackView(views: [countsLabel, changesBox, pageButton])
+        let trailing = NSStackView(views: [changesBox, pageButton] + [headerEnd].compactMap(\.self))
         trailing.spacing = 12
+        trailing.detachesHiddenViews = true
         trailing.setHuggingPriority(.required, for: .horizontal)
-        for subview in [pathLabel, trailing] {
+        for subview in [pathLabel, countsLabel, trailing] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(subview)
         }
@@ -211,21 +214,21 @@ final class CodeViewController: NSViewController {
             self?.focus()
         }
         sticky.onChoose = { [weak self] in self?.goToSticky($0) }
-        for subview in [header, findBar, scrollView, sticky, ruler, messageLabel] {
+        header.translatesAutoresizingMaskIntoConstraints = false
+        for subview in (hasHeader ? [header] : []) + [findBar, scrollView, sticky, ruler, messageLabel] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            pathLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 12),
+            pathLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
             pathLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            trailing.leadingAnchor.constraint(greaterThanOrEqualTo: pathLabel.trailingAnchor, constant: 12),
+            countsLabel.leadingAnchor.constraint(equalTo: pathLabel.trailingAnchor, constant: 14),
+            countsLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            trailing.leadingAnchor.constraint(greaterThanOrEqualTo: countsLabel.trailingAnchor, constant: 12),
             trailing.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -10),
             trailing.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            header.topAnchor.constraint(equalTo: root.topAnchor),
-            header.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            header.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             header.heightAnchor.constraint(equalToConstant: Self.headerHeight),
-            findBar.topAnchor.constraint(equalTo: header.bottomAnchor),
+            findBar.topAnchor.constraint(equalTo: hasHeader ? header.bottomAnchor : root.topAnchor),
             findBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             findBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             barHeight,
@@ -242,9 +245,16 @@ final class CodeViewController: NSViewController {
             ruler.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
             ruler.widthAnchor.constraint(equalToConstant: ChangeRuler.width),
             messageLabel.centerXAnchor.constraint(equalTo: root.centerXAnchor),
-            messageLabel.centerYAnchor.constraint(equalTo: root.centerYAnchor, constant: Self.headerHeight / 2),
+            messageLabel.centerYAnchor.constraint(equalTo: root.centerYAnchor, constant: hasHeader ? Self.headerHeight / 2 : 0),
             messageLabel.widthAnchor.constraint(lessThanOrEqualTo: root.widthAnchor, constant: -48),
         ])
+        if hasHeader {
+            NSLayoutConstraint.activate([
+                header.topAnchor.constraint(equalTo: root.topAnchor),
+                header.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+                header.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            ])
+        }
         view = root
         update()
     }
@@ -399,20 +409,17 @@ final class CodeViewController: NSViewController {
     }
 
     private func showHeader(_ file: ChangedFile?, hunks: [Hunk]? = nil) {
-        header.isHidden = file == nil
+        header.isHidden = file == nil && hasHeader
+        for part in header.subviews where !hasHeader { part.isHidden = file == nil }
         guard let file else { return }
-        pathLabel.stringValue = (file.oldPath.map { "\($0) \u{2192} \(file.path)" } ?? file.path) + (file.revision.map { " \($0.label)" } ?? "")
+        pathLabel.attributedStringValue = PathText.text(file.path, before: file.oldPath.map { "\($0) \u{2192} " } ?? "", after: file.revision.map { " \($0.label)" } ?? "")
         guard let hunks, !hunks.isEmpty else {
             countsLabel.attributedStringValue = NSAttributedString()
             return
         }
         let added = hunks.reduce(0) { $0 + $1.new.count }
         let removed = hunks.reduce(0) { $0 + $1.old.count }
-        let counts = NSMutableAttributedString()
-        counts.append(NSAttributedString(string: "+\(added)", attributes: [.foregroundColor: Theme.addedMark]))
-        counts.append(NSAttributedString(string: "  "))
-        counts.append(NSAttributedString(string: "\u{2212}\(removed)", attributes: [.foregroundColor: Theme.removedMark]))
-        countsLabel.attributedStringValue = counts
+        countsLabel.attributedStringValue = LineCount(added: added, removed: removed).text(size: 13)
     }
 
     private func show(_ diff: FileDiff, of file: ChangedFile) {

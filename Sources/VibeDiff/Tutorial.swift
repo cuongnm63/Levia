@@ -24,8 +24,8 @@ import VibeDiffCore
               keys: [.init("Projects", #selector(Window.switchProject(_:)))], area: { area(of: $0.projectButton) }),
         .init(title: "The branch", text: "The branch you are on. An arrow beside it means there are new commits to pull. Click it to switch, pull, push, or start a new one.",
               keys: [.init("Branches", #selector(Window.switchBranch(_:))), .init("Pull", #selector(Window.pull(_:)))], area: { area(of: $0.branchButton) }),
-        .init(title: "All files", text: "This icon shows every file of the project. You can also open one by its name, or search the text of all of them.",
-              keys: [.init("Go to a file", #selector(Window.goToFile(_:))), .init("Find in files", #selector(Window.showSearchPanel(_:)))], area: { area(of: $0.strip.buttons[.files]) }),
+        .init(title: "All files", text: "Code shows every file of the project. You can also open one by its name, or search the text of all of them.",
+              keys: [.init("Go to a file", #selector(Window.goToFile(_:))), .init("Find in files", #selector(Window.showSearchPanel(_:)))], area: { area(of: $0.navigation.buttons[.files]) }),
         .init(title: "What changed", text: "Every file that is not committed yet. This list follows Claude while it works. Click a file to read it.",
               keys: [.init("Show the changes", #selector(Window.showChanges(_:)))], prepare: { $0.showSidebar(.changes) }, area: { area(of: $0.sidebar.lists) }),
         .init(title: "A change in the file", text: "Green is new, blue is changed, and a red wedge is where lines were removed. Click the mark to see what was there before, or check Show changes above the file to have them all open.",
@@ -46,16 +46,16 @@ import VibeDiffCore
               keys: [.init("Commit", #selector(Window.openCommit(_:))), .init("Push", #selector(Window.pushBranch(_:)))],
               isThere: { !$0.model.files.isEmpty }, prepare: { $0.openCommit(nil) }, area: { $0.changes.isCommitting ? area(of: $0.changes.commitView) : nil }),
         .init(title: "Pull requests", text: "Those that wait for your review on GitHub, GitLab or Bitbucket. Read the files, answer comments, approve, merge, or send one to Claude.",
-              keys: [.init("Pull requests", #selector(Window.showReviews(_:)))], area: { area(of: $0.strip.buttons[.reviews]) }),
+              keys: [.init("Pull requests", #selector(Window.showReviews(_:)))], area: { area(of: $0.navigation.buttons[.reviews]) }),
         .init(title: "Issues", text: "Your issues in Linear, with an API key of yours. Start a branch for one, send it to Claude, change its state or comment on it.",
-              keys: [.init("Issues", #selector(Window.showIssues(_:)))], isThere: { $0.showsIssues }, area: { area(of: $0.strip.buttons[.issues]) }),
+              keys: [.init("Issues", #selector(Window.showIssues(_:)))], isThere: { $0.showsIssues }, area: { area(of: $0.navigation.buttons[.issues]) }),
         .init(title: "Scripts", text: "The scripts of every package.json. A double click runs one; its output is a tab below the code.",
               keys: [.init("Scripts", #selector(Window.toggleScriptList(_:))), .init("Run the last one again", #selector(Window.runScript(_:)))],
-              isThere: { $0.model.hasScripts }, area: { area(of: $0.strip.scriptsButton) }),
-        .init(title: "Git log", text: "Branches and commits. Right-click a commit to check it out, take it over, undo it or change it.",
-              keys: [.init("Git log", #selector(Window.toggleGitLog(_:)))], area: { area(of: $0.strip.gitButton) }),
+              isThere: { $0.model.hasScripts }, area: { area(of: $0.footer.scriptsButton) }),
+        .init(title: "History", text: "Branches and commits. Right-click a commit to check it out, take it over, undo it or change it.",
+              keys: [.init("History", #selector(Window.toggleGitLog(_:)))], area: { area(of: $0.navigation.buttons[.history]) }),
         .init(title: "Terminal", text: "Your own shell in the project folder, below the code. Open as many as you want.",
-              keys: [.init("Terminal", #selector(Window.toggleTerminal(_:)))], area: { area(of: $0.strip.terminalButton) }),
+              keys: [.init("Terminal", #selector(Window.toggleTerminal(_:)))], area: { area(of: $0.footer.terminalButton) }),
         .init(title: "Project settings", text: "What belongs to this project only. Turn on Linear here to have your issues beside the code, and choose which projects of Linear they come from.",
               area: { area(of: $0.settingsButton) }),
         .init(title: "That was all", text: "Click here to see this again. All shortcuts are in VibeDiff \u{203A} Keyboard Shortcuts.", area: { area(of: $0.helpButton) }),
@@ -107,7 +107,7 @@ extension CodeView {
     var onClose: () -> Void = {}
 
     /// What the steps open is closed again at the end.
-    private struct Before { let content: SidebarViewController.Content, hidesList: Bool, hidesChat: Bool, isCommitting: Bool, mode: DiffMode }
+    private struct Before { let content: SidebarViewController.Content, hidesList: Bool, hidesChat: Bool, mode: DiffMode }
     private var before: Before?
 
     init(_ project: ProjectWindowController) {
@@ -121,7 +121,7 @@ extension CodeView {
         guard !isOpen, let project, let window = project.window else { return }
         isOpen = true
         before = Before(content: project.sidebar.shown, hidesList: project.split.changesItem.isCollapsed, hidesChat: project.split.sideItem.isCollapsed,
-                        isCommitting: project.changes.isCommitting, mode: project.modeControl.selected)
+                        mode: project.modeControl.selected)
         for panel in [shade, bubble] as [NSWindow] { panel.appearance = window.appearance }
         window.addChildWindow(shade, ordered: .above)
         window.addChildWindow(bubble, ordered: .above)
@@ -147,7 +147,6 @@ extension CodeView {
         task = Task { [weak self] in
             project.showProject()
             project.dropdown?.close()
-            if self?.before?.isCommitting == false { project.changes.closeCommit() }
             await steps[next].prepare(project)
             project.window?.contentView?.layoutSubtreeIfNeeded()
             for _ in 0..<20 where steps[next].area(project) == nil && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
@@ -208,7 +207,6 @@ extension CodeView {
 
     private func restore() {
         guard let project, let before, project.window?.isVisible == true else { return }
-        if !before.isCommitting { project.changes.closeCommit() }
         if project.modeControl.selected != before.mode { project.modeControl.onChoose(before.mode) }
         // The person may be reading a pull request by now.
         if project.isInProject { project.split.sideItem.isCollapsed = before.hidesChat }

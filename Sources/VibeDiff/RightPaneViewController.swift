@@ -10,8 +10,15 @@ final class RightPaneViewController: NSViewController {
     /// A chat came, went or does something else.
     var onChange: () -> Void = {}
     /// Of the shown chat.
-    let accountButton = HeaderButton(icon: .letters, label: "Claude account", fontSize: 13, weight: .medium, inset: 5)
-    private(set) lazy var bar = TabBar(addTitle: "New Chat", label: "Chats", trailing: accountButton)
+    let accountButton = HeaderButton(label: "Claude account", fontSize: 13, inset: 8)
+    /// Claude waits for an answer in the shown chat.
+    let asksSign = AsksSign()
+    private(set) lazy var bar = TabBar(addTitle: "New Chat", label: "Chats", look: .chats, trailing: {
+        let stack = NSStackView(views: [asksSign, accountButton])
+        stack.spacing = 8
+        stack.detachesHiddenViews = true
+        return stack
+    }())
     private let container = NSView()
     /// Set by the first start, so layout during the window's setup starts nothing.
     private var starts = false
@@ -36,6 +43,7 @@ final class RightPaneViewController: NSViewController {
     }
 
     override func loadView() {
+        accountButton.isSoft = true
         let root = NSView()
         bar.onAdd = { [weak self] in self?.newChat() }
         bar.onChoose = { [weak self] id in
@@ -170,8 +178,9 @@ final class RightPaneViewController: NSViewController {
     private func showTabs() {
         guard isViewLoaded else { return }
         onChange()
+        asksSign.isHidden = !current.isAsking
         bar.show(chats.map { chat in
-            .init(id: ObjectIdentifier(chat), title: title(chat), status: chat.problem != nil ? .failed : .none)
+            .init(id: ObjectIdentifier(chat), title: title(chat), status: chat.problem != nil ? .failed : chat.isAsking && chat !== current ? .waiting : .none)
         }, shown: ObjectIdentifier(current))
     }
 
@@ -193,4 +202,33 @@ final class RightPaneViewController: NSViewController {
 
     /// Hangs up every Claude Code.
     func shutdown() -> [ProcessTeardown] { chats.flatMap { $0.shutdown() } }
+}
+
+/// "Asks", beside the account.
+final class AsksSign: NSView {
+    private static let font = NSFont.systemFont(ofSize: 13)
+
+    init() {
+        super.init(frame: .zero)
+        isHidden = true
+        toolTip = "Claude waits for your answer"
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel("Claude asks")
+        setContentHuggingPriority(.required, for: .horizontal)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 22 + ceil(("Asks" as NSString).size(withAttributes: [.font: Self.font]).width), height: 18) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.asks.setFill()
+        let circle = NSRect(x: 0, y: (bounds.height - 16) / 2, width: 16, height: 16)
+        NSBezierPath(ovalIn: circle).fill()
+        let mark = NSAttributedString(string: "?", attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: Theme.onAsks]), size = mark.size()
+        mark.draw(at: NSPoint(x: circle.midX - size.width / 2, y: circle.midY - size.height / 2))
+        let text = NSAttributedString(string: "Asks", attributes: [.font: Self.font, .foregroundColor: Theme.asks])
+        text.draw(at: NSPoint(x: 22, y: (bounds.height - text.size().height) / 2))
+    }
 }

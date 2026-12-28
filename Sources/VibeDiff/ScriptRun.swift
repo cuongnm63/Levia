@@ -30,7 +30,10 @@ final class ScriptRun: NSViewController, LocalProcessTerminalViewDelegate {
     struct Failure: Error { let reason: String }
     private var command: String
     private var node: String?
-    private(set) var state = State.starting { didSet { if state != oldValue { showState(); onChange() } } }
+    private(set) var state = State.starting { didSet { if state != oldValue { lookForAddress(); showState(); onChange() } } }
+    /// Where its output says it can be reached, such as `localhost:3000`.
+    private(set) var address: String?
+    private var addressTask: Task<Void, Never>?
     var onChange: () -> Void = {}
     private(set) var terminalView: LocalProcessTerminalView?
     private let clipboardGuard = ClipboardGuard()
@@ -115,6 +118,29 @@ final class ScriptRun: NSViewController, LocalProcessTerminalViewDelegate {
 
     private func applyColors() {
         if let terminalView { TerminalViewController.applyColors(to: terminalView, host: host, appearance: view.effectiveAppearance) }
+    }
+
+    // MARK: Its address
+
+    nonisolated static func address(in rows: [String]) -> String? {
+        for row in rows { if let match = row.firstMatch(of: /https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})/) { return "localhost:\(match.2)" } }
+        return nil
+    }
+
+    private func lookForAddress() {
+        addressTask?.cancel()
+        addressTask = nil
+        guard state == .running else { return address = nil }
+        addressTask = Task { [weak self] in
+            // Servers say it soon after the start or not at all.
+            for _ in 0..<45 {
+                try? await Task.sleep(for: .seconds(2), tolerance: .seconds(1))
+                guard !Task.isCancelled, let self, let terminalView else { return }
+                guard let found = Self.address(in: terminalView.terminalContentSnapshot(region: .history(maximumScrollbackRows: 100))?.rows.map(\.text) ?? []) else { continue }
+                address = found
+                return onChange()
+            }
+        }
     }
 
     // MARK: Starting and ending

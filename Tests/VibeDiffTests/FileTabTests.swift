@@ -250,7 +250,6 @@ struct FileTabTests {
         controller.rightPane.bar.onCloseOthers(ObjectIdentifier(chat))
         #expect(controller.rightPane.chats.count == 1 && controller.rightPane.current === chat)
         for _ in 0..<2 { controller.newTerminal(nil) }
-        controller.showGitLog()
         let terminal = controller.panel.terminals[0]
         controller.panel.bar.onCloseOthers(ObjectIdentifier(terminal))
         #expect(controller.panel.tabs.count == 1 && controller.panel.shown === terminal)

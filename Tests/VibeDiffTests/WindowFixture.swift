@@ -46,6 +46,8 @@ final class WindowFixture {
               reviews: ReviewMonitors = ReviewMonitors(), linear: LinearMonitor = LinearMonitor()) -> ProjectWindowController {
         if command != nil { selectTerminal() }
         if storage.read("VibeDiff.editorMode") == nil { WindowLayoutStore(storage: storage).editorMode = editorMode }
+        // Most tests of the changes look at their folders; the app begins with one list.
+        if storage.read("VibeDiff.changesAsList") == nil { WindowLayoutStore(storage: storage).changesAsList = false }
         let opened = subfolder.map { folder.appendingPathComponent($0, isDirectory: true) } ?? folder
         let controller = ProjectWindowController(folder: opened, startupCommand: command, chat: chat, storage: storage, monitor: monitor, reviews: reviews, linear: linear)
         // The app hides them; tests that need new files in the list show them.

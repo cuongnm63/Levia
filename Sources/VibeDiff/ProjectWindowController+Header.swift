@@ -5,6 +5,8 @@ import VibeDiffCore
 
 extension ProjectWindowController {
     func setUpHeader() {
+        projectButton.hasSlash = true
+        Shortcuts.shared.tip(searchButton, "Find in Files", #selector(showSearchPanel(_:)))
         projectButton.target = self
         projectButton.action = #selector(switchProject(_:))
         projectButton.show(folder.lastPathComponent)
@@ -13,6 +15,8 @@ extension ProjectWindowController {
         branchButton.action = #selector(switchBranch(_:))
         branchButton.onSecondaryClick = { [weak self] in self?.showBranchMenu() }
         changes.onCommit = { [weak self] in self?.commit($0, $1, amends: self?.changes.commitView.amends == true, pushes: $2) }
+        changes.onLayout = { [weak self] in self?.showSidebar() }
+        changes.commitView.onPush = { [weak self] in self?.pushBranch(nil) }
         changes.commitView.onAmend = { [weak self] isOn in
             self?.run("Could not read the latest commit") { controller in
                 let latest = try await controller.model.read { try await $0.headCommit() == nil ? nil : try await $0.message(of: "HEAD").text }

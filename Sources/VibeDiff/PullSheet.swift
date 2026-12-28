@@ -72,7 +72,7 @@ final class PullSheet: NSViewController {
             button.target = self
             button.action = action
         }
-        pullButton.fill = Theme.claudeButton
+        pullButton.fill = Theme.fill
         pullButton.keyEquivalent = "\r"
         cancelButton.keyEquivalent = "\u{1B}"
 

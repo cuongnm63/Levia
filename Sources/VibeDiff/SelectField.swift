@@ -63,7 +63,7 @@ final class SelectField: QuietButton {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
         (isEnabled && (isHovered || isOpen) ? Theme.fieldHovered : Theme.field).setFill()
         shape.fill()
-        (isOpen ? NSColor.controlAccentColor : isHovered && isEnabled ? Theme.plainTabEdge : Theme.separator).setStroke()
+        (isOpen ? Theme.accent : isHovered && isEnabled ? Theme.fieldEdge : Theme.separator).setStroke()
         shape.stroke()
         func draw(_ image: NSImage?, centeredAt x: CGFloat) {
             guard let image else { return }
@@ -106,9 +106,9 @@ final class OptionChip: QuietButton {
 
     override func draw(_ dirtyRect: NSRect) {
         let isOn = state == .on, shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 13.5, yRadius: 13.5)
-        (isOn ? Theme.fileTab : isEnabled && isHovered ? Theme.fieldHovered : Theme.field).setFill()
+        (isOn ? Theme.track : isEnabled && isHovered ? Theme.fieldHovered : Theme.field).setFill()
         shape.fill()
-        (isOn ? Theme.fileTabEdge : Theme.separator).setStroke()
+        (isOn ? Theme.fill : Theme.separator).setStroke()
         shape.stroke()
         let text = NSAttributedString(string: title, attributes: [.font: Self.font, .foregroundColor: isEnabled ? NSColor.labelColor : .tertiaryLabelColor]), size = text.size()
         text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))

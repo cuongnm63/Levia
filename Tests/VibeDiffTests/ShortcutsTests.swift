@@ -74,7 +74,7 @@ struct ShortcutsTests {
         #expect(seen.map { places[$0].title } == places.map(\.title).filter { !["Scripts", "Issues"].contains($0) })
         #expect(!project.split.sideItem.isCollapsed)
         click(tutorial.bubble.nextButton)
-        #expect(!tutorial.isOpen && project.split.sideItem.isCollapsed && !project.changes.isCommitting && project.modeControl.selected == .unified)
+        #expect(!tutorial.isOpen && project.split.sideItem.isCollapsed && project.isInProject && project.modeControl.selected == .unified)
     }
 
     @Test func theBubbleStandsBesideItsPlace() {

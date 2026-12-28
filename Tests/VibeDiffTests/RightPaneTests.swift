@@ -26,7 +26,7 @@ struct RightPaneTests {
         #expect(controller.rightPane.chats.count == 1 && !controller.codeArea.isPanelShown)
         #expect(await waitUntil { launches.count == 1 })
         await pump(0.5)
-        #expect(!shellStarted(controller) && controller.strip.terminalButton.state == .off)
+        #expect(!shellStarted(controller) && controller.footer.terminalButton.state == .off)
     }
 
     @Test func aChatBehindAHiddenPaneWaitsUntilThePaneOpens() async {
@@ -155,7 +155,7 @@ struct BottomPanelTests {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }
         let controller = fixture.open(command: nil)
-        let button = controller.strip.terminalButton
+        let button = controller.footer.terminalButton
         click(button)
         #expect(controller.codeArea.isPanelShown && button.state == .on)
         #expect(await waitUntil { shellStarted(controller) && controller.terminal.foreground() != nil })
@@ -199,7 +199,7 @@ struct BottomPanelTests {
         click(bar.tabs[0].closeButton)
         #expect(!controller.codeArea.isPanelShown && controller.panel.tabs.isEmpty)
         #expect(await waitUntil { liveProcesses(group: last.group, pid: last.shell) == 0 })
-        click(controller.strip.terminalButton)
+        click(controller.footer.terminalButton)
         #expect(await waitUntil { shellStarted(controller) && controller.panel.tabs.count == 1 })
     }
 

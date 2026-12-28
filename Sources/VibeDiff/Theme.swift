@@ -15,30 +15,41 @@ enum Theme {
     }
 
     nonisolated static let text = dynamic(light: 0x1F2328, dark: 0xBCBEC4)
-    static let background = dynamic(light: 0xFFFFFF, dark: 0x191A1C)
-    /// Around the panes, as WebStorm's Islands.
-    static let frame = dynamic(light: 0xE9EBF0, dark: 0x26282C)
+    // The colors of the frame are those of `remote.css`, so that the Mac and the phone look alike.
+    static let background = dynamic(light: 0xFFFFFF, dark: 0x0F1012)
+    /// A field, or a quiet button.
+    static let raised = dynamic(light: 0xF4F4F7, dark: 0x17181C)
+    static let pressed = dynamic(light: 0xE7E7ED, dark: 0x212228)
+    static let soft = dynamic(light: 0x666874, dark: 0x9294A0)
+    static let accent = dynamic(light: 0xC2246A, dark: 0xFF8ABB)
+    /// Below white text.
+    static let fill = dynamic(light: 0xD6377C, dark: 0xD6377C)
+    static let fillHovered = dynamic(light: 0xC42D6E, dark: 0xE04A8B)
+    /// The tab of the window that is chosen.
+    static let track = dynamic(light: 0xF8D0E1, dark: 0x4A2336)
+    static let badge = dynamic(light: 0xDCDCE4, dark: 0x3A3B46)
+    static let asks = dynamic(light: 0x8A6200, dark: 0xECC04F)
+    static let onAsks = dynamic(light: 0xFFFFFF, dark: 0x221A04)
+    static let done = dynamic(light: 0x1C7F4D, dark: 0x5FBF8A)
+    static let addedCount = dynamic(light: 0x067D17, dark: 0x6FCF97)
+    static let removedCount = dynamic(light: 0xB3261E, dark: 0xFF7A6B)
     /// A thread within what a review says.
-    static let threadCard = dynamic(light: 0xFFFFFF, dark: 0x1F2023)
-    /// Below the tabs and the path.
-    static let hairline = dynamic(light: 0xE6E8EC, dark: 0x26282B)
-    static let rowSelection = dynamic(light: 0xD4E2FF, dark: 0x2E436E)
-    static let stripSelection = dynamic(light: 0xD3D6DC, dark: 0x43454A)
-    /// The tab that is shown: of the files, and of the chats and terminals.
-    static let fileTab = dynamic(light: 0xE0EAFF, dark: 0x233558)
-    static let fileTabEdge = dynamic(light: 0xA9C3F7, dark: 0x35538F)
-    static let plainTab = dynamic(light: 0xF0F1F4, dark: 0x26282C)
-    static let plainTabEdge = dynamic(light: 0xD0D3D9, dark: 0x43454A)
+    static let threadCard = dynamic(light: 0xFFFFFF, dark: 0x131417)
+    /// Between the panes, and below their headers.
+    static let hairline = dynamic(light: 0xE6E6EB, dark: 0x25262C)
+    /// Of the list with the keyboard; `pressed` in the others.
+    static let rowSelection = dynamic(light: 0xDDDDE6, dark: 0x2A2B33)
     /// What can be chosen in a sheet.
-    static let field = dynamic(light: 0xF7F8FA, dark: 0x222427)
-    static let fieldHovered = dynamic(light: 0xEDEFF3, dark: 0x2D3034)
+    static let field = dynamic(light: 0xF7F7FA, dark: 0x17181C)
+    static let fieldHovered = dynamic(light: 0xEDEDF2, dark: 0x212228)
+    static let fieldEdge = dynamic(light: 0xCFCFD8, dark: 0x3A3B46)
     static let gutterText = dynamic(light: 0x9AA0A6, dark: 0x6F737A)
     static let addedRow = dynamic(light: 0xE3F4E6, dark: 0x233A2B)
     static let removedRow = dynamic(light: 0xFBE3E4, dark: 0x432A2E)
     static let addedInline = dynamic(light: 0xA6E0B3, dark: 0x155031)
     static let removedInline = dynamic(light: 0xFBBABF, dark: 0x7B2636)
-    static let fillerRow = dynamic(light: 0xECEEF1, dark: 0x121314)
-    static let foldRow = dynamic(light: 0xF1F3F5, dark: 0x25272B)
+    static let fillerRow = dynamic(light: 0xECEEF1, dark: 0x17181B)
+    static let foldRow = dynamic(light: 0xF1F3F5, dark: 0x1B1C20)
     /// Behind what a collapsed block shows; it has to stand out on every kind of row.
     static let collapsed = dynamic(light: 0xE4E7EB, dark: 0x393B40)
     static let selection = dynamic(light: 0xB7D4F7, dark: 0x2F4F86)
@@ -50,7 +61,7 @@ enum Theme {
     static let inactiveSelection = dynamic(light: 0xDADDE1, dark: 0x3A3C41)
     static let changeBar = NSColor.controlAccentColor
     static let changeBarInactive = dynamic(light: 0xA9AEB5, dark: 0x5C6067)
-    static let separator = dynamic(light: 0xDADDE1, dark: 0x393B40)
+    static let separator = dynamic(light: 0xDADDE1, dark: 0x2E3037)
 
     /// The file colors of WebStorm's new interface (IntelliJ's `FILESTATUS_` values).
     static let modifiedFile = dynamic(light: 0x0033B3, dark: 0x70AEFF)
@@ -66,15 +77,13 @@ enum Theme {
     static let matchEdge = dynamic(light: 0x8F6200, dark: 0xC99A2E)
     static let currentMatch = dynamic(light: 0xFFC266, dark: 0x653C08)
     static let currentMatchEdge = dynamic(light: 0x1F2328, dark: 0xFFE9B0)
-    /// Below white text.
-    static let claudeButton = dynamic(light: 0x2F65D9, dark: 0x3466D3)
     static let commentMark = dynamic(light: 0x2F6FDE, dark: 0x4C8DFF)
     static let link = dynamic(light: 0x0033B3, dark: 0x70AEFF)
     /// The name of what nothing uses.
     static let unused = dynamic(light: 0x8C8F96, dark: 0x6F737A)
     /// Behind code in a list, below the pointer.
     static let hoveredCode = dynamic(light: 0xE6EBF3, dark: 0x2F3238)
-    static let caretRow = dynamic(light: 0xF3F6FC, dark: 0x202227)
+    static let caretRow = dynamic(light: 0xF3F6FC, dark: 0x191A1E)
     static let markedLine = dynamic(light: 0xFFF1BF, dark: 0x3B3620)
 
     nonisolated static let keyword = dynamic(light: 0x0033B3, dark: 0xCF8E6D)

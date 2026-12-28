@@ -17,15 +17,16 @@ struct SidebarTests {
         defer { fixture.tearDown() }
         fixture.makeRepo(changing: ["src/a.txt": [3]])
         let controller = fixture.open(command: nil)
-        let strip = controller.strip
+        let strip = controller.navigation
         #expect(await waitUntil { controller.model.files.count == 1 })
-        #expect(strip.buttons[.changes]?.state == .on && strip.scriptsButton.isHidden)
+        #expect(strip.buttons[.changes]?.state == .on && strip.buttons[.changes]?.count == 1 && controller.footer.scriptsButton.isHidden)
         click(try #require(strip.buttons[.files]))
         #expect(controller.sidebar.shown == .files && strip.buttons[.files]?.state == .on && strip.buttons[.changes]?.state == .off)
         #expect(controller.sidebar.changes.view.isHidden && controller.model.showsAllFiles)
         click(try #require(strip.buttons[.files]))
         #expect(await waitUntil { controller.split.changesItem.isCollapsed })
-        #expect(strip.buttons[.files]?.state == .off && !controller.model.showsAllFiles && controller.model.fileTree == nil)
+        // The code is still there, so its tab stays chosen.
+        #expect(strip.buttons[.files]?.state == .on && !controller.model.showsAllFiles && controller.model.fileTree == nil)
         click(try #require(strip.buttons[.changes]))
         #expect(!controller.split.changesItem.isCollapsed && controller.sidebar.shown == .changes)
         // The next window starts with the list chosen last.
@@ -38,18 +39,18 @@ struct SidebarTests {
         defer { fixture.tearDown() }
         fixture.write("package.json", #"{"scripts": {"dev": "x"}}"#)
         fixture.makeRepo(changing: ["src/a.txt": [3]])
-        let controller = fixture.open(command: nil), sidebar = controller.sidebar, strip = controller.strip
+        let controller = fixture.open(command: nil), sidebar = controller.sidebar, strip = controller.navigation, scripts = controller.footer.scriptsButton
         #expect(await waitUntil { sidebar.areScriptsShown && sidebar.scripts.parent === sidebar })
         func share() -> CGFloat {
             controller.window?.contentView?.layoutSubtreeIfNeeded()
             return sidebar.scripts.view.frame.height / sidebar.view.frame.height
         }
-        #expect(abs(share() - 0.3) < 0.02 && sidebar.shown == .changes && !sidebar.changes.view.isHidden && strip.scriptsButton.state == .on && strip.buttons[.changes]?.state == .on)
+        #expect(abs(share() - 0.3) < 0.02 && sidebar.shown == .changes && !sidebar.changes.view.isHidden && scripts.state == .on && strip.buttons[.changes]?.state == .on)
         // Another list leaves them, and their icon only hides them.
         click(try #require(strip.buttons[.files]))
         #expect(sidebar.shown == .files && sidebar.scripts.parent === sidebar && !sidebar.scripts.view.isHidden)
-        click(strip.scriptsButton)
-        #expect(sidebar.scripts.parent == nil && strip.scriptsButton.state == .off && !controller.split.changesItem.isCollapsed && sidebar.shown == .files)
+        click(scripts)
+        #expect(sidebar.scripts.parent == nil && scripts.state == .off && !controller.split.changesItem.isCollapsed && sidebar.shown == .files)
         #expect(await waitUntil { abs(sidebar.files.view.frame.height - sidebar.view.frame.height) < 1 })
         #expect(!fixture.open(command: nil).sidebar.showsScripts)
         controller.showScriptList(nil)

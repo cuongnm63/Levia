@@ -18,7 +18,7 @@ final class ListFrame: NSView {
     init(_ title: String) {
         titleLabel = NSTextField(labelWithString: title)
         super.init(frame: .zero)
-        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
         messageLabel.alignment = .center
         messageLabel.textColor = .secondaryLabelColor
         noteLabel.font = .systemFont(ofSize: 12)
@@ -45,23 +45,27 @@ final class ListFrame: NSView {
         message.spacing = 10
         buttons.spacing = 4
         buttons.addArrangedSubview(refreshButton)
-        let top = NSStackView(views: [titleLabel, NSView(), buttons])
+        let top = NSStackView(views: [titleLabel, NSView(), buttons]), line = HairlineView()
         tabs.isHidden = true
-        let content = NSStackView(views: [top, tabs, noteLabel])
+        let content = NSStackView(views: [tabs, noteLabel])
         content.orientation = .vertical
         content.alignment = .leading
         content.spacing = 4
-        content.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 4, right: 10)
-        for view in [content, scroll, message] as [NSView] {
+        content.edgeInsets = NSEdgeInsets(top: 8, left: 14, bottom: 0, right: 10)
+        content.detachesHiddenViews = true
+        for view in [top, line, content, scroll, message] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: topAnchor),
+            top.topAnchor.constraint(equalTo: topAnchor), top.heightAnchor.constraint(equalToConstant: SidebarListController.headerHeight - 1),
+            top.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16), top.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            line.topAnchor.constraint(equalTo: top.bottomAnchor), line.heightAnchor.constraint(equalToConstant: 1),
+            line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.topAnchor.constraint(equalTo: line.bottomAnchor),
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
             content.trailingAnchor.constraint(equalTo: trailingAnchor),
-            top.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -22),
-            tabs.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -22),
+            tabs.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -24),
             noteLabel.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, constant: -22),
             scroll.topAnchor.constraint(equalTo: content.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -95,14 +99,7 @@ final class ListFrame: NSView {
 }
 
 /// A soft fill in place of the accent color, on which the states would not be readable.
-final class ReviewRowView: NSTableRowView {
-    override func drawSelection(in dirtyRect: NSRect) {
-        Theme.inactiveSelection.withAlphaComponent(isEmphasized ? 1 : 0.6).setFill()
-        NSBezierPath(roundedRect: bounds.insetBy(dx: 6, dy: 1), xRadius: 6, yRadius: 6).fill()
-    }
-
-    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
-}
+final class ReviewRowView: IslandRowView {}
 
 /// Draws its two lines itself.
 class ListCell: NSTableCellView {
@@ -126,7 +123,7 @@ class ListCell: NSTableCellView {
 
     func draw(group title: String, _ count: Int, _ isOpen: Bool) {
         let middle: CGFloat = 18
-        var x = draw(title, .systemFont(ofSize: 13), .secondaryLabelColor, x: 14, middle: middle)
+        var x = draw(title, .systemFont(ofSize: 13), Theme.soft, x: 16, middle: middle)
         x = draw(String(count), .monospacedDigitSystemFont(ofSize: 13, weight: .regular), .tertiaryLabelColor, x: x + 6, middle: middle)
         draw(ReviewLook.symbol(isOpen ? "chevron.down" : "chevron.right", .tertiaryLabelColor, size: 8, weight: .semibold), center: NSPoint(x: x + 11, y: middle))
     }

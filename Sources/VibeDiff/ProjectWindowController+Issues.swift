@@ -20,7 +20,7 @@ extension ProjectWindowController {
             self?.showBranchIssue()
             self?.reviewScreen.review?.updateIssue()
         }
-        strip.showIssues(showsIssues)
+        navigation.showIssues(showsIssues)
         list.projects = project.linear.projects
     }
 
@@ -59,7 +59,7 @@ extension ProjectWindowController {
 
     // MARK: The issue of the branch
 
-    private var branchIssue: LinearIssue? { if case .branch(let name)? = model.head { issue(of: name) } else { nil } }
+    var branchIssue: LinearIssue? { if case .branch(let name)? = model.head { issue(of: name) } else { nil } }
     func issue(of branch: String) -> LinearIssue? { showsIssues ? linear.issue(of: branch) : nil }
     func lookForIssue(of branch: String) { if showsIssues { linear.look(for: branch) } }
 

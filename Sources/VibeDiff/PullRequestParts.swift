@@ -126,7 +126,7 @@ final class SideRow: NSView {
     override func accessibilityPerformPress() -> Bool { onClick?(); return onClick != nil }
 }
 
-/// A round button that draws itself: the pages of a pull request, and the answers to it.
+/// A button that draws itself: the pages of a pull request, and what is done with it.
 final class PillButton: QuietButton {
     /// Behind the title, such as a number.
     var detail = "" { didSet { if detail != oldValue { invalidateIntrinsicContentSize(); needsDisplay = true } } }
@@ -137,6 +137,10 @@ final class PillButton: QuietButton {
     var arrowMenu: (() -> NSMenu)? { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
     /// One of several beside each other: narrower, and only the chosen one has a fill.
     var isTab = false { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
+    /// A page of the header, with a line below the one that is shown.
+    var isPage = false { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
+    /// Before the title of one without a box, in the color of the app.
+    var linkSymbol: String? { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
     private static let arrowWidth: CGFloat = 24
     private var arrowSpace: CGFloat { arrowMenu == nil ? 0 : Self.arrowWidth }
     private static let font = NSFont.systemFont(ofSize: 13, weight: .medium)
@@ -164,10 +168,34 @@ final class PillButton: QuietButton {
         return text
     }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: ceil(text(.labelColor, .labelColor).size().width) + (isTab ? 14 : 26) + arrowSpace, height: isTab ? 24 : Self.height) }
+    override var intrinsicContentSize: NSSize {
+        let width = ceil(text(.labelColor, .labelColor).size().width)
+        if isPage { return NSSize(width: width, height: SidebarListController.headerHeight - 1) }
+        if linkSymbol != nil { return NSSize(width: width + 44, height: 30) }
+        return NSSize(width: width + (isTab ? 14 : 26) + arrowSpace, height: isTab ? 24 : Self.height)
+    }
+
+    private func drawPage() {
+        let text = text(isSelected || isHovered ? .labelColor : Theme.soft, Theme.soft), size = text.size()
+        text.draw(at: NSPoint(x: 0, y: ((bounds.height - size.height) / 2).rounded()))
+        guard isSelected else { return }
+        Theme.accent.setFill()
+        NSRect(x: 0, y: isFlipped ? bounds.height - 2 : 0, width: bounds.width, height: 2).fill()
+    }
+
+    private func drawLink(_ symbol: String) {
+        drawBackground()
+        let color: NSColor = isEnabled ? Theme.accent : .tertiaryLabelColor, text = text(color, color), size = text.size()
+        if let image = Self.symbol(symbol, 13, color, weight: .medium) {
+            image.draw(in: NSRect(x: 10, y: (bounds.height - image.size.height) / 2, width: image.size.width, height: image.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
+        text.draw(at: NSPoint(x: bounds.width - 10 - ceil(size.width), y: ((bounds.height - size.height) / 2).rounded()))
+    }
 
     override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.height / 2, yRadius: bounds.height / 2)
+        if isPage { return drawPage() }
+        if let linkSymbol { return drawLink(linkSymbol) }
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
         let isFilled = fill != nil && isEnabled
         let isBare = isTab && !isSelected
         if let fill, isEnabled { fill.setFill() } else { (isSelected ? ChatTheme.bubble : ChatTheme.cardBackground).setFill() }
@@ -213,9 +241,9 @@ final class SendCircle: QuietButton {
     override var isEnabled: Bool { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
-        (isEnabled ? NSColor.labelColor.withAlphaComponent(isHovered || isHighlighted ? 0.8 : 1) : ChatTheme.bubble).setFill()
+        (!isEnabled ? Theme.pressed : isHovered || isHighlighted ? Theme.fillHovered : Theme.fill).setFill()
         NSBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1)).fill()
-        guard let arrow = Self.symbol("arrow.up", 11, isEnabled ? Theme.background : .tertiaryLabelColor, weight: .bold) else { return }
+        guard let arrow = Self.symbol("arrow.up", 11, isEnabled ? .white : .tertiaryLabelColor, weight: .bold) else { return }
         arrow.draw(in: NSRect(x: bounds.midX - arrow.size.width / 2, y: bounds.midY - arrow.size.height / 2, width: arrow.size.width, height: arrow.size.height),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
@@ -378,10 +406,10 @@ enum PullRequestLook {
     }
 
     static func counts(_ additions: Int, _ deletions: Int) -> NSAttributedString {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        let font = ChatTheme.code(13)
         let text = NSMutableAttributedString()
-        if additions > 0 || deletions == 0 { text.append(NSAttributedString(string: "+\(additions)", attributes: [.font: font, .foregroundColor: Theme.addedMark])) }
-        if deletions > 0 { text.append(NSAttributedString(string: (additions > 0 ? "  " : "") + "\u{2212}\(deletions)", attributes: [.font: font, .foregroundColor: Theme.removedMark])) }
+        if additions > 0 || deletions == 0 { text.append(NSAttributedString(string: "+\(additions)", attributes: [.font: font, .foregroundColor: Theme.addedCount])) }
+        if deletions > 0 { text.append(NSAttributedString(string: (additions > 0 ? " " : "") + "\u{2212}\(deletions)", attributes: [.font: font, .foregroundColor: Theme.removedCount])) }
         return text
     }
 
@@ -454,15 +482,15 @@ enum PullRequestLook {
     }
 }
 
-/// What the user says, in one box with the three ways to send it.
+/// At the bottom of the page: what the user says, which grows with its text, and the ways to send it.
 final class ReviewComposer: NSView {
     let textView = CommitTextView(usingTextLayoutManager: true)
     let commentButton: NSButton = SendCircle()
-    let changesButton: NSButton = PillButton("Request Changes")
-    let approveButton: NSButton = PillButton("Approve")
-    private let avatar = NSImageView()
-    /// Who writes.
-    var viewer = "" { didSet { if viewer != oldValue { avatar.image = Avatar.image(viewer, size: 18) } } }
+    let changesButton: NSButton = FilledButton("Request changes")
+    let approveButton: NSButton = FilledButton("Approve", isMain: true)
+    private static let line: CGFloat = 20, tallest: CGFloat = 132
+    private let scroll = NSScrollView()
+    private lazy var heightConstraint = scroll.heightAnchor.constraint(equalToConstant: Self.line)
     let hintLabel = NSTextField(labelWithString: "")
     var onSend: (ReviewAnswer) -> Void = { _ in }
     var onTextChange: (String) -> Void = { _ in }
@@ -481,57 +509,65 @@ final class ReviewComposer: NSView {
         textView.onTextChange = { [weak self] in
             guard let self else { return }
             enable()
+            fit()
             onTextChange(textView.string)
         }
         for (button, action) in [(commentButton, #selector(comment(_:))), (changesButton, #selector(requestChanges(_:))), (approveButton, #selector(approve(_:)))] {
             button.target = self
             button.action = action
         }
-        (approveButton as? PillButton)?.fill = NSColor(srgbRed: 0.12, green: 0.52, blue: 0.25, alpha: 1)
         commentButton.toolTip = "Send the comment (\u{2318}\u{21A9})"
         hintLabel.font = .systemFont(ofSize: 12)
         hintLabel.textColor = .secondaryLabelColor
         hintLabel.lineBreakMode = .byTruncatingTail
         hintLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let scroll = NSScrollView()
         scroll.documentView = textView
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        let box = InputBox()
+        let box = InputBox(), buttons = NSStackView(views: [hintLabel, changesButton, approveButton]), line = HairlineView()
         box.wantsLayer = true
-        box.cornerRadius = 10
-        let buttons = NSStackView(views: [hintLabel, changesButton, approveButton, commentButton])
+        box.cornerRadius = 8
         buttons.spacing = 8
-        hintLabel.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        for view in [avatar, scroll, buttons] as [NSView] {
+        buttons.detachesHiddenViews = true
+        for view in [scroll, commentButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             box.addSubview(view)
         }
-        box.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(box)
+        for view in [box, buttons, line] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
         NSLayoutConstraint.activate([
-            box.topAnchor.constraint(equalTo: topAnchor),
-            box.leadingAnchor.constraint(equalTo: leadingAnchor),
-            box.trailingAnchor.constraint(equalTo: trailingAnchor),
-            box.bottomAnchor.constraint(equalTo: bottomAnchor),
-            avatar.topAnchor.constraint(equalTo: box.topAnchor, constant: 12),
-            avatar.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12),
-            avatar.widthAnchor.constraint(equalToConstant: 18), avatar.heightAnchor.constraint(equalToConstant: 18),
-            scroll.topAnchor.constraint(equalTo: box.topAnchor, constant: 10),
-            scroll.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: 5),
-            scroll.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -10),
-            scroll.heightAnchor.constraint(equalToConstant: 38),
-            buttons.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 4),
-            buttons.leadingAnchor.constraint(equalTo: scroll.leadingAnchor, constant: 5),
-            buttons.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -10),
-            buttons.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -10),
+            line.topAnchor.constraint(equalTo: topAnchor), line.heightAnchor.constraint(equalToConstant: 1),
+            line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
+            box.topAnchor.constraint(equalTo: topAnchor, constant: 14), box.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -14),
+            box.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            box.trailingAnchor.constraint(equalTo: buttons.leadingAnchor, constant: -8),
+            box.widthAnchor.constraint(greaterThanOrEqualToConstant: 140),
+            scroll.topAnchor.constraint(equalTo: box.topAnchor, constant: 7), scroll.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -7), heightConstraint,
+            scroll.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 8), scroll.trailingAnchor.constraint(equalTo: commentButton.leadingAnchor, constant: -4),
+            commentButton.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -3), commentButton.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -3),
+            buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16), buttons.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            buttons.heightAnchor.constraint(equalToConstant: FilledButton.height),
         ])
         show(nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layout() {
+        super.layout()
+        fit()
+    }
+
+    private func fit() {
+        guard let layout = textView.textLayoutManager, textView.frame.width > 0 else { return }
+        layout.ensureLayout(for: layout.documentRange)
+        let height = min(Self.tallest, max(Self.line, ceil(layout.usageBoundsForTextContainer.height) + 4))
+        if heightConstraint.constant != height { heightConstraint.constant = height }
+    }
 
     func show(_ pull: PullRequestDetails?) {
         let isOpen = pull.map { $0.summary.state == .open || $0.summary.state == .draft } ?? false
@@ -539,6 +575,8 @@ final class ReviewComposer: NSView {
         canReview = isOpen && pull?.isOwn == false
         isApproved = isOpen && pull?.isApprovedByViewer == true
         hintLabel.stringValue = pull == nil ? "" : !isOpen ? "It is not open any more." : pull?.isOwn == true ? "You cannot review your own \(pull?.id.service.request ?? "pull request")." : ""
+        hintLabel.isHidden = hintLabel.stringValue.isEmpty
+        for button in [changesButton, approveButton] { button.isHidden = !hintLabel.isHidden }
         approveButton.title = isApproved ? "Approved" : "Approve"
         enable()
     }
@@ -546,6 +584,7 @@ final class ReviewComposer: NSView {
     private func enable() {
         let hasText = !text.isEmpty
         commentButton.isEnabled = canComment && hasText && !isSending
+        commentButton.isHidden = !hasText
         // GitHub refuses it without a reason.
         changesButton.isEnabled = canReview && hasText && !isSending
         changesButton.toolTip = hasText ? nil : "Write what should change first"
@@ -571,8 +610,6 @@ final class InputBox: NSView {
 
     override func updateLayer() {
         layer?.cornerRadius = cornerRadius
-        layer?.borderWidth = 1
         layer?.backgroundColor = ChatTheme.inputBackground.cgColor
-        layer?.borderColor = ChatTheme.inputBorder.cgColor
     }
 }

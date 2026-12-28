@@ -34,8 +34,7 @@ final class ModeControl: NSStackView {
 
     private func showSelected() {
         for (button, mode) in zip(buttons, DiffMode.allCases) {
-            button.isOpen = mode == selected
-            button.contentTintColor = mode == selected ? .labelColor : .secondaryLabelColor
+            button.contentTintColor = mode == selected ? Theme.accent : Theme.soft
             button.setAccessibilityValue(mode == selected)
         }
     }

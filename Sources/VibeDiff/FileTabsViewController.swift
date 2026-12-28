@@ -1,7 +1,7 @@
 import AppKit
 import VibeDiffCore
 
-/// The tabs of the files above the code. It follows the model's selection, which stays the one truth; a tab holds no content.
+/// The path, the tabs of the files, the code, and below it what to do next with a changed file. It follows the model's selection, which stays the one truth; a tab holds no content.
 final class FileTabsViewController: NSViewController {
     final class Tab {
         var path: String
@@ -29,7 +29,13 @@ final class FileTabsViewController: NSViewController {
     private(set) var shown: Tab?
     private var showCount = 0
     let modes = ModeControl(returnsToFile: true)
-    private(set) lazy var bar = TabBar(addTitle: "Go to File or Folder", label: "Files", isOfFiles: true, trailing: modes)
+    private(set) lazy var bar = TabBar(addTitle: "Go to File or Folder", label: "Files", look: .files, trailing: placeLabel)
+    /// Which of the changed files it is.
+    private let placeLabel = NSTextField(labelWithString: "")
+    let askButton = FilledButton("Ask Claude", symbol: "bubble.left"), nextButton = FilledButton("Next file", isMain: true)
+    private let steps = NSView()
+    private var stepsHeight: NSLayoutConstraint?
+    static let stepsHeight: CGFloat = 54
     var onAdd: () -> Void = {}
     /// A file was asked for, also the one that is shown.
     var onChoose: () -> Void = {}
@@ -64,24 +70,62 @@ final class FileTabsViewController: NSViewController {
             show(tab)
             for other in tabs where other !== tab { close(other) }
         }
+        placeLabel.font = ChatTheme.code(13)
+        placeLabel.textColor = Theme.soft
+        placeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         code.onTyped = { [weak self] in self?.update() }
         model.onChoose = { [weak self] in if let self, !isFollowing { onChoose() } }
         addChild(code)
-        for view in [bar, code.view] as [NSView] {
+        let line = HairlineView()
+        for view in [askButton, nextButton, line] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            steps.addSubview(view)
+        }
+        nextButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        steps.clipsToBounds = true
+        let height = steps.heightAnchor.constraint(equalToConstant: 0)
+        stepsHeight = height
+        for view in [code.header, bar, code.view, steps] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: root.topAnchor),
+            code.header.topAnchor.constraint(equalTo: root.topAnchor),
+            code.header.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            code.header.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: code.header.bottomAnchor),
             bar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             code.view.topAnchor.constraint(equalTo: bar.bottomAnchor),
             code.view.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             code.view.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            code.view.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            code.view.bottomAnchor.constraint(equalTo: steps.topAnchor),
+            steps.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            steps.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            steps.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            height,
+            line.topAnchor.constraint(equalTo: steps.topAnchor), line.heightAnchor.constraint(equalToConstant: 1),
+            line.leadingAnchor.constraint(equalTo: steps.leadingAnchor), line.trailingAnchor.constraint(equalTo: steps.trailingAnchor),
+            askButton.topAnchor.constraint(equalTo: steps.topAnchor, constant: 10),
+            askButton.leadingAnchor.constraint(equalTo: steps.leadingAnchor, constant: 16),
+            nextButton.centerYAnchor.constraint(equalTo: askButton.centerYAnchor),
+            nextButton.trailingAnchor.constraint(equalTo: steps.trailingAnchor, constant: -16),
+            nextButton.leadingAnchor.constraint(greaterThanOrEqualTo: askButton.trailingAnchor, constant: 10),
         ])
         view = root
         showTabs()
+    }
+
+    /// `files`: the changes, while their list is the one that is chosen.
+    func showSteps(_ files: [ChangedFile]) {
+        guard isViewLoaded else { return }
+        let index = model.selection.flatMap { shown in shown.revision == nil ? files.firstIndex { $0.path == shown.path } : nil }
+        placeLabel.stringValue = index.map { "\($0 + 1)/\(files.count)" } ?? ""
+        stepsHeight?.constant = index == nil ? 0 : Self.stepsHeight
+        steps.isHidden = index == nil
+        let next = index.flatMap { files.indices.contains($0 + 1) ? files[$0 + 1] : nil }
+        nextButton.isHidden = next == nil
+        nextButton.detail = next.map { ($0.path as NSString).lastPathComponent } ?? ""
     }
 
     private func tab(_ id: ObjectIdentifier) -> Tab? { tabs.first { ObjectIdentifier($0) == id } }
@@ -260,10 +304,10 @@ final class FileTabsViewController: NSViewController {
             // Files of the same name say where they are.
             let title = names[name, default: []].count > 1 && folder.length > 0 ? "\(folder.lastPathComponent)/\(name)" : name
             if let past = tab.past?.revision {
-                return .init(id: ObjectIdentifier(tab), title: "\(name) \(past.label)", toolTip: "\(tab.path) in \(past.pullRequest.map { "\($0.service.request) \($0.label) of \($0.repository)" } ?? "commit \(past.shortCommit)")", isPassing: tab.isPassing, isWhole: true, icon: FileIcons.image(of: tab.path))
+                return .init(id: ObjectIdentifier(tab), title: "\(name) \(past.label)", toolTip: "\(tab.path) in \(past.pullRequest.map { "\($0.service.request) \($0.label) of \($0.repository)" } ?? "commit \(past.shortCommit)")", isPassing: tab.isPassing, isWhole: true)
             }
             return .init(id: ObjectIdentifier(tab), title: title, toolTip: tab.path, isPassing: tab.isPassing, isWhole: true,
-                         mark: changed[tab.path].flatMap { FileMark($0) } ?? (tab === shown && isTyped ? .modified : nil), icon: FileIcons.image(of: tab.path))
+                         mark: changed[tab.path].flatMap { FileMark($0) } ?? (tab === shown && isTyped ? .modified : nil))
         }, shown: shown.map { ObjectIdentifier($0) })
     }
 }

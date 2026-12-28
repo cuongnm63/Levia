@@ -7,16 +7,31 @@ final class ChangesViewController: SidebarListController {
     private let store: WindowLayoutStore
     private var closedFolders: Set<String> = []
     private var revealedPath: String?
-    /// Whether the message is open below the list, and the files have boxes.
+    /// The message is below the list, and the files have boxes: always, but not while a merge is under way, which is committed as a whole.
     private(set) var isCommitting = false
     /// Files whose box the user changed; the others are checked unless git does not know them yet.
     private var choices: [String: Bool] = [:]
     let commitView = CommitView()
+    /// The files have another order.
+    var onLayout: () -> Void = {}
     var onCommit: (_ files: [ChangedFile], _ message: String, _ pushes: Bool) -> Void = { _, _, _ in }
 
     /// A list of files, or a tree of folders.
     let layoutControl = IconChoice([("list.bullet", "Files as a list"), ("list.bullet.indent", "Files in their folders")])
-    override var titleButton: NSView? { layoutControl }
+    private let countsLabel = NSTextField(labelWithString: "")
+    override var titleView: NSView { heading }
+    private lazy var heading: NSStackView = {
+        let stack = NSStackView(views: [commitView.allBox, titleLabel])
+        stack.spacing = 9
+        stack.detachesHiddenViews = true
+        return stack
+    }()
+    override var titleButton: NSView? { ending }
+    private lazy var ending: NSStackView = {
+        let stack = NSStackView(views: [countsLabel, layoutControl])
+        stack.spacing = 8
+        return stack
+    }()
 
     init(model: ProjectModel, store: WindowLayoutStore) {
         self.model = model
@@ -37,21 +52,34 @@ final class ChangesViewController: SidebarListController {
             showRows()
         }
         list.onCheck = { [weak self] in self?.check($0) }
-        layoutControl.selected = store.changesAsList ? 0 : 1
+        countsLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        showLayout()
         layoutControl.onChoose = { [weak self] index in
             guard let self else { return }
             store.changesAsList = index == 0
-            layoutControl.selected = index
+            showLayout()
             showRows()
+            onLayout()
         }
         commitView.onCheckAll = { [weak self] in if let self { check(model.files) } }
-        commitView.onClose = { [weak self] in self?.closeCommit() }
+        commitView.onClose = { [weak self] in self?.leaveCommit() }
         commitView.onCommit = { [weak self] pushes in if let self { onCommit(checkedFiles, commitView.message, pushes) } }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private var asList: Bool { store.changesAsList }
+
+    /// One symbol, for the other way to show them.
+    private func showLayout() {
+        layoutControl.selected = asList ? 0 : 1
+        for (index, button) in layoutControl.buttons.enumerated() { button.isHidden = index == layoutControl.selected }
+        list.fitsPane = asList
+        list.rowHeight = asList ? 38 : 28
+    }
+
+    /// In the order of the list.
+    var shownFiles: [ChangedFile] { asList ? model.files.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending } : model.files }
 
     private func choose(_ id: String) {
         if let file = model.files.first(where: { $0.path == id }) { model.selection = file }
@@ -64,6 +92,10 @@ final class ChangesViewController: SidebarListController {
         errorLabel.isHidden = model.displayedError == nil
         emptyLabel.stringValue = "No changes"
         emptyLabel.isHidden = !model.files.isEmpty || model.displayedError != nil
+        let count = model.files.count
+        titleLabel.stringValue = count == 0 ? "Changes" : "\(count) \(count == 1 ? "file" : "files") changed"
+        countsLabel.attributedStringValue = model.files.reduce(LineCount()) { $0 + (model.lineCounts[$1.path] ?? LineCount()) }.text()
+        layoutControl.isHidden = count == 0
 
         let selected = model.selection.flatMap { $0.status == .unchanged || $0.revision != nil ? nil : $0.path }
         // Another file opens the folders around it; a rebuilt list leaves them, the scrolling and the keyboard's row alone.
@@ -94,11 +126,10 @@ final class ChangesViewController: SidebarListController {
                 rows.append(TreeRow(inner, depth: depth, isOpen: isOpen, check: state(checkedCounts[inner.path] ?? 0, of: inner.count)))
                 if isOpen { add(inner, depth: depth + 1) }
             }
-            rows += folder.files.map { TreeRow($0, depth: depth, check: state(isChecked($0) ? 1 : 0, of: 1)) }
+            rows += folder.files.map { TreeRow($0, depth: depth, check: state(isChecked($0) ? 1 : 0, of: 1), counts: model.lineCounts[$0.path]) }
         }
         if asList {
-            let files = model.files.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-            rows = files.map { TreeRow($0, depth: 0, check: state(isChecked($0) ? 1 : 0, of: 1), showsFolder: true) }
+            rows = shownFiles.map { TreeRow($0, depth: 0, check: state(isChecked($0) ? 1 : 0, of: 1), showsFolder: true, counts: model.lineCounts[$0.path]) }
         } else {
             add(tree, depth: 0)
         }
@@ -110,11 +141,23 @@ final class ChangesViewController: SidebarListController {
     private func isChecked(_ file: ChangedFile) -> Bool { choices[file.path] ?? !file.isUntracked }
     var checkedFiles: [ChangedFile] { model.files.filter(isChecked) }
 
-    /// Opens the message below the list, with the keyboard in it.
+    /// The keyboard goes to the message.
     func openCommit() {
         loadViewIfNeeded()
-        if !isCommitting {
-            isCommitting = true
+        if isCommitting { commitView.focus() }
+    }
+
+    /// Back to the list; the message stays.
+    func leaveCommit() {
+        if (view.window?.firstResponder as? NSView)?.isDescendant(of: commitView) == true { list.focus() }
+    }
+
+    private func showCommit(_ isShown: Bool) {
+        guard isShown != isCommitting else { return }
+        if !isShown { leaveCommit() }
+        isCommitting = isShown
+        commitView.allBox.isHidden = !isShown
+        if isShown {
             commitView.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(commitView)
             listBottom.isActive = false
@@ -124,32 +167,21 @@ final class ChangesViewController: SidebarListController {
                 commitView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 commitView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             ])
-            update()
+        } else {
+            commitView.removeFromSuperview()
+            listBottom.isActive = true
         }
-        commitView.focus()
-    }
-
-    /// The message stays for the next time.
-    func closeCommit() {
-        guard isCommitting else { return }
-        let hadFocus = (view.window?.firstResponder as? NSView)?.isDescendant(of: commitView) == true
-        isCommitting = false
-        commitView.removeFromSuperview()
-        listBottom.isActive = true
-        showRows()
-        if hadFocus { list.focus() }
     }
 
     func committed(_ message: String) {
         commitView.clear(message)
         commitView.amend(false, latest: nil)
-        closeCommit()
+        leaveCommit()
     }
 
     private func updateCommit() {
+        showCommit(!model.files.isEmpty && model.operation == nil)
         guard isCommitting else { return }
-        // Another list, or a merge that is committed as a whole.
-        guard model.operation == nil else { return closeCommit() }
         if model.isListCurrent, !choices.isEmpty {
             let paths = Set(model.files.map(\.path))
             choices = choices.filter { paths.contains($0.key) }
@@ -179,10 +211,10 @@ extension TreeRow {
     }
 
     /// `showsFolder`: in a list of files, the folder follows the name.
-    init(_ file: ChangedFile, depth: Int, check: NSControl.StateValue? = nil, showsFolder: Bool = false) {
+    init(_ file: ChangedFile, depth: Int, check: NSControl.StateValue? = nil, showsFolder: Bool = false, counts: LineCount? = nil) {
         let folder = (file.path as NSString).deletingLastPathComponent
         self.init(id: file.path, name: (file.path as NSString).lastPathComponent, depth: depth, icon: .file(file.path), mark: FileMark(file),
-                  trailing: showsFolder ? folder : "", toolTip: file.oldPath.map { "\($0) \u{2192} \(file.path)" } ?? file.path, check: check)
+                  trailing: showsFolder ? folder : "", toolTip: file.oldPath.map { "\($0) \u{2192} \(file.path)" } ?? file.path, check: check, counts: counts, isFlat: showsFolder)
     }
 }
 

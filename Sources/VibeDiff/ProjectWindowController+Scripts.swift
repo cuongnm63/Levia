@@ -5,11 +5,15 @@ import VibeDiffCore
 
 extension ProjectWindowController {
     func setUpScripts() {
-        strip.onChoose = { [weak self] content in
+        navigation.onChoose = { [weak self] content in
             guard let self else { return }
             if !content.isScreen, sidebar.shown == content, !split.changesItem.isCollapsed { split.toggle(split.changesItem) } else { showSidebar(content) }
         }
-        strip.onScripts = { [weak self] in self?.toggleScriptList(nil) }
+        footer.onScripts = { [weak self] in self?.toggleScriptList(nil) }
+        footer.onRun = { [weak self] place in
+            guard let self, activeRuns.indices.contains(place) else { return }
+            runner.show(activeRuns[place].script)
+        }
         runner.onChange = { [weak self] in
             self?.showScripts()
             self?.followInstalls()
@@ -22,7 +26,7 @@ extension ProjectWindowController {
             showPanel()
             if hadFocus { panel.focus() }
         }
-        strip.onTerminal = { [weak self] in self?.toggleTerminal(nil) }
+        footer.onTerminal = { [weak self] in self?.toggleTerminal(nil) }
         panel.onHide = { [weak self] in self?.hidePanel() }
         panel.onLostKeyboard = { [weak self] in self?.code.focus() }
         panel.onChange = { [weak self] in self?.panelChanged() }
@@ -55,9 +59,11 @@ extension ProjectWindowController {
 
     func showSidebar() {
         sidebar.isOpen = !split.changesItem.isCollapsed
-        strip.show(!isInProject || sidebar.isOpen ? sidebar.shown : nil, hasScripts: model.hasScripts, showsScripts: isInProject && sidebar.isOpen && sidebar.areScriptsShown)
+        navigation.show(sidebar.shown)
+        footer.showScripts(isInProject && sidebar.isOpen && sidebar.areScriptsShown, hasScripts: model.hasScripts)
+        fileTabs.showSteps(sidebar.shown == .changes ? changes.shownFiles : [])
         showScreen()
-        showPanelInStrip()
+        showPanelInFooter()
         watchReviews()
         watchIssues()
     }
@@ -67,14 +73,17 @@ extension ProjectWindowController {
         sidebar.scripts.update()
         let chosen = runner.chosen
         let isActive = chosen.map(runner.isActive) ?? false
-        if let chosen { scriptButton.show(runner.title(chosen), badge: runner.runningCount) }
-        strip.showRunning(runner.runningCount)
+        if let chosen { scriptButton.show(runner.title(chosen)) }
+        footer.showRuns(activeRuns.map { (runner.title($0.script), $0.address ?? "") })
         runButton.show(isActive ? "arrow.clockwise" : "play.fill", isActive ? "Restart" : "Run", shortcut: Shortcuts.shared.text(#selector(ProjectWindowController.runScript(_:))), color: .systemGreen)
         stopButton.show("stop.fill", "Stop", shortcut: Shortcuts.shared.text(#selector(ProjectWindowController.stopScript(_:))), color: .systemRed)
         stopButton.isEnabled = isActive
-        for identifier in [Self.scriptItem, Self.runItem, Self.stopItem] { showToolbarItem(identifier, chosen != nil) }
-        showToolbarItem(Self.nodeItem, !model.packages.isEmpty)
+        for identifier in [Self.scriptItem, Self.runItem] { showToolbarItem(identifier, chosen != nil) }
+        showToolbarItem(Self.stopItem, isActive)
+        nodeButton.isHidden = model.packages.isEmpty
     }
+
+    private var activeRuns: [ScriptRun] { runner.runs.filter(\.isActive) }
 
     /// Before macOS 15 a toolbar item cannot be hidden, so it leaves the toolbar.
     func showToolbarItem(_ identifier: NSToolbarItem.Identifier, _ isShown: Bool, canHide: Bool = ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 15, minorVersion: 0, patchVersion: 0))) {
@@ -177,16 +186,11 @@ extension ProjectWindowController {
     }
 
     private func panelChanged() {
-        showPanelInStrip()
-        if codeArea.isPanelShown { (panel.shown as? GitLogViewController)?.refresh() }
+        showPanelInFooter()
         store.showsTerminal = codeArea.isPanelShown && panel.isTerminalShown
     }
 
-    private func showPanelInStrip() {
-        let isShown = isInProject && codeArea.isPanelShown
-        strip.showTerminal(isShown && panel.isTerminalShown)
-        strip.showGit(isShown && panel.isGitLogShown)
-    }
+    private func showPanelInFooter() { footer.showTerminal(isInProject && codeArea.isPanelShown && panel.isTerminalShown) }
 
     @objc func togglePanel(_ sender: Any?) {
         if !showProject(), codeArea.isPanelShown { hidePanel() } else { showPanel(); panel.focus() }

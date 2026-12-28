@@ -66,7 +66,7 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
         let connectRow = NSStackView(views: [connectButton, NSView()])
         connectBox = Self.column([Self.note("Linear is not connected yet. One API key is enough for all projects."), connectRow], spacing: 8)
 
-        doneButton.fill = Theme.claudeButton
+        doneButton.fill = Theme.fill
         doneButton.keyEquivalent = "\r"
         let top = Self.column([NSStackView(views: [title, NSView(), linearSwitch]), about], spacing: 4), buttons = NSStackView(views: [NSView(), doneButton])
         let all = Self.column([heading, top, projectsBox, commandBox, connectBox, buttons], spacing: 16), root = NSBox()
@@ -261,7 +261,7 @@ extension ProjectWindowController {
 
     /// Without Linear nothing of it is left in the window, and nothing is asked.
     func showLinearSettings() {
-        strip.showIssues(showsIssues)
+        navigation.showIssues(showsIssues)
         sidebar.issues.projects = project.linear.projects
         if !showsIssues, isOnIssues { showProject() }
         showBranchIssue()

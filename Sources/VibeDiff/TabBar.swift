@@ -17,7 +17,13 @@ final class TabBar: NSView {
         var icon: NSImage?
     }
 
-    static let height: CGFloat = 40
+    /// Files are words with a line below the one that is shown, chats stand in the header of their pane.
+    enum Look {
+        case files, chats, panel
+        var height: CGFloat { self == .chats ? SidebarListController.headerHeight : 40 }
+    }
+
+    static let height = Look.panel.height
 
     private(set) var tabs: [TabView] = []
     let addButton: NSButton
@@ -33,11 +39,11 @@ final class TabBar: NSView {
     private var shown: ObjectIdentifier?
     private var laidOutWidth: CGFloat = 0
 
-    private let isOfFiles: Bool
+    private let look: Look
 
     /// `trailing` stays at the right end.
-    init(addTitle: String, label: String, isOfFiles: Bool = false, trailing: NSView? = nil) {
-        self.isOfFiles = isOfFiles
+    init(addTitle: String, label: String, look: Look = .panel, trailing: NSView? = nil) {
+        self.look = look
         addButton = IconButton("plus", addTitle)
         super.init(frame: .zero)
         addButton.target = self
@@ -57,8 +63,8 @@ final class TabBar: NSView {
         fits.priority = .defaultLow
         NSLayoutConstraint.activate([
             fits,
-            heightAnchor.constraint(equalToConstant: Self.height),
-            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            heightAnchor.constraint(equalToConstant: look.height),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: look == .files ? 11 : look == .chats ? 16 : 10),
             scroll.topAnchor.constraint(equalTo: topAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -1),
             addButton.leadingAnchor.constraint(equalTo: scroll.trailingAnchor, constant: 2),
@@ -70,7 +76,7 @@ final class TabBar: NSView {
         ])
         if let trailing {
             NSLayoutConstraint.activate([
-                trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+                trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: look == .files ? -16 : -10),
                 trailing.centerYAnchor.constraint(equalTo: centerYAnchor),
             ])
         }
@@ -86,7 +92,7 @@ final class TabBar: NSView {
             tabs.forEach { $0.removeFromSuperview() }
             tabs = items.map { item in
                 if let tab = known[item.id] { return tab }
-                let tab = TabView(id: item.id, isOfFiles: isOfFiles)
+                let tab = TabView(id: item.id, look: look)
                 tab.onChoose = { [weak self] in self?.onChoose(item.id) }
                 tab.onClose = { [weak self] in self?.onClose(item.id) }
                 tab.onCloseOthers = { [weak self] in self?.onCloseOthers(item.id) }
@@ -137,13 +143,13 @@ final class TabView: NSView {
     let closeButton = IconButton("xmark", "Close", size: 18, pointSize: 10, weight: .medium)
     private lazy var widthLimit = widthAnchor.constraint(lessThanOrEqualToConstant: Self.widest)
     private var isShown = false
-    private let isOfFiles: Bool
+    private let look: TabBar.Look
     private var isHovered = false { didSet { if isHovered != oldValue { showCross() } } }
     private(set) var item: TabBar.Item
 
-    init(id: ObjectIdentifier, isOfFiles: Bool) {
+    init(id: ObjectIdentifier, look: TabBar.Look) {
         self.id = id
-        self.isOfFiles = isOfFiles
+        self.look = look
         item = TabBar.Item(id: id, title: "")
         super.init(frame: .zero)
         dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
@@ -159,16 +165,16 @@ final class TabView: NSView {
         closeButton.action = #selector(close(_:))
         closeButton.toolTip = "Close\n\u{2318}-click closes the others"
         let stack = NSStackView(views: [dot, icon, label, closeButton])
-        stack.spacing = 6
+        stack.spacing = look == .files ? 4 : 6
         stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: look == .files ? 5 : 12),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: look == .files ? 0 : -8),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             widthLimit,
-            heightAnchor.constraint(equalToConstant: TabBar.height - 1),
+            heightAnchor.constraint(equalToConstant: look.height - 1),
         ])
         setAccessibilityRole(.radioButton)
         setAccessibilityElement(true)
@@ -185,9 +191,9 @@ final class TabView: NSView {
             label.setContentCompressionResistancePriority(item.isWhole ? .required : .defaultLow, for: .horizontal)
         }
         label.stringValue = item.title
-        let font = NSFont.systemFont(ofSize: 13)
+        let font = look == .files ? ChatTheme.code(13) : NSFont.systemFont(ofSize: 13, weight: isShown ? .semibold : .regular)
         label.font = item.isPassing ? NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) : font
-        label.textColor = item.mark?.color ?? (isShown ? .labelColor : .secondaryLabelColor)
+        label.textColor = item.mark?.color ?? (isShown ? .labelColor : Theme.soft)
         dot.isHidden = item.status == .none
         icon.image = item.icon
         icon.isHidden = item.icon == nil
@@ -218,11 +224,14 @@ final class TabView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard isShown else { return }
-        let box = NSBezierPath(roundedRect: NSRect(x: 0.5, y: (bounds.height - 28) / 2 + 0.5, width: bounds.width - 1, height: 27), xRadius: 6, yRadius: 6)
-        (isOfFiles ? Theme.fileTab : Theme.plainTab).setFill()
-        box.fill()
-        (isOfFiles ? Theme.fileTabEdge : Theme.plainTabEdge).setStroke()
-        box.stroke()
+        if look == .files {
+            Theme.accent.setFill()
+            let word = label.convert(label.bounds, to: self)
+            return NSRect(x: word.minX, y: 0, width: word.width, height: 2).fill()
+        }
+        let height: CGFloat = look == .chats ? 32 : 28
+        Theme.pressed.setFill()
+        NSBezierPath(roundedRect: NSRect(x: 0, y: (bounds.height - height) / 2, width: bounds.width, height: height), xRadius: 8, yRadius: 8).fill()
     }
 
     override func mouseDown(with event: NSEvent) {

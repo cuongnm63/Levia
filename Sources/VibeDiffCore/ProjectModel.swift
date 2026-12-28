@@ -38,6 +38,8 @@ public final class ProjectModel {
     /// In the order of `changeTree`.
     public private(set) var files: [ChangedFile] = []
     public private(set) var changeTree = ChangeFolder.empty
+    /// Of the files that git compares; it does not count new ones.
+    public private(set) var lineCounts: [String: LineCount] = [:]
     /// Editors keep them, and they say nothing about the project.
     public nonisolated static let editorFolders: Set<String> = [".idea", ".vscode"]
     /// Whether `files` has those that git does not know yet.
@@ -461,6 +463,14 @@ public final class ProjectModel {
         return did
     }
 
+    private func countLines() async {
+        guard let client, !stopped else { return }
+        let base = baseCommit ?? "HEAD", counts = files.isEmpty ? [:] : (try? await client.lineCounts(since: base)) ?? [:]
+        guard base == baseCommit ?? "HEAD" else { return }
+        set(\.lineCounts, counts)
+        flush()
+    }
+
     private func countNew() async {
         guard let client, !stopped else { return }
         guard case .branch(let name)? = head else { return set(\.newCommits, 0) }
@@ -497,6 +507,7 @@ public final class ProjectModel {
     private var stopped = false
     private lazy var loop = RefreshLoop { [weak self] in
         await self?.refresh()
+        await self?.countLines()
         await self?.followBranch()
         await self?.countNew()
         await self?.refreshLists()

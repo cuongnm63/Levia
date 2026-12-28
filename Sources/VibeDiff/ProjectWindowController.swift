@@ -3,7 +3,7 @@ import VibeDiffCore
 
 /// The panes of the project without the chat: the lists and the code.
 final class ProjectSplitViewController: NSSplitViewController {
-    static let defaultChangesWidth: CGFloat = 240
+    static let defaultChangesWidth: CGFloat = 296
 
     let changesItem: NSSplitViewItem
     private let store: WindowLayoutStore
@@ -17,7 +17,7 @@ final class ProjectSplitViewController: NSSplitViewController {
         super.init(nibName: nil, bundle: nil)
 
         splitView = IslandSplitView()
-        changesItem.minimumThickness = 160
+        changesItem.minimumThickness = 220
         changesItem.canCollapse = true
         changesItem.holdingPriority = NSLayoutConstraint.Priority(260)
         let codeItem = NSSplitViewItem(viewController: code)
@@ -58,13 +58,13 @@ final class ProjectSplitViewController: NSSplitViewController {
     }
 }
 
-/// The panes of the project, the pull requests or the issues, one in place of the other.
+/// The panes of the project, the pull requests, the issues or the history, one in place of the other.
 final class ScreensViewController: NSViewController {
-    private let project, reviews, issues: NSViewController
+    private let project, reviews, issues, history: NSViewController
     fileprivate(set) var shown = SidebarViewController.Content.changes { didSet { showScreen() } }
 
-    init(project: NSViewController, reviews: NSViewController, issues: NSViewController) {
-        (self.project, self.reviews, self.issues) = (project, reviews, issues)
+    init(project: NSViewController, reviews: NSViewController, issues: NSViewController, history: NSViewController) {
+        (self.project, self.reviews, self.issues, self.history) = (project, reviews, issues, history)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -72,7 +72,7 @@ final class ScreensViewController: NSViewController {
 
     override func loadView() {
         view = NSView()
-        for screen in [project, reviews, issues] {
+        for screen in [project, reviews, issues, history] {
             addChild(screen)
             screen.view.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(screen.view)
@@ -89,12 +89,13 @@ final class ScreensViewController: NSViewController {
         project.view.isHidden = shown.isScreen
         reviews.view.isHidden = shown != .reviews
         issues.view.isHidden = shown != .issues
+        history.view.isHidden = shown != .history
     }
 }
 
 /// One of the screens, and beside it the chat, which is the same for all of them.
 final class MainSplitViewController: NSSplitViewController {
-    static let defaultSideWidth: CGFloat = 480
+    static let defaultSideWidth: CGFloat = 436
     /// The second one still fits in the smallest window, beside the narrowest chat.
     private static let narrowest: (project: CGFloat, screen: CGFloat) = (300, 560)
 
@@ -110,10 +111,10 @@ final class MainSplitViewController: NSSplitViewController {
     private(set) var hidesSideInProject = false
     private var observation: NSKeyValueObservation?
 
-    init(project: ProjectSplitViewController, reviews: NSViewController, issues: NSViewController, side: NSViewController, store: WindowLayoutStore) {
+    init(project: ProjectSplitViewController, reviews: NSViewController, issues: NSViewController, history: NSViewController, side: NSViewController, store: WindowLayoutStore) {
         self.project = project
         self.store = store
-        screens = ScreensViewController(project: project, reviews: reviews, issues: issues)
+        screens = ScreensViewController(project: project, reviews: reviews, issues: issues, history: history)
         sideItem = NSSplitViewItem(viewController: side)
         mainItem = NSSplitViewItem(viewController: screens)
         super.init(nibName: nil, bundle: nil)
@@ -201,16 +202,13 @@ extension DiffMode {
     }
 }
 
-/// The icon strip, which is always there, and next to it the panes.
+/// The panes, and below them the bar that is always there.
 final class WindowContentViewController: NSViewController {
-    private let strip: IconStrip
+    private let footer: StatusBar
     private let split: NSViewController
-    private let color: NSColor
 
-    /// `color`: the project's.
-    init(strip: IconStrip, split: NSViewController, color: NSColor) {
-        self.color = color
-        self.strip = strip
+    init(footer: StatusBar, split: NSViewController) {
+        self.footer = footer
         self.split = split
         super.init(nibName: nil, bundle: nil)
     }
@@ -218,20 +216,24 @@ final class WindowContentViewController: NSViewController {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func loadView() {
-        let root = FrameView(color: color)
+        let root = FrameView(), line = HairlineView()
         addChild(split)
-        for child in [strip, split.view] {
+        for child in [line, split.view, footer] {
             child.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(child)
         }
         NSLayoutConstraint.activate([
-            strip.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
-            strip.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            strip.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            split.view.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
-            split.view.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -Island.gap),
-            split.view.leadingAnchor.constraint(equalTo: strip.trailingAnchor),
-            split.view.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -Island.gap),
+            line.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
+            line.heightAnchor.constraint(equalToConstant: 1),
+            line.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            line.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            split.view.topAnchor.constraint(equalTo: line.bottomAnchor),
+            split.view.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            split.view.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            split.view.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            footer.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            footer.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            footer.trailingAnchor.constraint(equalTo: root.trailingAnchor),
         ])
         view = root
     }
@@ -276,7 +278,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     let model: ProjectModel
     let sidebar: SidebarViewController
     var changes: ChangesViewController { sidebar.changes }
-    let strip = IconStrip()
+    let navigation = NavigationTabs()
+    private(set) lazy var footer = StatusBar(trailing: [nodeButton, helpButton])
+    let history = HistoryScreen()
     let runner: ScriptRunner
     let panel: BottomPanelViewController
     let codeArea: CodeAreaViewController
@@ -285,12 +289,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     var modeControl: ModeControl { fileTabs.modes }
     let searchPanel: SearchPanel
     let finder: FileFinder
-    let projectButton = HeaderButton(icon: .letters, label: "Project", weight: .medium)
-    let branchButton = HeaderButton(icon: .symbol("arrow.triangle.branch"), label: "Git branch", widest: nil)
+    let projectButton = HeaderButton(label: "Project", fontSize: 15, weight: .bold, hasArrow: false)
+    let branchButton = HeaderButton(icon: .symbol("arrow.triangle.branch"), label: "Git branch", fontSize: 13, isCode: true, widest: nil)
     /// That the name of the branch has the number of.
-    let issueButton = HeaderButton(icon: .symbol("checklist"), label: "Issue of the branch", hasArrow: false)
-    let scriptButton = HeaderButton(label: "Script", weight: .medium)
-    let nodeButton = HeaderButton(icon: .file("server.js"), label: "Node.js version")
+    let issueButton = HeaderButton(icon: .symbol("checklist"), label: "Issue of the branch", fontSize: 13, hasArrow: false)
+    let scriptButton = HeaderButton(label: "Script")
+    let nodeButton = HeaderButton(label: "Node.js version", fontSize: 13, hasArrow: false)
     let runButton = ActionButton(), stopButton = ActionButton()
     /// The window got the keyboard.
     var onKey: () -> Void = {}
@@ -324,14 +328,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     static let branchItem = NSToolbarItem.Identifier("VibeDiff.branch")
     static let issueItem = NSToolbarItem.Identifier("VibeDiff.issue")
     static let scriptItem = NSToolbarItem.Identifier("VibeDiff.script")
-    static let nodeItem = NSToolbarItem.Identifier("VibeDiff.node")
+    static let navigationItem = NSToolbarItem.Identifier("VibeDiff.navigation")
     static let runItem = NSToolbarItem.Identifier("VibeDiff.run")
-    static let helpItem = NSToolbarItem.Identifier("VibeDiff.help")
+    static let searchItem = NSToolbarItem.Identifier("VibeDiff.search")
+    private(set) lazy var searchButton = ActionButton("magnifyingglass", "Find in Files", target: self, action: #selector(showSearchPanel(_:)))
     private(set) lazy var helpButton = ActionButton("questionmark.circle", "Tutorial", target: self, action: #selector(helpClicked(_:)))
     var onHelp: () -> Void = {}
     @objc private func helpClicked(_ sender: Any?) { onHelp() }
     static let settingsItem = NSToolbarItem.Identifier("VibeDiff.settings")
-    private(set) lazy var settingsButton = ActionButton("gearshape", "Project Settings", target: self, action: #selector(showProjectSettings(_:)))
+    private(set) lazy var settingsButton = ActionButton("slider.horizontal.3", "Project Settings", target: self, action: #selector(showProjectSettings(_:)))
     static let stopItem = NSToolbarItem.Identifier("VibeDiff.stop")
     let store: WindowLayoutStore
     let project: ProjectStore
@@ -395,7 +400,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
         runner = ScriptRunner(model: model, store: project)
         sidebar = SidebarViewController(model: model, runner: runner, store: store, project: project, reviews: self.reviews, linear: linear)
-        code = CodeViewController(model: model, mode: store.editorMode)
+        code = CodeViewController(model: model, mode: store.editorMode, hasHeader: false)
         fileTabs = FileTabsViewController(model: model, code: code)
         var command = startupCommand
         panel = BottomPanelViewController(runner: runner) { given in
@@ -405,7 +410,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         codeArea = CodeAreaViewController(code: fileTabs, panel: panel, store: store)
         reviewScreen = ReviewScreen(list: sidebar.reviews, store: store)
         issueScreen = IssueScreen(list: sidebar.issues, store: store)
-        split = MainSplitViewController(project: ProjectSplitViewController(changes: sidebar, code: codeArea, store: store), reviews: reviewScreen, issues: issueScreen, side: rightPane, store: store)
+        split = MainSplitViewController(project: ProjectSplitViewController(changes: sidebar, code: codeArea, store: store), reviews: reviewScreen, issues: issueScreen, history: history, side: rightPane, store: store)
 
         let window = ProjectWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
@@ -418,9 +423,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         super.init(window: window)
 
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = Theme.frame
+        window.titlebarSeparatorStyle = .none
+        window.backgroundColor = Theme.background
         for pane in [fileTabs, panel, rightPane] as [NSViewController] { pane.view.becomeIsland() }
-        window.contentViewController = WindowContentViewController(strip: strip, split: split, color: ProjectBadge.nsColor(folder.lastPathComponent))
+        window.contentViewController = WindowContentViewController(footer: footer, split: split)
         modeControl.onChoose = { [weak self] in self?.setMode($0) }
         code.onChooseMode = { [weak self] in self?.setMode($0) }
         code.opensChanges = store.opensChanges
@@ -441,7 +447,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         let toolbar = NSToolbar(identifier: "VibeDiff.main")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
-        window.toolbarStyle = .unifiedCompact
+        window.toolbarStyle = .unified
+        toolbar.centeredItemIdentifiers = [Self.navigationItem]
         // The project button shows it; the title itself stays for the Window menu and Mission Control.
         window.titleVisibility = .hidden
         window.toolbar = toolbar
@@ -478,10 +485,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
             self?.findReviewSource()
             // Opening a search result shows full file mode for a while.
             self?.showMode()
+            self?.navigation.showChanges(self?.model.files.count ?? 0)
             self?.showBranch()
             self?.showBranchIssue()
             self?.lookForNews()
             self?.showScripts()
+            self?.fitBranch()
         }
         model.start()
     }
@@ -578,8 +587,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.projectItem, Self.branchItem, Self.issueItem, .flexibleSpace,
-         Self.nodeItem, Self.scriptItem, Self.runItem, Self.stopItem, Self.settingsItem, Self.helpItem]
+        [Self.projectItem, Self.branchItem, Self.issueItem, .flexibleSpace, Self.navigationItem, .flexibleSpace,
+         Self.scriptItem, Self.runItem, Self.stopItem, Self.searchItem, Self.settingsItem]
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
@@ -604,18 +613,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         case Self.scriptItem:
             item.label = "Script"
             item.view = scriptButton
-        case Self.nodeItem:
-            item.label = "Node.js"
-            item.view = nodeButton
-            // It is in the Run menu too.
-            item.visibilityPriority = .low
+        case Self.navigationItem:
+            item.label = "Show"
+            item.view = navigation
+            item.visibilityPriority = .high
         case Self.runItem:
             item.label = "Run"
             item.view = runButton
             item.visibilityPriority = .high
-        case Self.helpItem:
-            item.label = "Tutorial"
-            item.view = helpButton
+        case Self.searchItem:
+            item.label = "Find in Files"
+            item.view = searchButton
         case Self.settingsItem:
             item.label = "Project Settings"
             item.view = settingsButton
@@ -626,7 +634,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         default: return nil
         }
         // They draw themselves, without the system's capsule around them.
-        if item.view is QuietButton { item.isBordered = false }
+        if item.view != nil { item.isBordered = false }
         return item
     }
 
@@ -637,7 +645,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         // These are about code, and a pull request or an issue covers it.
-        if isOnIssues, let action = item.action, Self.codeActions.contains(action) { return false }
+        if isOnIssues || isOnHistory, let action = item.action, Self.codeActions.contains(action) { return false }
         if isReviewing, let action = item.action, Self.codeActions.contains(action) { return validateInReview(item, action) }
         switch item.action {
         case #selector(nextChange(_:)), #selector(previousChange(_:)), #selector(nextFile(_:)), #selector(previousFile(_:)):
@@ -726,7 +734,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Selects the neighbouring file; `arriving` says which of its changes to land on once the diff has loaded.
     private func openFile(_ direction: ChangeNavigation.Direction, arriving: CodeViewController.Arrival?) {
-        let files = model.files
+        let files = changes.shownFiles
         let current = model.selection.flatMap { selected in files.firstIndex { $0.path == selected.path } }
         guard let index = ChangeNavigation.fileStep(from: current, count: files.count, direction: direction) else {
             onBoundary()
@@ -751,7 +759,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     /// The branch is named in full, unless the other buttons would leave the window for it.
-    func fitBranch() { if let width = window?.frame.width { branchButton.widestName = max(130, width - 560) } }
+    func fitBranch() {
+        guard let width = window?.frame.width else { return }
+        // At the left the buttons of the window and the project, at the right the script and what is beside it.
+        let left = 96 + projectButton.fittingSize.width + (branchIssue == nil ? 0 : issueButton.fittingSize.width + 8), right = 150 + scriptButton.fittingSize.width
+        let tabs = navigation.fit(width, beside: max(left + 190, right))
+        branchButton.widestName = max(90, (width - tabs) / 2 - left - 62)
+    }
     func windowDidMove(_ notification: Notification) { saveFrame() }
 
     private func saveFrame() {
@@ -787,6 +801,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         historyPanel?.close()
         commitPanel?.close()
         reviewScreen.review?.closeDiff()
+        history.log?.stop()
         switcher.close()
         threadPopover?.close()
         linkTask?.cancel()

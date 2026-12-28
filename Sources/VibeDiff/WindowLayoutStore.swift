@@ -87,7 +87,7 @@ struct WindowLayoutStore {
 
     /// Changes as one list of files instead of a tree of folders.
     var changesAsList: Bool {
-        get { (storage.read("VibeDiff.changesAsList") as? Bool) ?? false }
+        get { (storage.read("VibeDiff.changesAsList") as? Bool) ?? true }
         nonmutating set { storage.write(newValue, "VibeDiff.changesAsList") }
     }
 

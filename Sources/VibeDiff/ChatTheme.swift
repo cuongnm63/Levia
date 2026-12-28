@@ -19,15 +19,14 @@ enum ChatTheme {
     nonisolated static let strongText = dynamic(light: 0x000000, dark: 0xFFFFFF)
     nonisolated static let secondaryText = dynamic(light: 0x656D76, dark: 0x9196A0)
     // Opaque: a translucent fill makes the layer commit rasterize on the CPU, about 50 ms for one bubble.
-    nonisolated static let bubble = dynamic(light: 0xEEF0F3, dark: 0x303238)
+    nonisolated static let bubble = dynamic(light: 0xF0F0F4, dark: 0x212228)
     static let error = dynamic(light: 0xCF222E, dark: 0xE06C75)
     static let succeeded = dynamic(light: 0x1A7F37, dark: 0x6AAB73)
-    static let cardBackground = dynamic(light: 0xF6F8FA, dark: 0x26282C)
-    static let cardBorder = dynamic(light: 0xD0D7DE, dark: 0x3D4046)
-    static let inputBackground = dynamic(light: 0xFFFFFF, dark: 0x2B2D31)
-    static let inputBorder = dynamic(light: 0xD0D7DE, dark: 0x45484E)
+    static let cardBackground = dynamic(light: 0xF7F7FA, dark: 0x17181C)
+    static let cardBorder = dynamic(light: 0xDCDCE4, dark: 0x2E3037)
+    static let inputBackground = Theme.raised
     static let separator = Theme.separator
-    nonisolated static let codeBackground = dynamic(light: 0xF5F6F8, dark: 0x151619)
+    nonisolated static let codeBackground = dynamic(light: 0xF5F6F8, dark: 0x15161A)
     nonisolated static let codeBorder = dynamic(light: 0xDFE2E7, dark: 0x34363C)
     /// A name or a path within a sentence.
     nonisolated static let inlineCode = dynamic(light: 0xA8301F, dark: 0xF2A38F)

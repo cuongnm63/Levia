@@ -38,7 +38,7 @@ final class SelectionButton: NSButton {
 
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
-        Theme.claudeButton.setFill()
+        Theme.fill.setFill()
         shape.fill()
         if isHighlighted {
             NSColor.white.withAlphaComponent(0.14).setFill()

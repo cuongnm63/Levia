@@ -43,7 +43,7 @@ struct ScriptTests {
         defer { fixture.tearDown() }
         let controller = try opened(fixture, npm: #"echo "hello $2"; echo "$@ in $(basename "$PWD")" >> log; [ "$2" = test ] && exit 3; exec sleep 60"#)
         #expect(await waitUntil { controller.model.packages.count == 2 })
-        #expect(controller.strip.scriptsButton.isHidden == false && hidden(controller, controller.runButton) == true)
+        #expect(controller.footer.scriptsButton.isHidden == false && hidden(controller, controller.runButton) == true)
         let list = controller.sidebar.scripts.list
         _ = try row(controller, 0)
         #expect(list.rows.map(\.name) == [fixture.folder.lastPathComponent, "dev", "test", "shop-web", "dev"])
@@ -81,17 +81,10 @@ struct ScriptTests {
         #expect(controller.scriptButton.name == "dev \u{00B7} shop-web")
         #expect(controller.runner.history.map(\.name) == ["dev", "test", "dev"])
 
-        // A click on the number is one on the icon, and they hide together.
-        let strip = controller.strip, badge = strip.badge
-        strip.layoutSubtreeIfNeeded()
-        let middle = strip.convert(NSPoint(x: badge.bounds.midX, y: badge.bounds.midY), from: badge)
-        #expect(strip.hitTest(strip.superview!.convert(middle, from: strip)) === strip.scriptsButton)
-        strip.show(nil, hasScripts: false, showsScripts: false)
-        #expect(badge.isHidden)
-        strip.show(.changes, hasScripts: true, showsScripts: true)
-
         // Two run. Choosing one used before runs it again; one that runs is only shown.
-        #expect(controller.scriptButton.badge == 2 && controller.strip.running == 2 && !controller.strip.badge.isHidden)
+        #expect(controller.footer.runButtons.map(\.title) == ["dev", "dev \u{00B7} shop-web"])
+        click(controller.footer.runButtons[0])
+        #expect(controller.panel.shown === run)
         controller.chooseScript(nil)
         let used = try #require(controller.dropdown?.list)
         #expect(used.rows.map(\.title) == ["dev \u{00B7} shop-web", "test", "dev"])
@@ -101,7 +94,13 @@ struct ScriptTests {
         #expect(test.state == .starting && controller.panel.shown === test)
         #expect(await waitUntil { test.state == .ended(exitCode: 3) })
         controller.runner.stop(Self.dev)
-        #expect(await waitUntil { controller.strip.running == 1 })
+        #expect(await waitUntil { controller.footer.running == 1 })
+    }
+
+    @Test func findsTheAddressInWhatAServerSays() {
+        #expect(ScriptRun.address(in: ["> dev", "  Local:   http://localhost:5173/", "http://127.0.0.1:9"]) == "localhost:5173")
+        #expect(ScriptRun.address(in: ["Listening on http://0.0.0.0:3000"]) == "localhost:3000")
+        #expect(ScriptRun.address(in: ["See https://example.com:8080", "port 3000"]) == nil)
     }
 
     /// `other` has another package; in the top folder something was installed before.
@@ -184,7 +183,7 @@ struct ScriptTests {
         try tools.executable("node", "#!/bin/sh\necho shell\n")
         let environment = ["PATH": tools.url.path + ":/usr/bin:/bin", "HOME": tools.url.path]
         controller.runner.environment = { environment }
-        #expect(await waitUntil { controller.model.packages.count == 2 && hidden(controller, controller.nodeButton) == false })
+        #expect(await waitUntil { controller.model.packages.count == 2 && !controller.nodeButton.isHidden })
         func runs(_ expected: String) async -> Bool {
             controller.runner.run(Self.dev)
             return await waitUntil { text(fixture, "log").split(separator: "\n").last.map(String.init) == expected && controller.runner.runs[0].state == .ended(exitCode: 0) }
@@ -226,7 +225,7 @@ struct ScriptTests {
         controller.runner.environment = { ["PATH": "/usr/bin:/bin", "HOME": "/var/empty", "SHOP": "coffee"] }
         // A project without a package.json has the list too, but nothing to choose a Node.js for.
         #expect(await waitUntil { controller.model.shellScripts == [path] })
-        #expect(!controller.strip.scriptsButton.isHidden && hidden(controller, controller.nodeButton) == true)
+        #expect(!controller.footer.scriptsButton.isHidden && controller.nodeButton.isHidden)
         let list = controller.sidebar.scripts.list
         _ = try row(controller, 0)
         #expect(list.rows.map(\.name) == ["Shell Scripts", path])

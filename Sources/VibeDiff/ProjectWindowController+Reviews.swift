@@ -8,7 +8,7 @@ extension ProjectWindowController {
         let list = sidebar.reviews
         list.onOpen = { [weak self] in self?.showReview($0.id, $0) }
         list.onLogIn = { [weak self] in self?.logInForReviews() }
-        strip.showService(project.reviewService)
+        navigation.showService(project.reviewService)
         findReviewSource()
     }
 
@@ -40,7 +40,7 @@ extension ProjectWindowController {
         reviewScreen.close()
         reviews = monitor
         project.reviewService = source.service
-        strip.showService(source.service)
+        navigation.showService(source.service)
         sidebar.reviews.monitor = monitor
         reviewScreen.describe()
         sidebar.reviews.isReady = true
@@ -124,7 +124,7 @@ extension ProjectWindowController {
     }
 
     private func showReviewState() {
-        strip.showWaiting(reviews.inbox?[.waiting].count ?? 0)
+        navigation.showWaiting(reviews.inbox?[.waiting].count ?? 0)
         sidebar.reviews.update()
         showLineComments()
         reviewScreen.review?.update()

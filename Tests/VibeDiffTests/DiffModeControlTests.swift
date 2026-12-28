@@ -74,14 +74,14 @@ struct DiffModeControlTests {
         #expect(state() == [true, false, false])
     }
 
-    @Test func theControlIsAtTheEndOfTheTabs() {
+    @Test func theControlIsAtTheEndOfTheHeader() {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }
         let controller = fixture.open(command: nil)
-        let control = controller.modeControl, bar = controller.fileTabs.bar
+        let control = controller.modeControl, bar = controller.code.header
         bar.layoutSubtreeIfNeeded()
-        #expect(control.isDescendant(of: bar) && control.buttons.map(\.isOpen) == [true, false, false] && control.buttons.allSatisfy { $0.image != nil })
-        #expect(abs(bar.convert(control.bounds, from: control).maxX - bar.bounds.maxX) < 12)
+        #expect(control.isDescendant(of: bar) && control.buttons.map { $0.contentTintColor == Theme.accent } == [true, false, false] && control.buttons.allSatisfy { $0.image != nil })
+        #expect(abs(bar.convert(control.bounds, from: control).maxX - bar.bounds.maxX) < 20)
     }
 
     @Test func theAppBeginsWithTheWholeFileAndAClickGoesBackToIt() async {
@@ -92,7 +92,7 @@ struct DiffModeControlTests {
         fixture.makeRepo(changing: ["a.txt": [10, 40]])
         let controller = fixture.open(command: nil), control = controller.modeControl, view = controller.code.codeView
         #expect(await waitUntil { view.rows.count == 60 })
-        #expect(control.buttons.map(\.isHidden) == [false, false, true] && control.buttons.map(\.isOpen) == [false, false, true])
+        #expect(control.buttons.map(\.isHidden) == [false, false, true] && control.buttons.map { $0.contentTintColor == Theme.accent } == [false, false, true])
         #expect(view.changeMarks.map(\.rows) == [10..<11, 40..<41])
         click(control.buttons[1])
         #expect(view.mode == .split && WindowLayoutStore(storage: fixture.storage).diffMode == .split)
