@@ -736,6 +736,7 @@ function showTabs() {
     close.onclick = () => closeTab(one)
     return part
   }))
+  if ($("tabs").shown !== key) $("tabs").scrollLeft = ($("tabs").querySelector(".shown")?.offsetLeft ?? 0) - 40
   $("tabs").shown = key
   const one = shownTab()
   $("ended").hidden = !one?.problem
