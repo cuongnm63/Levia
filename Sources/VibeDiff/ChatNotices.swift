@@ -37,7 +37,7 @@ nonisolated struct NoticeTracker {
 
 /// Says on this Mac and on paired phones when Claude asks something or is done.
 final class ChatNotices: NSObject, UNUserNotificationCenterDelegate {
-    private static let key = "VibeDiff.notices"
+    private static let key = "VibeDiff.notices", toldKey = "VibeDiff.noticesRefused"
     private let storage: KeyValueStorage
     var windows: () -> [String: ProjectWindowController] = { [:] }
     /// To the phones: what it is, the project's path, its name and the chat.
@@ -47,7 +47,6 @@ final class ChatNotices: NSObject, UNUserNotificationCenterDelegate {
     private var trackers: [ObjectIdentifier: NoticeTracker] = [:]
     private var shown = Set<String>()
     private var watching: Task<Void, Never>?
-    private var hasAskedToShow = false
 
     init(storage: KeyValueStorage) { self.storage = storage }
 
@@ -78,7 +77,6 @@ final class ChatNotices: NSObject, UNUserNotificationCenterDelegate {
                 var tracker = trackers[id] ?? NoticeTracker()
                 // A chat that does nothing costs one look for a file.
                 guard chat.isRunning, tracker.began != nil || chat.record?.isWorking == true else { continue }
-                if isOn { askToShow() }
                 let status = await chat.status(), notice = tracker.next(status, isSeen: isSeen(chat, in: window))
                 trackers[id] = tracker
                 if status.kind != .asks { withdraw(RemoteSession.id(chat), unless: notice) }
@@ -99,10 +97,16 @@ final class ChatNotices: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: On this Mac
 
-    private func askToShow() {
-        guard !hasAskedToShow, let center else { return }
-        hasAskedToShow = true
-        Task { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
+    /// macOS asks the user only once, whatever comes of it.
+    func ask() async {
+        guard isOn, let center, await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+    }
+
+    /// The user was told that macOS refuses them.
+    var hasTold: Bool {
+        get { storage.read(Self.toldKey) != nil }
+        set { storage.write(newValue ? true : nil, Self.toldKey) }
     }
 
     private func show(_ notice: NoticeTracker.Notice, _ path: String, _ project: String, _ title: String, _ chat: String) {

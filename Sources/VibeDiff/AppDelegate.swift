@@ -54,7 +54,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         notices.start()
         Task.detached { ChatRecord.clean() }
         // An open event from Finder or `open -a` arrives around launch; wait for it before showing anything else.
-        DispatchQueue.main.async { [self] in Task { await openAgain() } }
+        DispatchQueue.main.async { [self] in
+            Task {
+                await openAgain()
+                await askForNotices()
+            }
+        }
     }
 
     /// The windows that were open when the app was quit, below one that was asked for now; without any, the welcome window.
@@ -113,13 +118,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         notices.isOn.toggle()
         guard notices.isOn else { return }
         Task {
-            guard await !notices.isAllowed() else { return }
-            let alert = NSAlert()
-            alert.messageText = "Notifications are off for VibeDiff"
-            alert.informativeText = "Allow them in System Settings, under Notifications."
-            alert.addButton(withTitle: "Open System Settings")
-            alert.addButton(withTitle: "Cancel")
-            if alert.runModal() == .alertFirstButtonReturn, let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
+            await notices.ask()
+            if await !notices.isAllowed() { sayNoticesAreOff() }
+        }
+    }
+
+    /// At launch. That macOS refuses them is said once, and not over the tutorial.
+    private func askForNotices() async {
+        let wasAllowed = await notices.isAllowed()
+        await notices.ask()
+        guard !wasAllowed, notices.isOn, !notices.hasTold, tutorial == nil else { return }
+        sayNoticesAreOff()
+    }
+
+    private func sayNoticesAreOff() {
+        guard let window = frontController?.window ?? welcome?.window, window.attachedSheet == nil else { return }
+        notices.hasTold = true
+        let alert = NSAlert()
+        alert.messageText = "Notifications are off for VibeDiff"
+        alert.informativeText = "macOS does not let VibeDiff say when Claude asks or is done. Allow it in System Settings, under Notifications."
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Cancel")
+        // A sheet and not a modal alert, which would stop the page of a phone until somebody comes to the Mac.
+        alert.beginSheetModal(for: window) { answer in
+            guard answer == .alertFirstButtonReturn, let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")") else { return }
+            NSWorkspace.shared.open(url)
         }
     }
 
