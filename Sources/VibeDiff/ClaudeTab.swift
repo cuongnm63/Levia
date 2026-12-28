@@ -11,6 +11,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     private let launcher: ClaudeLaunch.Launcher
     /// Only on the page of a phone, which gives it its size.
     let isForPhone: Bool
+    /// The chat whose place it took, which a page may still show.
+    var predecessor: ObjectIdentifier?
     private(set) var terminalView: LocalProcessTerminalView?
     private let clipboardGuard = ClipboardGuard()
     private let host = NSView()
@@ -117,6 +119,15 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         session = .continueLast
     }
 
+    /// Before the first start only.
+    func continueCopy(of file: URL) {
+        guard !hasStarted else { return }
+        session = .copy(of: file)
+    }
+
+    /// The file of its conversation, once something was said.
+    var conversation: URL? { record?.conversation.flatMap { TranscriptHistory.hasMessage($0) ? $0 : nil } }
+
     private func startIfPossible() {
         guard mayStart, !hasStarted, !isShutDown, isViewLoaded, view.window != nil, view.bounds.width >= 100, terminalView != nil else { return }
         hasStarted = true
@@ -206,7 +217,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         terminalView = nil
         installTerminalView()
         // The conversation it had goes on. The last one of the folder can be one on the Mac, though.
-        session = isForPhone ? .new : .continueLast
+        if case .copy = session, conversation == nil {} else { session = isForPhone ? .new : .continueLast }
         start()
     }
 

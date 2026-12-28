@@ -104,6 +104,36 @@ struct AccountTests {
         #expect(controller.rightPane.chats.count == 2 && controller.rightPane.chats.allSatisfy { $0.account == nil })
     }
 
+    @Test func aConversationGoesOnWithAnotherAccount() async throws {
+        let fixture = WindowFixture(), fakes = try TemporaryFolder(), claude = try FakeClaude().install(in: fakes.url), record = ChatRecord(in: fakes.url)
+        defer { fixture.tearDown() }
+        let controller = fixture.open(command: nil, chat: { [folder = fixture.folder] session in
+            ClaudeLaunch.prepare(folder: folder, session: session, environment: ["PATH": "/usr/bin:/bin"], claudePath: claude.path).map {
+                var launch = $0
+                launch.record = record
+                return launch
+            }
+        })
+        controller.accounts.home = fixture.folder.path
+        let work = controller.accounts.add("Work"), file = fakes.url.appending(path: "\(UUID().uuidString).jsonl")
+        controller.showSidePane(nil)
+        #expect(await waitUntil { controller.chat.isRunning })
+        try JSONEncoder().encode(["transcript_path": file.path]).write(to: record.folder.appending(path: "session"))
+        try Data("{\"type\":\"mode\"}\n".utf8).write(to: file)
+        #expect(controller.chat.conversation == nil && controller.change(of: controller.chat, to: work).handOver == nil)
+        try Data("{\"type\":\"user\"}\n".utf8).write(to: file)
+        let old = controller.chat, phone = controller.rightPane.addPhoneChat()
+        #expect(old.conversation?.path == file.path && controller.change(of: old, to: work).handOver?.contains("Default") == true)
+
+        let next = controller.switchAccount(of: old, to: work, handsOver: true)
+        #expect(controller.rightPane.chats.count == 1 && controller.chat === next && next.account == work && !old.isRunning)
+        #expect(next.session == .copy(of: URL(fileURLWithPath: file.path)) && controller.project.account == work.id)
+        // The original stays, and a chat that has not started just takes the account.
+        #expect(FileManager.default.fileExists(atPath: file.path) && phone.account == work && controller.rightPane.phoneChats.count == 1)
+        #expect(await waitUntil { FakeClaude.arguments(in: fakes.url)?.prefix(3) == ["--resume", file.path, "--fork-session"] })
+        #expect(FakeClaude.configFolder(in: fakes.url) == work.folder)
+    }
+
     @Test func theListSaysWhoIsLoggedIn() async throws {
         let probe = try Probe()
         defer { probe.fixture.tearDown() }
@@ -132,7 +162,10 @@ struct AccountTests {
         controller.newChat(nil)
         #expect(controller.chat.account == nil && probe.button.name == "Default")
         click(try probe.row("Home"))
-        #expect(controller.chat.account?.name == "Home" && controller.accountPanel?.isVisible == false)
+        // Nothing changes before the answer.
+        #expect(controller.chat.account == nil && controller.accountPanel?.isVisible == false)
+        try await probe.answer(nil)
+        #expect(await waitUntil { controller.chat.account?.name == "Home" })
     }
 
     @Test func loggingInOpensATerminalForThatAccount() async throws {

@@ -105,6 +105,11 @@ final class RemoteSession {
             let chat = try shown().rightPane.addChat(continuingLast: message["continues"] == .bool(true))
             return .string(Self.id(chat))
         case "newPhoneChat": return .string(Self.id(try shown().rightPane.addPhoneChat()))
+        case "accounts": return try await accounts(message)
+        case "accountChange":
+            let (window, chat, account) = try chosen(message), change = window.change(of: chat, to: account)
+            return .object(["title": .string(change.title), "text": .string(change.text), "handOver": change.handOver.map(JSONValue.string) ?? .null])
+        case "useAccount": return try await useAccount(message)
         case "newTerminal":
             guard hub.allowsTerminals else { throw Problem(text: "Terminals are turned off in VibeDiff on the Mac.") }
             return .string(Self.id(try shown().panel.addTerminal()))
@@ -199,13 +204,56 @@ final class RemoteSession {
             "hasScripts": .bool(withTerminals && model.hasScripts), "running": .count(window.runner.runningCount),
             "files": .array(model.files.map(value)), "others": .array(model.unversioned.filter { file in !model.files.contains { $0.path == file.path } }.prefix(500).map(value)),
             "chats": .array((window.rightPane.phoneChats + window.rightPane.chats).map { chat in
-                .object(["id": .string(id(chat)), "isPhone": .bool(chat.isForPhone), "title": .string(window.rightPane.title(chat)), "account": chat.account.map { .string($0.name) } ?? .null, "problem": chat.problem.map(JSONValue.string) ?? .null])
+                .object(["id": .string(id(chat)), "isPhone": .bool(chat.isForPhone), "was": chat.predecessor.map { .string(id($0)) } ?? .null, "title": .string(window.rightPane.title(chat)), "account": chat.account.map { .string($0.name) } ?? .null, "problem": chat.problem.map(JSONValue.string) ?? .null])
             }),
+            "hasAccounts": .bool(!window.accounts.all.isEmpty),
             "terminals": withTerminals ? .array(window.panel.terminals.map { terminal in
                 .object(["id": .string(id(terminal)), "title": .string(terminal.title ?? "Terminal"), "isBusy": .bool(terminal.hasRunningCommand),
                          "problem": terminal.isReopenBarVisible ? .string("The shell has ended.") : .null])
             }) : .null,
         ])
+    }
+
+    // MARK: Accounts
+
+    private func chat(_ message: JSONValue) throws -> ClaudeTab {
+        guard let chat = try find(message) as? ClaudeTab else { throw Problem(text: "This chat was closed.") }
+        return chat
+    }
+
+    /// With `asks` Claude Code says who is logged in, which takes a moment.
+    private func accounts(_ message: JSONValue) async throws -> JSONValue {
+        let window = try shown(), chat = try chat(message), choices = window.accountChoices(for: chat)
+        if message["asks"] == .bool(true) {
+            await withTaskGroup(of: Void.self) { group in
+                for account in choices { group.addTask { _ = await window.askLogin(of: account) } }
+            }
+        }
+        return .list(choices) { account in
+            .object(["id": .string(account?.id ?? ProjectStore.defaultAccount), "name": .string(account?.name ?? ClaudeAccounts.defaultName),
+                     "login": .string(window.login(of: account)), "isCurrent": .bool(account?.id == chat.account?.id)])
+        }
+    }
+
+    private func chosen(_ message: JSONValue) throws -> (ProjectWindowController, ClaudeTab, ClaudeAccount?) {
+        let window = try shown(), chat = try chat(message)
+        guard let id = message["account"]?.stringValue, let account = window.accountChoices(for: chat).first(where: { ($0?.id ?? ProjectStore.defaultAccount) == id }) else {
+            throw Problem(text: "This account is not in the list any more.")
+        }
+        return (window, chat, account)
+    }
+
+    private func useAccount(_ message: JSONValue) async throws -> JSONValue {
+        let (window, chat, account) = try chosen(message), handsOver = message["handsOver"] == .bool(true)
+        if handsOver {
+            guard await window.askLogin(of: account)?.isLoggedIn != false else {
+                throw Problem(text: "\u{201C}\(account?.name ?? ClaudeAccounts.defaultName)\u{201D} is not logged in. Log in on the Mac first; nothing was changed.")
+            }
+            guard chat.conversation != nil else { throw Problem(text: "There is no conversation to go on with. Nothing was changed.") }
+        }
+        let next = window.switchAccount(of: chat, to: account, handsOver: handsOver)
+        if next !== chat, chat === tab { leaveTab() }
+        return .string(Self.id(next))
     }
 
     // MARK: Changes
@@ -250,7 +298,8 @@ final class RemoteSession {
 
     // MARK: Terminals
 
-    static func id(_ tab: NSViewController) -> String { String(UInt(bitPattern: ObjectIdentifier(tab).hashValue), radix: 36) }
+    static func id(_ tab: NSViewController) -> String { id(ObjectIdentifier(tab)) }
+    private static func id(_ tab: ObjectIdentifier) -> String { String(UInt(bitPattern: tab.hashValue), radix: 36) }
 
     private func find(_ message: JSONValue) throws -> NSViewController? {
         let window = try shown()

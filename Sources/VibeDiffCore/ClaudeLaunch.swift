@@ -4,7 +4,11 @@ public enum ClaudeLaunchError: Error, Equatable, Sendable { case notFound }
 
 /// Everything needed to start `claude` in its own terminal window, in one folder.
 public struct ClaudeLaunch: Equatable, Sendable {
-    public enum Session: Equatable, Sendable { case new, continueLast }
+    public enum Session: Equatable, Sendable {
+        case new, continueLast
+        /// A copy of the conversation in this file, which can belong to another account and stays as it is.
+        case copy(of: URL)
+    }
     public typealias Launcher = @MainActor (ClaudeLaunch.Session) async -> Result<ClaudeLaunch, ClaudeLaunchError>
 
     public let executable: URL, folder: URL, environment: [String: String]
@@ -13,7 +17,12 @@ public struct ClaudeLaunch: Equatable, Sendable {
     public var record: ChatRecord?
 
     public var arguments: [String] {
-        (session == .continueLast ? ["--continue"] : []) + (record?.arguments ?? [])
+        let start = switch session {
+        case .new: [String]()
+        case .continueLast: ["--continue"]
+        case .copy(let file): ["--resume", file.path(percentEncoded: false), "--fork-session"]
+        }
+        return start + (record?.arguments ?? [])
     }
 
     /// Login environment (cached per app run, loaded again after a .notFound), repository root from GitClient, else folder,

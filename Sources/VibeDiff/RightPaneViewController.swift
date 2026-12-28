@@ -138,6 +138,24 @@ final class RightPaneViewController: NSViewController {
         if hadFocus { focus() }
     }
 
+    /// A new chat takes its place, with the account of the project now, and goes on with a copy of `file`. Claude Code keeps the old conversation.
+    func replace(_ chat: ClaudeTab, continuing file: URL?) -> ClaudeTab {
+        let next = makeChat(nil, chat.isForPhone), hadFocus = !chat.isForPhone && current === chat && hasFocus
+        if let file { next.continueCopy(of: file) }
+        next.predecessor = ObjectIdentifier(chat)
+        if let index = phoneChats.firstIndex(where: { $0 === chat }) { phoneChats[index] = next }
+        if let index = chats.firstIndex(where: { $0 === chat }) {
+            chats[index] = next
+            chat.onChange = nil
+            next.onChange = { [weak self] in self?.showTabs() }
+            if current === chat { show(next) } else { showTabs() }
+            drop(chat)
+            if hadFocus { focus() }
+        }
+        ProcessTeardown.finishLater(chat.shutdown())
+        return next
+    }
+
     /// Chats that have not started change to the project's account; a running one keeps its own.
     func updateAccounts(_ all: [ClaudeAccount], project: ClaudeAccount?) {
         for chat in chats + phoneChats {

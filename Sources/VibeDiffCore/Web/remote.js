@@ -644,7 +644,7 @@ const shownTab = () => tabs().find(one => one.id === tab)
 
 function showTabs() {
   const all = tabs()
-  if (!all.some(one => one.id === tab)) select(all[0]?.id ?? null)
+  if (!all.some(one => one.id === tab)) select((all.find(one => tab && one.was === tab) ?? all[0])?.id ?? null)
   $("tabs").replaceChildren(...all.map(one => {
     const part = $("tab").content.cloneNode(true).firstElementChild, [open, close] = part.children
     part.classList.toggle("shown", one.id === tab)
@@ -659,6 +659,9 @@ function showTabs() {
   const one = shownTab()
   $("ended").hidden = !one?.problem
   $("ended").firstElementChild.textContent = one?.problem ?? ""
+  $("account").hidden = side !== "chats" || !one || !project.hasAccounts
+  $("account").textContent = one?.account ?? "Default"
+  $("account").setAttribute("aria-label", `Claude account: ${$("account").textContent}`)
   seeKind()
   if ($("composer").hidden !== !one) { $("composer").hidden = !one; grow() }
   showMode()
@@ -726,6 +729,34 @@ $("add").onclick = () => {
     ["New Chat on the Mac", add("newChat"), "Messages here, a tab there"], ["Continue Last Conversation on the Mac", add("newChat", { continues: true })]]
   if (tab && isChat) choices.push(isRaw ? ["Show This Chat as Messages", () => showRaw(false)] : ["Show Claude Code’s Terminal", () => showRaw(true)])
   choose(choices)
+}
+
+$("account").onclick = async () => {
+  const chat = tab, menu = $("menu")
+  const show = all => choose([["Claude account"], ...all.map(one => [one.isCurrent ? `✓ ${one.name}` : one.name, () => changeAccount(chat, one), one.login || "Asking who is logged in…"])])
+  try {
+    show(await ask("accounts", { tab: chat }))
+    const isOpen = menu.querySelector("ul").firstChild
+    const all = await ask("accounts", { tab: chat, asks: true })
+    // Another menu may be there by now.
+    if (menu.open && menu.querySelector("ul").firstChild === isOpen) { menu.close(); show(all.map(one => ({ ...one, login: one.login || "Not known" }))) }
+  } catch (error) { note(error.message) }
+}
+
+/// Asks what becomes of the conversation, as the Mac does.
+async function changeAccount(chat, one) {
+  if (one.isCurrent) return
+  $("note").classList.remove("on")
+  const isPhone = !!project?.chats.find(other => other.id === chat)?.isPhone
+  const use = handsOver => () => attempt(ask("useAccount", { tab: chat, account: one.id, handsOver }).then(id => {
+    if (isPhone) ours.add(id)
+    if (side === "chats") select(id)
+  }))
+  try {
+    const { title, text, handOver } = await ask("accountChange", { tab: chat, account: one.id })
+    if (!handOver) { if (await question(title, text, "Switch")) use(false)(); return }
+    choose([[title], ["Continue This Conversation", use(true), handOver], ["New Chat", use(false), `This one stays open with its account. ${text}`], ["Cancel", () => {}]])
+  } catch (error) { note(error.message) }
 }
 
 async function closeTab(one) {

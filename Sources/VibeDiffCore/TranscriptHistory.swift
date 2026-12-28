@@ -24,6 +24,9 @@ public enum TranscriptHistory {
         return files.first { !excluded.contains(id(of: $0.file).lowercased()) && isConversation($0.file, in: paths, needsCwd: $0.isCut) }.map { (id(of: $0.file), $0.file) }
     }
 
+    /// Something was said in it; without that Claude Code does not find it.
+    public static func hasMessage(_ file: URL) -> Bool { isConversation(file, in: nil, needsCwd: false) }
+
     private static func id(of file: URL) -> String { file.deletingPathExtension().lastPathComponent }
 
     /// Files that can belong to `cwd`, newest first. `isCut`: their folder's name can also be another one's, so they have to name `cwd` themselves.
@@ -102,7 +105,7 @@ public enum TranscriptHistory {
     }
 
     /// The file has a user or assistant entry, and the folder it records, if any, is one of `paths`.
-    private static func isConversation(_ file: URL, in paths: [String], needsCwd: Bool) -> Bool {
+    private static func isConversation(_ file: URL, in paths: [String]?, needsCwd: Bool) -> Bool {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
         let decoder = JSONDecoder()
         var hasMessage = false
@@ -111,9 +114,10 @@ public enum TranscriptHistory {
             guard let header = try? decoder.decode(Header.self, from: data[line]) else { continue }
             if cwd == nil { cwd = header.cwd }
             if (header.type == "user" || header.type == "assistant") && header.isSidechain != true { hasMessage = true }
-            if hasMessage, cwd != nil { break }
+            if hasMessage, cwd != nil || paths == nil { break }
         }
         guard hasMessage else { return false }
+        guard let paths else { return true }
         // String equality ignores the normalization, as the file system does.
         guard let cwd else { return !needsCwd }
         return paths.contains(cwd)
