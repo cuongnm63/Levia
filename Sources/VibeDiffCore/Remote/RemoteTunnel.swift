@@ -1,6 +1,6 @@
 import Foundation
 
-/// The way from the user's server to this Mac: `ssh`, which lets the server listen for us, and Caddy, which has the certificate.
+/// The way from a phone to this Mac: Tailscale, or a server of the user's with `ssh`, which lets it listen for us, and Caddy, which has the certificate.
 @MainActor public final class RemoteTunnel {
     public struct Place: Equatable, Sendable {
         /// What the browser opens.
@@ -11,7 +11,7 @@ import Foundation
         /// `server` is a name or an address, with a colon and a port when `sshd` does not listen on 22.
         public init?(domain: String, server: String) {
             let domain = domain.trimmingCharacters(in: .whitespaces).lowercased(), server = server.trimmingCharacters(in: .whitespaces)
-            guard domain.wholeMatch(of: /([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]/) != nil,
+            guard Self.isName(domain),
                   let parts = server.wholeMatch(of: /([A-Za-z0-9][A-Za-z0-9.-]{0,252})(?::([0-9]{1,5}))?/) else { return nil }
             let port = parts.2.map { Int($0) ?? 0 } ?? 22
             guard (1...65535).contains(port) else { return nil }
@@ -19,7 +19,12 @@ import Foundation
             self.server = String(parts.1)
             self.port = port
         }
+
+        /// It becomes part of an address and of Caddy's settings.
+        static func isName(_ text: String) -> Bool { text.wholeMatch(of: /([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]/) != nil }
     }
+
+    public enum Way: Equatable, Sendable { case tailscale, server(Place) }
 
     public enum State: Equatable, Sendable {
         case off, connecting, connected
@@ -35,8 +40,15 @@ import Foundation
     public private(set) var state = State.off { didSet { if state != oldValue { onChange() } } }
     public var onChange: () -> Void = {}
 
+    /// The name that the phone opens, as soon as it is known.
+    public private(set) var host: String? { didSet { if host != oldValue { onChange() } } }
+
     private let folder: URL
-    private var place: Place?
+    private let findTailscale: () async -> URL?
+    private var way: Way?
+    private var failures = 0
+    /// Whether this Mac answers there; replaced in tests.
+    var reaches: (_ host: String, _ mark: String) async -> Bool = RemoteTunnel.answers
     private var webPort: UInt16 = 0
     private var workers: [Worker] = []
     private var watch: Task<Void, Never>?
@@ -44,7 +56,10 @@ import Foundation
     public let mark = RemoteSecret.bytes(16).base64URL
 
     /// `folder`: for the key, the certificates and Caddy's settings.
-    public init(folder: URL) { self.folder = folder }
+    public init(folder: URL, findTailscale: @escaping () async -> URL? = RemoteTunnel.tailscale) {
+        self.folder = folder
+        self.findTailscale = findTailscale
+    }
 
     private var key: URL { folder.appending(path: "id_ed25519") }
 
@@ -133,26 +148,37 @@ import Foundation
         """
     }
 
-    public func start(_ place: Place, webPort: UInt16) {
+    public func start(_ way: Way, webPort: UInt16) {
         stop()
-        self.place = place
+        self.way = way
         self.webPort = webPort
+        failures = 0
         state = .connecting
-        watch = Task { [weak self] in await self?.run(place) }
+        watch = Task { [weak self] in
+            switch way {
+            case .tailscale: await self?.runTailscale()
+            case .server(let place): await self?.run(place)
+            }
+        }
     }
 
     /// At once, when the Mac woke up or the network changed.
     public func startAgain() {
-        if let place, state != .off { start(place, webPort: webPort) }
+        if let way, state != .off { start(way, webPort: webPort) }
     }
 
     public func stop() {
         watch?.cancel()
         watch = nil
+        stopWorkers()
+        way = nil
+        host = nil
+        state = .off
+    }
+
+    private func stopWorkers() {
         workers.forEach { $0.stop() }
         workers = []
-        place = nil
-        state = .off
     }
 
     private func run(_ place: Place) async {
@@ -173,27 +199,97 @@ import Foundation
                 Worker(URL(fileURLWithPath: "/usr/bin/ssh"), Self.sshArguments(place, key: key.path, knownHosts: folder.appending(path: "known_hosts").path, to: tlsPort), environment, name: "The connection to the server"),
             ]
             workers.forEach { $0.start() }
+            host = place.domain
         } catch {
             return state = .failed((error as? GitError)?.message ?? error.localizedDescription)
         }
-        // The whole way, as a browser would go it: nothing else tells whether all of it works.
-        var failures = 0
-        while !Task.isCancelled {
-            let answers = await Self.reaches(place.domain, mark: mark)
-            guard !Task.isCancelled else { return }
-            keepProcesses()
-            if answers { (state, failures) = (.connected, 0) } else {
-                failures += 1
-                // The certificate takes a moment the first time.
-                if failures > 4 || workers.contains(where: { $0.problem != nil }) {
-                    state = .failed(workers.compactMap(\.problem).first ?? "\(place.domain) does not lead to this Mac yet. Check that the name points to the server and that port 443 is open there.")
-                }
+        while !Task.isCancelled { await check(place.domain, "Check that the name points to the server and that port 443 is open there.") }
+    }
+
+    /// The whole way, as a browser would go it: nothing else tells whether all of it works.
+    private func check(_ host: String, _ advice: String) async {
+        let answers = await reaches(host, mark)
+        guard !Task.isCancelled else { return }
+        keepProcesses()
+        if answers { (state, failures) = (.connected, 0) } else {
+            failures += 1
+            // The certificate takes a moment the first time.
+            if failures > 4 || workers.contains(where: { $0.problem != nil }) {
+                state = .failed(workers.compactMap(\.problem).first ?? "\(host) does not lead to this Mac yet. \(advice)")
             }
-            try? await Task.sleep(for: .seconds(answers ? 120 : 5))
+        }
+        try? await Task.sleep(for: .seconds(answers ? 120 : 5))
+    }
+
+    // MARK: Tailscale
+
+    /// Its app if it is there: the program of Homebrew talks only to a service of its own.
+    public static func tailscale() async -> URL? {
+        for folder in ["/Applications", URL.homeDirectory.appending(path: "Applications").path] {
+            let app = URL(fileURLWithPath: folder).appending(path: "Tailscale.app/Contents/MacOS/Tailscale")
+            if LoginEnvironment.isExecutableFile(app.path) { return app }
+        }
+        return LoginEnvironment.executable(named: "tailscale", path: (await LoginEnvironmentCache.environment()["PATH"] ?? "") + ":/opt/homebrew/bin:/usr/local/bin")
+    }
+
+    /// In the foreground, so that it ends with us. Never `funnel`, which would open it to everybody.
+    static func serveArguments(webPort: UInt16) -> [String] { ["serve", "--https=443", "http://127.0.0.1:\(webPort)"] }
+
+    /// The name of this Mac in the user's own network, from `tailscale status --json`.
+    static func tailnetHost(_ status: Data) throws -> String {
+        struct Status: Decodable {
+            struct Node: Decodable { var DNSName: String? }
+            var BackendState: String
+            var CertDomains: [String]?
+            var `Self`: Node?
+        }
+        guard let status = try? JSONDecoder().decode(Status.self, from: status) else { throw GitError(message: "Tailscale does not answer. Open it on this Mac.") }
+        switch status.BackendState {
+        case "Running": break
+        case "NeedsLogin": throw GitError(message: "Log in to Tailscale on this Mac.")
+        case "NeedsMachineAuth": throw GitError(message: "Allow this Mac on the Machines page of Tailscale.")
+        case "Stopped": throw GitError(message: "Tailscale is off on this Mac. Connect it in its menu.")
+        default: throw GitError(message: "Tailscale is still starting.")
+        }
+        let name = (status.`Self`?.DNSName ?? "").lowercased(), host = name.hasSuffix(".") ? String(name.dropLast()) : name
+        guard Place.isName(host), status.CertDomains?.contains(where: { $0.lowercased() == host }) == true else {
+            throw GitError(message: "Turn on MagicDNS and HTTPS Certificates on the DNS page of Tailscale.")
+        }
+        return host
+    }
+
+    private func runTailscale() async {
+        endThoseLeft()
+        var environment = ProcessInfo.processInfo.environment
+        // Its app would open a window otherwise.
+        environment["TAILSCALE_BE_CLI"] = "1"
+        while !Task.isCancelled {
+            do {
+                guard let program = await findTailscale() else { throw GitError(message: "Tailscale is missing on this Mac. Install it, open it and log in.") }
+                let process = Process()
+                process.executableURL = program
+                process.arguments = ["status", "--json", "--peers=false"]
+                process.environment = environment
+                let name = try Self.tailnetHost(Data(try await Self.output(of: process).0.utf8))
+                guard !Task.isCancelled else { return }
+                if host != name || workers.isEmpty {
+                    stopWorkers()
+                    (host, failures, state) = (name, 0, .connecting)
+                    workers = [Worker(program, Self.serveArguments(webPort: webPort), environment, name: "Tailscale")]
+                    workers.forEach { $0.start() }
+                }
+                await check(name, "The certificate can take some minutes the first time.")
+            } catch {
+                guard !Task.isCancelled else { return }
+                stopWorkers()
+                host = nil
+                state = .failed((error as? GitError)?.message ?? error.localizedDescription)
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
     }
 
-    private static func reaches(_ domain: String, mark: String) async -> Bool {
+    private static func answers(_ domain: String, mark: String) async -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
         process.arguments = ["--silent", "--fail", "--max-time", "10", "--proto", "=https", "https://\(domain)/api/mark"]
@@ -237,10 +333,11 @@ import Foundation
         try? workers.compactMap(\.pid).map(String.init).joined(separator: "\n").write(to: processList, atomically: true, encoding: .utf8)
     }
 
-    /// They would hold the port on the server. Only those that name our folder: the numbers may belong to others by now.
+    /// They would hold the port. Only those that are ours: the numbers may belong to others by now.
     private func endThoseLeft() {
         for text in ((try? String(contentsOf: processList, encoding: .utf8)) ?? "").split(separator: "\n") {
-            guard let pid = pid_t(text), pid > 1, LiveProcesses.arguments(of: pid)?.contains(where: { $0.contains(folder.path) }) == true else { continue }
+            guard let pid = pid_t(text), pid > 1, let arguments = LiveProcesses.arguments(of: pid),
+                  arguments.contains(where: { $0.contains(folder.path) }) || arguments.suffix(3).starts(with: Self.serveArguments(webPort: 0).prefix(2)) else { continue }
             kill(pid, SIGTERM)
         }
         try? FileManager.default.removeItem(at: processList)
@@ -311,7 +408,9 @@ import Foundation
 
         var lastLine: String {
             let text = lock.withLock { String(decoding: data, as: UTF8.self) }
-            return String((text.split(whereSeparator: \.isNewline).last ?? "").prefix(300))
+            let lines = text.split(whereSeparator: \.isNewline)
+            // Tailscale says how it is used after the reason.
+            return String((lines.last { $0.hasPrefix("error:") } ?? lines.last ?? "").prefix(300))
         }
     }
 }

@@ -133,6 +133,46 @@ struct RemoteTests {
         #expect(RemoteTunnel.setUp(publicKey: "ssh-ed25519 KEY").contains("restrict,port-forwarding,permitlisten=\"127.0.0.1:8443\",permitopen=\"127.0.0.1:1\" ssh-ed25519 KEY"))
     }
 
+    @MainActor @Test func tailscaleSaysTheNameOrWhatIsMissing() {
+        func host(_ state: String, _ more: String = "") -> String? { try? RemoteTunnel.tailnetHost(Data("{\"BackendState\":\"\(state)\"\(more)}".utf8)) }
+        let name = ",\"Self\":{\"DNSName\":\"Mac.tail1234.ts.net.\"}", certificate = ",\"CertDomains\":[\"mac.tail1234.ts.net\"]"
+        #expect(host("Running", name + certificate) == "mac.tail1234.ts.net")
+        #expect(host("Running", name) == nil)
+        #expect(host("Running", name + ",\"CertDomains\":null") == nil)
+        #expect(host("Stopped", name + certificate) == nil)
+        #expect(host("NeedsLogin") == nil)
+        #expect((try? RemoteTunnel.tailnetHost(Data())) == nil)
+        #expect(host("Running", ",\"Self\":{\"DNSName\":\"a b.ts.net\"},\"CertDomains\":[\"a b.ts.net\"]") == nil)
+    }
+
+    @MainActor @Test func tailscaleServesUntilItIsTurnedOff() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "vibediff-tailscale-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let program = folder.appending(path: "tailscale"), log = folder.appending(path: "log")
+        try """
+        #!/bin/sh
+        echo "$TAILSCALE_BE_CLI $*" >> '\(log.path)'
+        [ "$1" = status ] && echo '{"BackendState":"Running","Self":{"DNSName":"mac.tail1234.ts.net."},"CertDomains":["mac.tail1234.ts.net"]}' && exit
+        exec sleep 30
+        """.write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        let tunnel = RemoteTunnel(folder: folder, findTailscale: { program })
+        var asked: [String] = []
+        tunnel.reaches = { host, _ in
+            asked.append(host)
+            // The program has to have started.
+            for _ in 0..<100 where (try? String(contentsOf: log, encoding: .utf8))?.contains("serve") != true { try? await Task.sleep(for: .milliseconds(50)) }
+            return true
+        }
+        tunnel.start(.tailscale, webPort: 47820)
+        for _ in 0..<200 where tunnel.state != .connected { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(tunnel.state == .connected && tunnel.host == "mac.tail1234.ts.net" && asked == ["mac.tail1234.ts.net"])
+        #expect(try String(contentsOf: log, encoding: .utf8) == "1 status --json --peers=false\n1 serve --https=443 http://127.0.0.1:47820\n")
+        tunnel.stop()
+        #expect(tunnel.state == .off && tunnel.host == nil)
+    }
+
     @Test func theServerAnswersAndASocketTalksBack() async throws {
         let server = try WebServer(port: 0) { request in
             guard request.path == "/socket" else { return .response(WebResponse(200, Data(request.body.reversed()))) }

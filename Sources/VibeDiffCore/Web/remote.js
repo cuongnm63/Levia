@@ -163,6 +163,7 @@ const pause = time => new Promise(resolve => setTimeout(resolve, time))
 
 async function boot() {
   const code = new URLSearchParams(location.search).get("pair")
+  $("tailnet").hidden = !location.hostname.endsWith(".ts.net")
   if (code) $("manifest").href = `/remote.webmanifest?pair=${encodeURIComponent(code)}`
   try { me = await keep() } catch { return gate("start", "This browser keeps nothing for the page. Is it a private window?") }
   if (me?.isWaiting) return waitForMac()

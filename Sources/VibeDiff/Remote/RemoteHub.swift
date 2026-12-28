@@ -1,7 +1,7 @@
 import AppKit
 import VibeDiffCore
 
-/// Lets a browser in: who may log in, the page and its connections, and the way to the user's server.
+/// Lets a browser in: who may log in, the page and its connections, and the way to them.
 final class RemoteHub {
     static let sessionCookie = "__Host-vibediff"
     static let port: UInt16 = 47820
@@ -26,7 +26,7 @@ final class RemoteHub {
     /// A phone sent the right code and waits for an answer.
     var onRequest: (RemoteLogin.Request) -> Void = { _ in }
 
-    init(storage: KeyValueStorage, folder: URL = .applicationSupportDirectory.appending(path: "VibeDiff/remote")) {
+    init(storage: KeyValueStorage, tunnel: RemoteTunnel = RemoteTunnel(folder: .applicationSupportDirectory.appending(path: "VibeDiff/remote"))) {
         self.storage = storage
         let state = (storage.read(Self.loginKey) as? Data).flatMap { try? PropertyListDecoder().decode(RemoteLoginState.self, from: $0) } ?? RemoteLoginState()
         hasPIN = state.hasPIN
@@ -35,7 +35,7 @@ final class RemoteHub {
             // In the order of the changes.
             DispatchQueue.main.async { MainActor.assumeIsolated { keeper.save(state) } }
         }
-        tunnel = RemoteTunnel(folder: folder)
+        self.tunnel = tunnel
         tunnel.onChange = { [weak self] in self?.onChange() }
         Task { [weak self, login] in
             await login.observe(request: { request in Task { @MainActor in self?.onRequest(request) } }, end: { ids in Task { @MainActor in self?.end(ids) } })
@@ -50,12 +50,19 @@ final class RemoteHub {
 
     // MARK: Settings
 
-    private static let loginKey = "VibeDiff.remote.login", onKey = "VibeDiff.remote.isOn", domainKey = "VibeDiff.remote.domain", serverKey = "VibeDiff.remote.server"
+    private static let loginKey = "VibeDiff.remote.login", onKey = "VibeDiff.remote.isOn", domainKey = "VibeDiff.remote.domain", serverKey = "VibeDiff.remote.server", usesServerKey = "VibeDiff.remote.usesServer"
     private static let terminalsKey = "VibeDiff.remote.terminals", awakeKey = "VibeDiff.remote.keepsAwake"
 
     private(set) var hasPIN: Bool
     var isOn: Bool { storage.read(Self.onKey) as? Bool ?? false }
-    var domain: String { storage.read(Self.domainKey) as? String ?? "" }
+    /// A server of the user's in between, instead of Tailscale.
+    var usesServer: Bool {
+        get { storage.read(Self.usesServerKey) as? Bool ?? false }
+        set { storage.write(newValue, Self.usesServerKey) }
+    }
+    /// What the browser opens; empty while Tailscale has not said it.
+    var domain: String { usesServer ? serverDomain : tunnel.host ?? "" }
+    var serverDomain: String { storage.read(Self.domainKey) as? String ?? "" }
     var serverName: String { storage.read(Self.serverKey) as? String ?? "" }
     var allowsTerminals: Bool {
         get { storage.read(Self.terminalsKey) as? Bool ?? true }
@@ -84,7 +91,7 @@ final class RemoteHub {
     }
 
     /// Whether a phone could reach the page to be paired.
-    var isServing: Bool { server != nil }
+    var isServing: Bool { server != nil && !domain.isEmpty }
 
     /// What the QR code says.
     func address(code: String) -> String { "https://\(domain)/?pair=\(code)" }
@@ -102,14 +109,14 @@ final class RemoteHub {
 
     private func start() async {
         stop()
-        guard let place = RemoteTunnel.Place(domain: domain, server: serverName) else {
+        guard let way = usesServer ? RemoteTunnel.Place(domain: serverDomain, server: serverName).map(RemoteTunnel.Way.server) : .tailscale else {
             storage.write(false, Self.onKey)
             problem = "Fill in the address and the server first."
             return onChange()
         }
         do {
             try await listen()
-            tunnel.start(place, webPort: webPort)
+            tunnel.start(way, webPort: webPort)
         } catch { problem = "The page could not be started. \(error.localizedDescription)" }
         onChange()
     }

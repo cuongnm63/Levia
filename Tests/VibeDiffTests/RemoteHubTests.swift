@@ -7,7 +7,9 @@ import Testing
 struct RemoteHubTests {
     private func hub(_ storage: MemoryStorage = MemoryStorage()) -> RemoteHub {
         let folder = FileManager.default.temporaryDirectory.appending(path: "vibediff-remote-\(UUID().uuidString)")
-        return RemoteHub(storage: storage, folder: folder)
+        let hub = RemoteHub(storage: storage, tunnel: RemoteTunnel(folder: folder, findTailscale: { nil }))
+        hub.usesServer = true
+        return hub
     }
 
     private func status(_ hub: RemoteHub, _ head: String) async -> Int? {
@@ -38,6 +40,14 @@ struct RemoteHubTests {
         hub.setPlace(domain: "diff", server: "")
         await hub.turn(on: true)
         #expect(!hub.isOn && hub.problem != nil && hub.webPort == 0)
+    }
+
+    @Test func withTailscaleNoOtherNameCounts() async {
+        let hub = hub()
+        hub.setPlace(domain: "diff.example.com", server: "203.0.113.7")
+        hub.usesServer = false
+        #expect(hub.domain.isEmpty && !hub.isServing)
+        #expect(await status(hub, "GET / HTTP/1.1\nHost: diff.example.com") == 421)
     }
 
     @Test func aBrowserIsNamedAfterWhatItSays() {

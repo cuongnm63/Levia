@@ -69,24 +69,31 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Uses the Claude Code that is installed, so a new chat always has its latest version; a chat that is open keeps the one it began with.
 - Continues the last conversation of the project (File › Continue Last Conversation, which starts `claude --continue`), or any earlier one with Claude Code's `/resume`.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
-- Opens your projects on your phone, or in a browser on another computer, through a small server of your own: the chats with Claude, terminals, the changes, commit and push. See [Remote access](#remote-access).
+- Opens your projects on your phone, or in a browser on another computer, through Tailscale or a small server of your own: the chats with Claude, terminals, the changes, commit and push. See [Remote access](#remote-access).
 - Follows the light or dark appearance of macOS. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
 
 ## Remote access
 
 VibeDiff › Remote Access… lets you reach the Mac from your phone, also while it is locked: an app for the Home Screen that needs no store. It is off until you turn it on.
 
-You need a Linux server with systemd and a public address, a domain name that points to it, and [Caddy](https://caddyserver.com) on the Mac (`brew install caddy`). Then:
+It goes through [Tailscale](https://tailscale.com), which is free for one person and connects your own devices with each other, wherever they are:
 
-1. Fill in the address and the server, click Copy Setup Command, and paste it once on the server, as root. It makes a user there that may only listen for this Mac, and opens port 443.
-2. Turn the switch on.
-3. Click Add Phone…, scan the code with the phone, and allow the phone on the Mac when both show the same number. On an iPhone the page first asks you to put it on the Home Screen, because Safari can forget pages that are not there. On another computer, open the address and type the code.
+1. Install Tailscale on the Mac and on the phone, and log in to the same account on both.
+2. On the [DNS page](https://login.tailscale.com/admin/dns) of Tailscale, turn on MagicDNS and HTTPS Certificates, once. The name of the Mac in Tailscale then gets into a public list of certificates, as with every website; change it there first if it says too much.
+3. Turn the switch in VibeDiff on.
+4. Click Add Phone…, scan the code with the phone, and allow the phone on the Mac when both show the same number. On an iPhone the page first asks you to put it on the Home Screen, because Safari can forget pages that are not there. On another computer, open the address and type the code.
 
 There is no password: the phone makes a key of its own that cannot leave it, and the Mac answers only to phones that it knows. Others see a page without anything to type in. If somebody may hold your phone unlocked, turn on the 6-digit PIN, which is asked for again after 15 minutes away. Remove a phone in the same window, and it is out at once.
 
-The Mac connects to the server; nothing at home has to be opened. The connection is encrypted between the phone and the Mac, where the certificate is, so the server only passes on what it cannot read. Whoever controls the server or the domain could still put a false page there, so keep both safe. A paired phone can do almost as much as somebody at the Mac. Terminals can be turned off by themselves, but Claude Code can still run what you allow it to.
+The connection is encrypted between the phone and the Mac, also where Tailscale has to pass it on, and nothing at home has to be opened. Only the devices in your Tailscale account reach the page at all. VibeDiff uses `tailscale serve`, never `funnel`, which would open it to everybody. Tailscale knows your devices and could add one to your network, but that one would still not be paired.
+
+A paired phone can do almost as much as somebody at the Mac. Terminals can be turned off by themselves, but Claude Code can still run what you allow it to.
 
 The Mac has to be awake. VibeDiff keeps it from falling asleep by itself, but not when its lid closes.
+
+### Through a server of your own
+
+Without Tailscale you need a Linux server with systemd and a public address, a domain name that points to it, and [Caddy](https://caddyserver.com) on the Mac (`brew install caddy`). Choose A server of your own in the window, fill in the address and the server, click Copy Setup Command, and paste it once on the server, as root. It makes a user there that may only listen for this Mac, and opens port 443. The certificate is on the Mac, so the server only passes on what it cannot read. Whoever controls the server or the domain could still put a false page there, so keep both safe.
 
 ## Requirements
 

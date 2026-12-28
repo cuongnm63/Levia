@@ -14,9 +14,20 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 
 1. **The server ends the encryption** (a reverse proxy there). Least work on the Mac, but whoever takes over the server reads the password and everything after it.
 2. **The Mac ends the encryption; the server only passes bytes on.** Chosen. The certificate's key never leaves the Mac, and the server needs no program besides `sshd` and systemd.
-3. **A VPN of the user's own (WireGuard).** Safest, but every device needs a program. It can be put in front later without a change here.
+3. **A VPN of the user's own (WireGuard).** Safest, but every device needs a program.
+4. **Tailscale**, which is 3 without the work. Chosen by the user on 2026-12-28, before the server was tried: no server, no domain and no Caddy to look after. It is the way the window offers first; the server stays as the other one.
 
 ## The way of a request
+
+    browser  --WireGuard, TLS-->  Tailscale on the Mac  -->  VibeDiff on 127.0.0.1
+
+- `tailscale status --json` says the name of the Mac and whether HTTPS is on. Without HTTPS the browser gives the page no keys and no Home Screen.
+- `tailscale serve --https=443` runs as long as remote access is on. In the foreground, because one in the background would stay after VibeDiff. It takes care of the certificate and leaves `Host` as it is.
+- The page is for the user's own devices only, and the pairing below stays: another person or a stolen device in the same network gets nothing.
+- Tailscale can say who asks (`Tailscale-User-Login`), but any program on this Mac can send the same header to our port. It is not used.
+- What stays: Tailscale hands out the keys of the devices and could add one of its own; it would not be paired.
+
+With a server:
 
     browser  --TLS-->  server :443  --ssh -R-->  Caddy on the Mac  -->  VibeDiff on 127.0.0.1
 
