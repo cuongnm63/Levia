@@ -60,7 +60,7 @@ let tiny = Drawing(units: 16, inset: 1, window: CGRect(x: 3, y: 3, width: 10, he
 
 /// `isFull`: without margins and corners, for phones, which cut their icons themselves.
 func icon(points: Int, pixels: Int, isFull: Bool = false) -> CGImage {
-    let drawing = points == 16 ? tiny : points == 32 ? simple : detailed, isSmall = points <= 32
+    let drawing = points == 16 ? tiny : points == 32 ? simple : detailed
     let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     let scale = CGFloat(pixels) / drawing.units, side = drawing.units - 2 * drawing.inset
@@ -68,23 +68,9 @@ func icon(points: Int, pixels: Int, isFull: Bool = false) -> CGImage {
     context.scaleBy(x: scale, y: -scale)
     let frame = isFull ? CGRect(x: 0, y: 0, width: drawing.units, height: drawing.units) : CGRect(x: drawing.inset, y: drawing.inset, width: side, height: side)
     let shape = isFull ? CGPath(rect: frame, transform: nil) : plate(frame)
-    /// Shadows ignore the transform, so their size is in pixels.
-    func shadow(_ offset: CGFloat, _ blur: CGFloat, _ shade: CGColor) {
-        if !isSmall { context.setShadow(offset: CGSize(width: 0, height: -offset * scale), blur: blur * scale, color: shade) }
-    }
-
-    context.saveGState()
-    shadow(10, 24, color(0, 0.35))
     context.addPath(shape)
-    context.setFillColor(color(0xE468B8))
+    context.setFillColor(color(0xEE4F93))
     context.fillPath()
-    context.restoreGState()
-
-    context.saveGState()
-    context.addPath(shape)
-    context.clip()
-    let background = CGGradient(colorsSpace: space, colors: [color(0xFF8FB0), color(0xC53BDD)] as CFArray, locations: [0, 1])!
-    context.drawLinearGradient(background, start: CGPoint(x: 0, y: frame.minY), end: CGPoint(x: 0, y: frame.maxY), options: [])
 
     let tail = CGMutablePath()
     tail.move(to: drawing.tail[0])
@@ -92,13 +78,11 @@ func icon(points: Int, pixels: Int, isFull: Bool = false) -> CGImage {
     tail.addLine(to: drawing.tail[2])
     tail.closeSubpath()
     let window = CGPath(roundedRect: drawing.window, cornerWidth: drawing.radius, cornerHeight: drawing.radius, transform: nil).union(tail)
-    context.saveGState()
-    shadow(16, 44, color(0x4A0A5C, 0.4))
     context.addPath(window)
     context.setFillColor(color(0xFFFFFF))
     context.fillPath()
-    context.restoreGState()
 
+    context.saveGState()
     context.addPath(window)
     context.clip()
     for (area, fill) in [(CGRect(origin: drawing.window.origin, size: CGSize(width: drawing.window.width, height: drawing.titleHeight)), 0xECEEF3),
@@ -114,12 +98,6 @@ func icon(points: Int, pixels: Int, isFull: Bool = false) -> CGImage {
         // Round ends need more pixels than there are.
         if pixels > 32 { context.addPath(CGPath(roundedRect: line, cornerWidth: line.height / 2, cornerHeight: line.height / 2, transform: nil)) } else { context.addRect(line) }
         context.fillPath()
-    }
-    if !isSmall && !isFull {
-        context.addPath(plate(frame.insetBy(dx: 3, dy: 3)))
-        context.setStrokeColor(color(0xFFFFFF, 0.22))
-        context.setLineWidth(6)
-        context.strokePath()
     }
     return context.makeImage()!
 }
