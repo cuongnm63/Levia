@@ -122,6 +122,7 @@
     issue: () => [[0, "s1"], [450, "s2"]],
     issues: (el) => [[350, () => $(".send", el).classList.add("down")], [530, () => $(".send", el).classList.remove("down")],
       [530, "s2"], [690, "s3"], [1140, "s4"], [1300, (i) => type($(".out", el), 1300, i)]],
+    phone: () => [[0, "s1"], [900, "s2"], [1500, "s3"], [2400, "s4"]],
     end: (el) => [[200, (i) => type($("h2", el), 450, i)]],
   };
   function apply(el, step, instant) {

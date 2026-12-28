@@ -392,6 +392,17 @@ h3.say { font-size: clamp(19px, 2.08vw, 30px); line-height: 1.15; }
 .anim .b-issue:not(.s1) .fact, .anim .b-issue:not(.s2) .subs li { opacity: 0; transform: translateY(8px); }
 .linear .issue { margin-top: 0; }
 
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 4vw, 64px); max-width: 1080px; margin-top: clamp(32px, 4.4vw, 64px); }
+.phones figcaption { margin-top: clamp(16px, 1.8vw, 26px); font-size: clamp(17px, 1.6vw, 23px); font-weight: 600; letter-spacing: -0.03em; text-align: center; }
+.phone { position: relative; padding: 2.6%; border-radius: 13.5% / 6.4%; background: #000; box-shadow: 0 0 0 1.5px #3a3c45, 0 -1px 0 2px rgba(255, 127, 181, 0.3), 0 40px 90px rgba(0, 0, 0, 0.55); transition: opacity 0.6s, transform 0.7s var(--quick); }
+.phone img { display: block; width: 100%; height: auto; border-radius: 11.5% / 5.3%; }
+.tap { position: absolute; left: 50%; top: 61.3%; width: 13%; aspect-ratio: 1; margin: -6.5% 0 0 -6.5%; border-radius: 50%; background: rgba(255, 255, 255, 0.35); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8); opacity: 0; transform: scale(1.8); transition: opacity 0.25s, transform 0.35s var(--quick); }
+.anim #phone.s2:not(.s3) .tap { opacity: 1; transform: none; }
+.anim #phone:not(.s1) figure:nth-child(1) .phone, .anim #phone:not(.s3) figure:nth-child(2) .phone, .anim #phone:not(.s4) figure:nth-child(3) .phone { opacity: 0; transform: translateY(40px); }
+.anim #phone figcaption { transition: opacity 0.5s 0.2s; }
+.anim #phone:not(.s1) figure:nth-child(1) figcaption, .anim #phone:not(.s3) figure:nth-child(2) figcaption, .anim #phone:not(.s4) figure:nth-child(3) figcaption { opacity: 0; }
+.phones + .sub { margin-top: clamp(28px, 3vw, 44px); }
+
 @media (max-width: 999px) {
   .facts { column-gap: clamp(20px, 3.6vw, 36px); }
   .blocker { white-space: normal; max-width: 9.5em; line-height: 1.2; }
@@ -406,6 +417,9 @@ h3.say { font-size: clamp(19px, 2.08vw, 30px); line-height: 1.15; }
   .fold { height: 2.2em; }
 }
 @media (max-width: 719px) {
+  .phones { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin-left: calc(-1 * var(--g)); margin-right: calc(-1 * var(--r)); padding: 6px var(--r) 24px var(--g); scroll-padding-left: var(--g); }
+  .phones::-webkit-scrollbar { display: none; }
+  .phones figure { flex: 0 0 min(66vw, 280px); scroll-snap-align: start; }
   .pr { grid-template-columns: auto auto minmax(0, 1fr) auto; padding: 0.45em 0; gap: 0.15em 0.6em; }
   .pr b { grid-column: 1 / 4; white-space: normal; line-height: 1.2; }
   .pr .age { grid-column: 4; grid-row: 1; }
