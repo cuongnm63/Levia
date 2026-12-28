@@ -111,7 +111,7 @@ final class GitLogViewController: NSViewController {
         fileList.onOpen = { [weak self] row in if let self, let file = files.first(where: { $0.path == row.id }) { onOpen(file) } }
         fileList.onMove = { [weak self] row in if let self, let file = files.first(where: { $0.path == row.id }) { onMove(file) } }
 
-        messageLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        messageLabel.font = .systemFont(ofSize: 14, weight: .semibold)
         messageLabel.isSelectable = true
         messageLabel.maximumNumberOfLines = 8
         messageLabel.lineBreakMode = .byTruncatingTail
@@ -139,29 +139,31 @@ final class GitLogViewController: NSViewController {
     }
 
     private func logPane() -> NSView {
-        let pane = NSView()
-        for child in [field, branchFilter, authorFilter, scroll, statusLabel] as [NSView] {
+        let pane = NSView(), box = QueryBox(field), line = HairlineView()
+        for child in [box, branchFilter, authorFilter, line, scroll, statusLabel] as [NSView] {
             child.translatesAutoresizingMaskIntoConstraints = false
             pane.addSubview(child)
         }
         // `git log -L` and `--follow` look at every commit anyway, but not for a text as well.
-        for view in [field, branchFilter, authorFilter] as [NSView] { view.isHidden = scope != nil }
+        for view in [box, branchFilter, authorFilter, line] as [NSView] { view.isHidden = scope != nil }
         // It gives way to the filters in a narrow pane.
-        let fieldWidth = field.widthAnchor.constraint(equalToConstant: 220)
+        let fieldWidth = box.widthAnchor.constraint(equalToConstant: 220)
         fieldWidth.priority = .defaultLow
         NSLayoutConstraint.activate([
-            field.topAnchor.constraint(equalTo: pane.topAnchor, constant: 4),
-            field.leadingAnchor.constraint(equalTo: pane.leadingAnchor, constant: 8),
+            box.centerYAnchor.constraint(equalTo: pane.topAnchor, constant: SidebarListController.headerHeight / 2 - 1),
+            box.leadingAnchor.constraint(equalTo: pane.leadingAnchor, constant: 12),
+            line.topAnchor.constraint(equalTo: pane.topAnchor, constant: SidebarListController.headerHeight - 1), line.heightAnchor.constraint(equalToConstant: 1),
+            line.leadingAnchor.constraint(equalTo: pane.leadingAnchor), line.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
             fieldWidth,
-            field.widthAnchor.constraint(greaterThanOrEqualToConstant: 110),
+            box.widthAnchor.constraint(greaterThanOrEqualToConstant: 110),
             authorFilter.trailingAnchor.constraint(lessThanOrEqualTo: pane.trailingAnchor, constant: -8),
-            branchFilter.leadingAnchor.constraint(equalTo: field.trailingAnchor, constant: 8),
+            branchFilter.leadingAnchor.constraint(equalTo: box.trailingAnchor, constant: 8),
             authorFilter.leadingAnchor.constraint(equalTo: branchFilter.trailingAnchor, constant: 4),
-            branchFilter.centerYAnchor.constraint(equalTo: field.centerYAnchor),
-            authorFilter.centerYAnchor.constraint(equalTo: field.centerYAnchor),
+            branchFilter.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+            authorFilter.centerYAnchor.constraint(equalTo: box.centerYAnchor),
             branchFilter.heightAnchor.constraint(equalToConstant: 22),
             authorFilter.heightAnchor.constraint(equalToConstant: 22),
-            scroll.topAnchor.constraint(equalTo: scope == nil ? field.bottomAnchor : pane.topAnchor, constant: 4),
+            scroll.topAnchor.constraint(equalTo: scope == nil ? line.bottomAnchor : pane.topAnchor, constant: 6),
             scroll.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: pane.bottomAnchor),
@@ -180,9 +182,9 @@ final class GitLogViewController: NSViewController {
             pane.addSubview(child)
         }
         NSLayoutConstraint.activate([
-            messageLabel.topAnchor.constraint(equalTo: pane.topAnchor, constant: 8),
-            messageLabel.leadingAnchor.constraint(equalTo: pane.leadingAnchor, constant: 10),
-            messageLabel.trailingAnchor.constraint(equalTo: pane.trailingAnchor, constant: -10),
+            messageLabel.topAnchor.constraint(equalTo: pane.topAnchor, constant: 14),
+            messageLabel.leadingAnchor.constraint(equalTo: pane.leadingAnchor, constant: 16),
+            messageLabel.trailingAnchor.constraint(equalTo: pane.trailingAnchor, constant: -16),
             detailLabel.topAnchor.constraint(equalTo: messageLabel.bottomAnchor, constant: 4),
             detailLabel.leadingAnchor.constraint(equalTo: messageLabel.leadingAnchor),
             detailLabel.trailingAnchor.constraint(equalTo: messageLabel.trailingAnchor),
@@ -457,6 +459,7 @@ final class GitLogViewController: NSViewController {
 }
 
 extension GitLogViewController: NSTableViewDataSource, NSTableViewDelegate, NSSplitViewDelegate {
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { IslandRowView() }
     func numberOfRows(in tableView: NSTableView) -> Int { commits.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {

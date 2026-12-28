@@ -102,6 +102,8 @@ final class PullRequestViewController: NSViewController {
         let pages = NSStackView(views: [overviewButton, diffButton, space, stateBar, modeSlot, reviewButton, mergeButton, claudeButton])
         pages.spacing = 8
         pages.setCustomSpacing(24, after: overviewButton)
+        // Without room for all, these go first; the menu has merging too.
+        for (index, view) in [mergeButton, reviewButton, claudeButton].enumerated() { pages.setVisibilityPriority(NSStackView.VisibilityPriority(100 + 100 * Float(index)), for: view) }
         pages.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 8)
         pages.detachesHiddenViews = true
         let newCard = CardView(newCommits), content = NSStackView(views: [newCard, overview, diffArea])
@@ -446,7 +448,7 @@ final class PullRequestViewController: NSViewController {
             }
             shown.append(PullRequestLook.fact("Reviewers", rows))
         }
-        if !details.checks.isEmpty { shown.append(PullRequestLook.fact("Changes", checkRows(details.checks))) }
+        if !details.checks.isEmpty { shown.append(PullRequestLook.fact("Checks", checkRows(details.checks))) }
         facts.show(shown)
     }
 
@@ -668,8 +670,6 @@ final class CardView: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
         layer?.cornerRadius = 10
-        layer?.borderWidth = 1
-        layer?.borderColor = ChatTheme.cardBorder.withAlphaComponent(0.6).cgColor
         layer?.backgroundColor = ChatTheme.cardBackground.cgColor
     }
 }

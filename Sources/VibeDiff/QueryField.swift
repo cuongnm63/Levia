@@ -1,5 +1,25 @@
 import AppKit
 
+/// A search field as a flat box, for the head of a list.
+final class QueryBox: InputBox {
+    init(_ field: QueryField) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        cornerRadius = 8
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(field)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 28), field.centerYAnchor.constraint(equalTo: centerYAnchor),
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8), field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+}
+
 /// A one-line field for a search text. It stays silent while an input method is composing, so half a Vietnamese word
 /// starts no search, and Return and the arrows still belong to the input method.
 final class QueryField: NSTextField, NSTextFieldDelegate {

@@ -31,8 +31,8 @@ struct WindowLayoutStore {
 
     /// The left pane while it shows the pull requests.
     var reviewsWidth: CGFloat? {
-        get { width("VibeDiff.reviewsWidth") }
-        nonmutating set { storage.write(newValue.map(Double.init), "VibeDiff.reviewsWidth") }
+        get { width("VibeDiff.screenListWidth") }
+        nonmutating set { storage.write(newValue.map(Double.init), "VibeDiff.screenListWidth") }
     }
 
     /// The right pane; the keys keep the names from when it held only the terminal.

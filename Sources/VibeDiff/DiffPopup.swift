@@ -359,15 +359,16 @@ final class FilesPopup: NSViewController, NSSplitViewDelegate {
             return true
         }
         let holder = NSView()
-        for child in [filter, list] {
+        let box = QueryBox(filter)
+        for child in [box, list] as [NSView] {
             child.translatesAutoresizingMaskIntoConstraints = false
             holder.addSubview(child)
         }
         NSLayoutConstraint.activate([
-            filter.topAnchor.constraint(equalTo: holder.topAnchor, constant: 4),
-            filter.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 12),
-            filter.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -10),
-            list.topAnchor.constraint(equalTo: filter.bottomAnchor, constant: 8),
+            box.topAnchor.constraint(equalTo: holder.topAnchor, constant: 9),
+            box.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 12),
+            box.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -12),
+            list.topAnchor.constraint(equalTo: box.bottomAnchor, constant: 8),
             list.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
             list.trailingAnchor.constraint(equalTo: holder.trailingAnchor),
             list.bottomAnchor.constraint(equalTo: holder.bottomAnchor),

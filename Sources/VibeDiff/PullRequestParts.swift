@@ -604,7 +604,7 @@ final class ReviewComposer: NSView {
     @objc private func approve(_ sender: Any?) { onSend(.approve) }
 }
 
-final class InputBox: NSView {
+class InputBox: NSView {
     var cornerRadius: CGFloat = 10
     override var wantsUpdateLayer: Bool { true }
 
