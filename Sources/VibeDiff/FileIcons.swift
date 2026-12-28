@@ -16,23 +16,29 @@ enum FileIcons {
     private static let remembered = 5_000
 
     static func image(_ icon: FileIcon) -> NSImage {
-        let key = switch icon {
-        case .file(let path): path
-        case .folder(let path, let isOpen): path + (isOpen ? "//" : "/")
-        }
-        let number: Int
-        if let known = numbers[key] { number = known } else {
-            number = switch icon {
-            case .file(let path): pack.file(path)
-            case .folder(let path, let isOpen): pack.folder(path, isOpen: isOpen)
-            }
-            if numbers.count >= remembered { numbers = [:] }
-            numbers[key] = number
-        }
+        let number = number(icon)
         if let known = images[number] { return known }
         let image = draw(number)
         images[number] = image
         return image
+    }
+
+    /// An SVG image, for a page.
+    static func drawing(_ number: Int, onDark: Bool) -> Data { pack.drawing(number, onDark: onDark) }
+
+    static func number(_ icon: FileIcon) -> Int {
+        let key = switch icon {
+        case .file(let path): path
+        case .folder(let path, let isOpen): path + (isOpen ? "//" : "/")
+        }
+        if let known = numbers[key] { return known }
+        let number = switch icon {
+        case .file(let path): pack.file(path)
+        case .folder(let path, let isOpen): pack.folder(path, isOpen: isOpen)
+        }
+        if numbers.count >= remembered { numbers = [:] }
+        numbers[key] = number
+        return number
     }
 
     static func image(of path: String) -> NSImage { image(.file(path)) }

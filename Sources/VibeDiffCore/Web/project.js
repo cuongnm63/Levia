@@ -137,7 +137,7 @@ function showTree() {
       const own = folder ? `${folder}/${name}` : name, isOpen = isFolder && tree.open.has(own)
       const row = make("li", own === tree.shown ? "shown" : ""), button = make("button")
       button.style.paddingLeft = `${12 + Math.min(depth, 12) * 16}px`
-      button.append(make("i", isFolder ? isOpen ? "open" : "closed" : ""), icon(isFolder ? "folder" : "file", isFolder ? "folder" : ""), make("span", "", name))
+      button.append(make("i", isFolder ? isOpen ? "open" : "closed" : ""), fileIcon(own, isFolder, isOpen), make("span", "", name))
       if (mark) button.append(isFolder ? make("b", "dot") : markOf(mark))
       if (isFolder) button.setAttribute("aria-expanded", isOpen)
       button.onclick = () => isFolder ? toggle(own) : openFile(own, "code")
@@ -197,7 +197,7 @@ function showFound(paths) {
   $("found").replaceChildren(...paths.map(one => {
     const parts = one.replace(/\/$/, "").split("/"), name = parts.pop(), target = one.replace(/\/$/, "")
     const isFolder = one.endsWith("/"), at = Number(/:(\d+)$/.exec($("find").value.trim())?.[1]) || null
-    return line(name, parts.join("/"), null, () => isFolder ? (endFind(), attempt(reveal(target, true))) : openFile(target, "code", at), icon(isFolder ? "folder" : "file", isFolder ? "folder" : ""))
+    return line(name, parts.join("/"), null, () => isFolder ? (endFind(), attempt(reveal(target, true))) : openFile(target, "code", at), fileIcon(target, isFolder))
   }), ...(hasText && !paths.length ? [make("li", "empty", "No such file or folder")] : []))
 }
 
@@ -441,7 +441,7 @@ function openCommit(one) {
 }
 function fileLine(file, end, work) {
   const parts = file.split("/")
-  return line(parts.pop(), parts.join("/"), end, work)
+  return line(parts.pop(), parts.join("/"), end, work, fileIcon(file))
 }
 
 // Scripts
@@ -802,18 +802,229 @@ async function showStashes() {
   choose([["Stashes"], ...found.map(one => [one.message, () => choose([[one.message], ["Apply", () => git("applyStash", { commit: one.commit })], ["Apply and Delete", () => git("applyStash", { commit: one.commit, drops: true })]]), ago(one.date)])])
 }
 
-// To another project
+// The icons of files, as on the Mac
+
+const iconNumbers = new Map(), iconDrawings = new Map(), isDark = matchMedia("(prefers-color-scheme: dark)")
+let missingIcons = new Map()
+
+function fileIcon(path, isFolder = false, isOpen = false) {
+  const picture = make("img", "icon type"), key = isFolder ? `${path}/` : path
+  picture.alt = ""
+  picture.decoding = "sync"
+  picture.dataset.key = key
+  picture.isOpen = isOpen
+  if (iconNumbers.has(key)) paintIcon(picture)
+  else {
+    if (!missingIcons.size) queueMicrotask(loadIcons)
+    missingIcons.set(key, [...missingIcons.get(key) ?? [], picture])
+  }
+  return picture
+}
+
+function paintIcon(picture) {
+  const drawing = iconDrawings.get(iconNumbers.get(picture.dataset.key) + (picture.isOpen ? 1 : 0))
+  if (drawing) picture.src = `data:image/svg+xml;base64,${drawing[isDark.matches ? 1 : 0]}`
+}
+isDark.addEventListener("change", () => document.querySelectorAll("img.type").forEach(paintIcon))
+
+async function loadIcons() {
+  const asked = missingIcons, keys = [...asked.keys()]
+  missingIcons = new Map()
+  for (let start = 0; start < keys.length; start += 400) {
+    const some = keys.slice(start, start + 400), folders = some.filter(key => key.endsWith("/")), files = some.filter(key => !key.endsWith("/"))
+    let found
+    try { found = await ask("icons", { files, folders: folders.map(key => key.slice(0, -1)), known: [...iconDrawings.keys()] }) } catch { return }
+    for (const [number, drawing] of Object.entries(found.drawings)) iconDrawings.set(Number(number), drawing)
+    files.forEach((key, index) => iconNumbers.set(key, found.files[index]))
+    folders.forEach((key, index) => iconNumbers.set(key, found.folders[index]))
+    for (const key of some) asked.get(key).forEach(paintIcon)
+  }
+}
+
+// Swiping to the right goes back
+
+/// What can be scrolled that way itself keeps the swipe.
+function scrollsLeft(element) {
+  for (; element && element.id !== "project"; element = element.parentElement) if (element.scrollLeft > 0 && /auto|scroll/.test(getComputedStyle(element).overflowX)) return true
+  return element === null
+}
+
+let swipe = null
+$("project").addEventListener("touchstart", event => {
+  swipe = null
+  const section = event.target.closest("#project > section"), isTurned = isFull && innerHeight > innerWidth
+  const button = isFull ? section?.querySelector(".full-screen") : [...section?.querySelectorAll(".back") ?? []].find(one => one.offsetParent)
+  if (event.touches.length > 1 || !button || isWide.matches && !isFull || event.target.closest("#screen, input, textarea") || scrollsLeft(event.target)) return
+  swipe = { section, button, isTurned, x: event.touches[0].clientX, y: event.touches[0].clientY, at: Date.now(), along: 0, isOn: false }
+}, { passive: true })
+
+$("project").addEventListener("touchmove", event => {
+  if (!swipe) return
+  const x = event.touches[0].clientX - swipe.x, y = event.touches[0].clientY - swipe.y, along = swipe.isTurned ? y : x, across = Math.abs(swipe.isTurned ? x : y)
+  if (!swipe.isOn) {
+    if (across < 10 && Math.abs(along) < 10) return
+    if (along < across * 1.5 || event.touches.length > 1 || !getSelection().isCollapsed) return void (swipe = null)
+    swipe.isOn = true
+  }
+  if (event.cancelable) event.preventDefault()
+  swipe.along = Math.max(0, along)
+  if (!isFull) swipe.section.style.transform = `translateX(${swipe.along}px)`
+}, { passive: false })
+
+function endSwipe(event) {
+  const { section, button, along, at, isOn, isTurned } = swipe ?? {}
+  swipe = null
+  if (!isOn) return
+  section.style.transform = ""
+  if (event.type === "touchend" && (along > (isTurned ? innerHeight : innerWidth) * .3 || along > 50 && along / (Date.now() - at) > .4)) button.click()
+}
+$("project").addEventListener("touchend", endSwipe)
+$("project").addEventListener("touchcancel", endSwipe)
+
+// Code on the whole screen, sideways
+
+let isFull = false, firstRow = null
+const fullViews = ["file", "diff"]
+
+function paintFull() {
+  if (fullViews.every(name => $(name).hidden)) isFull = false
+  for (const name of fullViews) {
+    const button = $(name).querySelector(".full-screen")
+    $(name).classList.toggle("full", isFull && !$(name).hidden)
+    button.setAttribute("aria-pressed", isFull)
+    button.setAttribute("aria-label", isFull ? "Leave full screen" : "Full screen")
+    button.querySelector("use").setAttribute("href", isFull ? "#i-small" : "#i-full")
+  }
+  if (!isFull && document.fullscreenElement) document.exitFullscreen().catch(() => {})
+}
+
+/// The lines break elsewhere then, so the first one that is seen is found again.
+function rememberRow(name) {
+  const box = $(`${name}-scroll`), rows = [...$(`${name}-rows`).children], start = rows[0]?.offsetTop
+  const row = rows.find(one => one.offsetTop - start + one.offsetHeight > box.scrollTop)
+  firstRow = row && box.scrollTop > 0 ? { box, row, start: rows[0], until: Date.now() + 1500 } : null
+}
+function returnToRow() {
+  if (firstRow && Date.now() < firstRow.until) firstRow.box.scrollTop = firstRow.row.offsetTop - firstRow.start.offsetTop
+}
+addEventListener("resize", returnToRow)
+
+async function setFull(name, next) {
+  rememberRow(name)
+  isFull = next
+  paintFull()
+  returnToRow()
+  // An iPhone lets no page turn the screen: the styles turn the page there.
+  if (!isFull || isApple || !isTouch.matches || !document.documentElement.requestFullscreen) return
+  try {
+    await document.documentElement.requestFullscreen()
+    await window.screen.orientation.lock("landscape")
+  } catch {}
+}
+for (const name of fullViews) $(name).querySelector(".full-screen").onclick = () => setFull(name, !isFull)
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && isFull) { isFull = false; paintFull() } })
+addEventListener("keydown", event => { if (event.key === "Escape" && isFull && !document.querySelector("dialog[open]")) { isFull = false; paintFull() } })
+
+// The projects, in the groups they have on the Mac
+
+let projects = null, projectTimer = 0
+/// Closed here: the Mac keeps its own.
+const closedGroups = new Set(JSON.parse(localStorage.getItem("closedGroups") ?? "[]"))
+
+async function loadProjects() {
+  clearTimeout(projectTimer)
+  if (path || $("projects").hidden) return
+  try { projects = await ask("projects") } catch {}
+  paintProjects()
+  projectTimer = setTimeout(loadProjects, 3000)
+}
+
+function paintProjects() {
+  for (const [list, field] of [["project-list", "find-project"], ["switch-list", "find-switch"]]) {
+    const typed = $(field).value.trim().toLowerCase(), state = JSON.stringify([projects, typed, [...closedGroups], path])
+    // The same rows stay, or a tap could hit one that is just being replaced.
+    if (!projects || !$(list).offsetParent || $(list).shownState === state) continue
+    $(list).shownState = state
+    $(list).replaceChildren(...(typed ? foundProjects(typed) : groupedProjects()))
+  }
+}
+
+const allProjects = () => [...projects.open.map(one => ({ ...one, isOpen: true })), ...projects.recent]
+
+function groupedProjects() {
+  const all = allProjects(), open = all.filter(one => one.isOpen), rest = all.filter(one => !one.isOpen && !one.group)
+  const groups = projects.groups.flatMap(name => {
+    const inner = all.filter(one => one.group === name), isClosed = closedGroups.has(name)
+    return inner.length ? [groupRow(name, inner.length, isClosed), ...(isClosed ? [] : inner.map(one => projectRow(one, "inner")))] : []
+  })
+  const part = (title, rows) => rows.length ? [make("li", "group", title), ...rows] : []
+  const rows = [...part("Open on the Mac", open.map(one => projectRow(one))), ...part("Groups", groups), ...part("Recent", rest.map(one => projectRow(one)))]
+  return rows.length ? rows : [make("li", "empty", "Open a project on the Mac first.")]
+}
+
+function foundProjects(typed) {
+  const words = typed.split(/\s+/), rank = one => { const at = one.name.toLowerCase().indexOf(words[0]); return at < 0 ? 2 : Math.min(at, 1) }
+  const found = allProjects().filter(one => words.every(word => `${one.name}\n${one.group ?? ""}\n${one.place}`.toLowerCase().includes(word)))
+  return found.length ? found.sort((a, b) => rank(a) - rank(b)).map(one => projectRow(one, "", true)) : [make("li", "empty", "No such project or group")]
+}
+
+function projectRow(one, look = "", isFound = false) {
+  const isHere = one.path === path, go = () => isHere ? $("switcher").close() : one.isOpen ? enter(one.path) : attempt(ask("open", { path: one.path }).then(() => enter(one.path)))
+  const detail = [isFound && one.group, one.isOpen ? one.branch : one.place].filter(Boolean).join(", ")
+  const row = line(one.name, detail, one.changes ? `${one.changes} changed` : "", go, one.isOpen ? make("i", "online") : icon("folder"))
+  row.className = `${look} ${isHere ? "shown" : ""}`
+  row.append(dots(one.name, () => groupChoices(one)))
+  return row
+}
+
+function groupRow(name, number, isClosed) {
+  const row = line(name, "", String(number), () => {
+    if (!closedGroups.delete(name)) closedGroups.add(name)
+    localStorage.setItem("closedGroups", JSON.stringify([...closedGroups]))
+    paintProjects()
+  }, icon("folder", "folder"))
+  row.querySelector("button").prepend(make("i", isClosed ? "closed" : "open"))
+  row.querySelector("button").setAttribute("aria-expanded", !isClosed)
+  row.append(dots(name, () => choose([[name], ["Rename", () => write({ title: `Rename “${name}”`, detail: "Also on the Mac.", text: name, hint: "Name of the group", isLong: false, actions: [["Rename", to => regroup("renameGroup", { group: name, to }), true]] })],
+    ["Ungroup", () => attempt(regroup("renameGroup", { group: name, to: null })), "The projects stay"]])))
+  return row
+}
+
+function dots(name, work) {
+  const button = press("", "dots", work)
+  button.setAttribute("aria-label", `Group of ${name}`)
+  button.setAttribute("aria-haspopup", "dialog")
+  button.append(icon("more"))
+  return button
+}
+
+function groupChoices(one) {
+  const move = group => regroup("group", { path: one.path, group })
+  choose([[one.name], ...projects.groups.filter(name => name !== one.group).map(name => [`Move to “${name}”`, () => attempt(move(name))]),
+    ["New Group", () => write({ title: "New group", detail: `With “${one.name}” in it. The Mac shows it as well.`, hint: "Name, such as Work", isLong: false, actions: [["Create", move, true]] })],
+    ...(one.group ? [[`Take out of “${one.group}”`, () => attempt(move(null))]] : [])])
+}
+
+async function regroup(action, values) {
+  projects = await ask(action, values)
+  paintProjects()
+}
+
+for (const id of ["find-project", "find-switch"]) {
+  $(id).oninput = paintProjects
+  $(id).onkeydown = event => { if (event.key === "Enter" && !event.isComposing && $(id).value.trim()) $(id).parentElement.querySelector(".list li > button")?.click() }
+}
 
 $("switch").onclick = async () => {
-  let all
-  try { all = await ask("projects") } catch (error) { return note(error.message) }
-  const others = all.open.filter(one => one.path !== path)
-  choose([
-    ...(others.length ? [["Open on the Mac"], ...others.map(one => [one.name, () => enter(one.path), [one.branch, one.changes ? `${one.changes} changed` : ""].filter(Boolean).join(", ")])] : []),
-    ...(all.recent.length ? [["Recent"], ...all.recent.slice(0, 8).map(one => [one.name, () => attempt(ask("open", { path: one.path }).then(() => enter(one.path))), one.place])] : []),
-    ["All Projects", showProjects],
-  ])
+  try { projects = await ask("projects") } catch (error) { return note(error.message) }
+  $("find-switch").value = ""
+  $("switcher").showModal()
+  if (matchMedia("(hover: hover)").matches) $("find-switch").focus()
+  paintProjects()
 }
+$("switcher-end").onclick = () => $("switcher").close()
+$("switcher").onclick = event => { if (event.target === $("switcher")) $("switcher").close() }
+$("leave").onclick = () => { $("switcher").close(); showProjects() }
 
 enable()
 boot()

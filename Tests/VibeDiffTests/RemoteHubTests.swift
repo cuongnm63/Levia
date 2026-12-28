@@ -54,6 +54,23 @@ struct RemoteHubTests {
         await #expect(throws: GitError.self) { try await hub.saveToken("eyJ-not-a-token") }
     }
 
+    @Test func aPhoneChangesTheGroupsOfTheMac() throws {
+        let hub = hub(), recent = RecentProjects(storage: MemoryStorage())
+        recent.add([.init(path: "/tmp/coffee", openedAt: nil), .init(path: "/tmp/tea", openedAt: nil)])
+        hub.recent = { recent }
+        try hub.setGroup(" Drinks ", of: "/tmp/coffee")
+        try hub.setGroup("Drinks", of: "/tmp/tea")
+        #expect(recent.groups == ["/tmp/coffee": "Drinks", "/tmp/tea": "Drinks"])
+        try hub.setGroup(nil, of: "/tmp/tea")
+        try hub.renameGroup("Drinks", to: "Caf\u{E9}")
+        #expect(recent.groups == ["/tmp/coffee": "Caf\u{E9}"])
+        #expect(throws: GitError.self) { try hub.setGroup("Drinks", of: "/tmp/elsewhere") }
+        #expect(throws: GitError.self) { try hub.setGroup("  ", of: "/tmp/tea") }
+        #expect(throws: GitError.self) { try hub.renameGroup("Drinks", to: "Tea") }
+        try hub.renameGroup("Caf\u{E9}", to: nil)
+        #expect(recent.groups.isEmpty)
+    }
+
     @Test func withTailscaleNoOtherNameCounts() async {
         let hub = hub()
         hub.setPlace(domain: "diff.example.com", server: "203.0.113.7")

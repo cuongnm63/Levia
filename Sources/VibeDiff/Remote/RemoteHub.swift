@@ -110,6 +110,25 @@ final class RemoteHub {
     }
     var isComplete: Bool { chosenWay != nil && (way != .cloudflare || hasToken) }
 
+    // MARK: Groups of projects
+
+    /// nil takes it out of its group.
+    func setGroup(_ name: String?, of path: String) throws {
+        guard let recent = recent(), recent.entries.contains(where: { $0.path == path }) else { throw GitError(message: "This project is not in the list any more.") }
+        recent.setGroup(try name.map(Self.groupName), of: path)
+    }
+
+    func renameGroup(_ name: String, to new: String?) throws {
+        guard let recent = recent(), recent.groups.values.contains(name) else { throw GitError(message: "This group is not there any more.") }
+        recent.renameGroup(name, to: try new.map(Self.groupName))
+    }
+
+    private static func groupName(_ text: String) throws -> String {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 100, !name.contains(where: \.isNewline) else { throw GitError(message: "The group needs a short name.") }
+        return name
+    }
+
     func setPIN(_ digits: String?) async {
         await login.setPIN(digits)
         hasPIN = digits != nil

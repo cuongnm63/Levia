@@ -158,4 +158,22 @@ struct RemoteProjectTests {
         await pump(0.6)
         #expect(sent.values.isEmpty)
     }
+
+    @Test func iconsAreThoseOfTheMacAndSentOnce() throws {
+        func ask(_ known: [JSONValue]) throws -> (file: JSONValue, folder: Int, drawings: [String: JSONValue]) {
+            let answer = RemoteProject.icons(.object(["files": .array([.string("src/cart.ts")]), "folders": .array([.string("src")]), "known": .array(known)]))
+            guard case .array(let files)? = answer["files"], case .array(let folders)? = answer["folders"], case .number(let folder) = folders[0], case .object(let drawings)? = answer["drawings"] else {
+                throw GitError(message: "No icons")
+            }
+            return (files[0], Int(folder), drawings)
+        }
+        let first = try ask([]), file = FileIcons.number(.file("src/cart.ts"))
+        #expect(first.file == .number(Double(file)) && first.folder == FileIcons.number(.folder("src", isOpen: false)))
+        // The open folder comes along.
+        #expect(Set(first.drawings.keys) == ["\(file)", "\(first.folder)", "\(first.folder + 1)"])
+        guard case .array(let looks)? = first.drawings["\(file)"], case .string(let light) = looks[0] else { throw GitError(message: "No drawing") }
+        let drawing = try #require(Data(base64Encoded: light))
+        #expect(looks.count == 2 && String(decoding: drawing, as: UTF8.self).contains("<svg"))
+        #expect(try ask([first.file, .number(Double(first.folder)), .number(Double(first.folder + 1))]).drawings.isEmpty)
+    }
 }

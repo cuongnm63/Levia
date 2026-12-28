@@ -47,7 +47,7 @@ async function connect() {
 
 function later() {
   document.body.classList.add("offline")
-  if (tries > 1 && !project && !$("open-projects").children.length) gate("away")
+  if (tries > 1 && !project && !projects) gate("away")
   clearTimeout(retry)
   retry = setTimeout(connect, Math.min(15000, 500 * 2 ** tries++))
 }
@@ -217,6 +217,8 @@ async function forget(problem) {
   localStorage.clear()
   sessionStorage.clear()
   path = null
+  projects = null
+  closedGroups.clear()
   await keep(null)
   gate("pair", problem)
 }
@@ -292,8 +294,8 @@ function connected() {
   if (path) enter(path); else { page("projects"); loadProjects() }
 }
 
-let projectTimer = 0
 function showProjects() {
+  $("find-project").value = ""
   path = null
   project = null
   sessionStorage.removeItem("path")
@@ -303,28 +305,8 @@ function showProjects() {
   loadProjects()
 }
 
-async function loadProjects() {
-  clearTimeout(projectTimer)
-  if (path || $("projects").hidden) return
-  try {
-    const { open, recent } = await ask("projects")
-    $("open-projects").replaceChildren(...open.map(one => projectRow(one.name, one.branch, one.changes ? `${one.changes} changed` : "", () => enter(one.path))))
-    $("recent-projects").replaceChildren(...recent.map(one => projectRow(one.name, one.place, "", () => attempt(ask("open", { path: one.path }).then(() => enter(one.path))))))
-    $("recent-title").hidden = !recent.length
-  } catch {}
-  projectTimer = setTimeout(loadProjects, 3000)
-}
-
-function projectRow(name, place, side, work) {
-  const row = make("li"), button = make("button"), what = make("span", "what")
-  what.append(make("strong", "", name), make("span", "", place))
-  button.append(what, make("span", "side", side))
-  button.onclick = work
-  row.append(button)
-  return row
-}
-
 async function enter(next) {
+  $("switcher").close()
   if (path !== next) {
     project = null
     unchecked.clear()
@@ -398,6 +380,7 @@ function render() {
   const wide = isWide.matches, stack = shownStack(), place = stack.at(-1), list = stack.findLast(one => lists.includes(one.view)), detail = stack.findLast(isDetail)
   const shown = wide ? [list, detail ?? { view: "nothing" }, { view: "chat" }] : [place]
   for (const section of document.querySelectorAll("#project > section")) section.hidden = !shown.some(one => one.view === section.id)
+  paintFull()
   $("top").hidden = !wide && place !== stack[0]
   for (const button of document.querySelectorAll("#project > section:not(#chat) > header > .back")) {
     const index = stack.findLastIndex(one => one.view === button.closest("section").id)
@@ -478,7 +461,7 @@ function fileRow([file, mark], isOther) {
     enable()
   }
   what.append(make("strong", "", name), make("span", "", parts.join("/")))
-  button.append(what, markOf(mark))
+  button.append(fileIcon(file), what, markOf(mark))
   button.onclick = () => openChange(file, "changes")
   row.append(check, button)
   return row
@@ -979,10 +962,13 @@ for (const button of document.querySelectorAll("[data-key], [data-text]")) butto
 
 function grow() {
   const field = $("text")
+  // Hidden it has no height to go by.
+  if (!field.offsetParent) return
   field.style.height = "auto"
   field.style.height = `${Math.min(140, field.scrollHeight + 2)}px`
 }
 $("text").oninput = grow
+new ResizeObserver(grow).observe($("composer"))
 $("text").addEventListener("beforeinput", event => {
   if (!hasCtrl || !event.data) return
   const code = control(event.data)

@@ -72,6 +72,7 @@ final class RemoteProject {
             try look(at: message)
             return .null
         case "folders": return try await folders(message)
+        case "icons": return Self.icons(message)
         case "find": return try await find(message)
         case "search": return try await search(message)
         case "file": return try await file(message["path"]?.stringValue ?? "")
@@ -140,6 +141,25 @@ final class RemoteProject {
             }
         }
         return .object(found)
+    }
+
+    /// The number of each icon, and the drawings that are not `known` there. The one after a folder's is the folder opened.
+    static func icons(_ message: JSONValue) -> JSONValue {
+        func texts(_ name: String) -> [String] {
+            guard case .array(let all)? = message[name] else { return [] }
+            return all.prefix(500).compactMap(\.stringValue)
+        }
+        var known: Set<Int> = [], drawings: [String: JSONValue] = [:]
+        if case .array(let all)? = message["known"] { known = Set(all.compactMap { if case .number(let one) = $0 { Int(exactly: one) } else { nil } }) }
+        func number(_ icon: FileIcon) -> JSONValue {
+            let number = FileIcons.number(icon), isFolder = if case .folder = icon { true } else { false }
+            for one in isFolder ? [number, number + 1] : [number] where known.insert(one).inserted {
+                drawings["\(one)"] = .array([false, true].map { .string(FileIcons.drawing(one, onDark: $0).base64EncodedString()) })
+            }
+            return .number(Double(number))
+        }
+        let files = texts("files").map { number(.file($0)) }, folders = texts("folders").map { number(.folder($0, isOpen: false)) }
+        return .object(["files": .array(files), "folders": .array(folders), "drawings": .object(drawings)])
     }
 
     private func find(_ message: JSONValue) async throws -> JSONValue {

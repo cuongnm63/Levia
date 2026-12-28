@@ -75,6 +75,12 @@ final class RemoteSession {
     private func work(_ action: String, _ message: JSONValue) async throws -> JSONValue {
         switch action {
         case "projects": return projects()
+        case "group":
+            try hub.setGroup(message["group"]?.stringValue, of: message["path"]?.stringValue ?? "")
+            return projects()
+        case "renameGroup":
+            try hub.renameGroup(message["group"]?.stringValue ?? "", to: message["to"]?.stringValue)
+            return projects()
         case "open":
             guard let path = message["path"]?.stringValue, hub.recent()?.entries.contains(where: { $0.path == path }) == true || hub.windows()[path] != nil else { throw Problem(text: "This project is not in the list any more.") }
             hub.open(path)
@@ -137,13 +143,14 @@ final class RemoteSession {
     }
 
     private func projects() -> JSONValue {
-        let open = hub.windows()
+        let open = hub.windows(), groups = hub.recent()?.groups ?? [:]
+        func group(_ path: String) -> JSONValue { groups[path].map(JSONValue.string) ?? .null }
         let first = open.sorted { $0.value.folder.lastPathComponent.localizedStandardCompare($1.value.folder.lastPathComponent) == .orderedAscending }.map { path, window -> JSONValue in
-            .object(["path": .string(path), "name": .string(window.folder.lastPathComponent), "branch": .string(window.model.head?.title ?? ""),
+            .object(["path": .string(path), "name": .string(window.folder.lastPathComponent), "group": group(path), "place": .string((path as NSString).abbreviatingWithTildeInPath), "branch": .string(window.model.head?.title ?? ""),
                      "changes": .number(Double(window.model.files.count)), "chats": .number(Double(window.rightPane.chats.filter(\.isRunning).count))])
         }
-        let others = (hub.recent()?.entries ?? []).filter { open[$0.path] == nil }.map { JSONValue.object(["path": .string($0.path), "name": .string($0.name), "place": .string($0.shownPath)]) }
-        return .object(["open": .array(first), "recent": .array(others)])
+        let others = (hub.recent()?.entries ?? []).filter { open[$0.path] == nil }.map { JSONValue.object(["path": .string($0.path), "name": .string($0.name), "group": group($0.path), "place": .string($0.shownPath)]) }
+        return .object(["open": .array(first), "recent": .array(others), "groups": .array(Set(groups.values).sorted(by: BranchFolder.isBefore).map(JSONValue.string))])
     }
 
     private func watch(_ window: ProjectWindowController) {
