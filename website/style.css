@@ -214,7 +214,6 @@ button.pill:hover { border-color: var(--faint); color: var(--text); }
 .anim .linear:not(.s3) .w2 { transform: scaleX(0); }
 .out { position: relative; margin-top: 18px; font-size: var(--of); line-height: 1.08; font-weight: 600; letter-spacing: -0.05em; white-space: nowrap; }
 .out::before { content: ">"; position: absolute; right: 100%; margin-right: calc(var(--g) * 0.2); color: var(--pink); }
-.out .cmd { color: #c378ee; }
 .narrow { display: none; }
 
 .end { margin-top: calc(var(--gap) + 32px); }

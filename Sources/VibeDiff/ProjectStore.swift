@@ -12,7 +12,7 @@ struct LinearSettings: Equatable {
     var isShown = false
     /// Those whose issues are listed; none means all.
     var projects: [LinearProject] = []
-    /// What Send to Claude begins with; nil is the usual one, empty is none.
+    /// What Send to Claude begins with: a skill or command of the user.
     var command: String?
 
     var ids: Set<String> { Set(projects.map(\.id)) }

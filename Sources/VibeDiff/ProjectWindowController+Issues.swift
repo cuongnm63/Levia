@@ -52,17 +52,9 @@ extension ProjectWindowController {
 
     // MARK: To Claude
 
-    static let usualIssueCommand = "/linear-task"
-
-    /// Only if Claude Code knows it, for this account or in this project.
-    var knownIssueCommand: String? {
-        let folders = [accounts.chosen(for: project)?.folder ?? accounts.home + "/.claude", model.root.map { $0.path + "/.claude" }].compactMap(\.self)
-        return folders.contains { ClaudeAccount.skills(in: $0).contains(String(Self.usualIssueCommand.dropFirst())) } ? Self.usualIssueCommand : nil
-    }
-
     func textForClaude(_ details: LinearDetails) -> String {
-        let command = project.linear.command ?? knownIssueCommand ?? ""
-        return command.isEmpty ? ClaudeMention.issue(details) : ClaudeMention.issue(details.issue, for: command)
+        guard let command = project.linear.command, !command.isEmpty else { return ClaudeMention.issue(details) }
+        return ClaudeMention.issue(details.issue, for: command)
     }
 
     // MARK: The issue of the branch

@@ -11,7 +11,7 @@ Work begins with an issue and ends with a pull request. VibeDiff has the second 
 - A fourth icon at the left, "Issues" (⌘4), opens a screen of its own as the pull requests do: at the left the open issues assigned to the user, in groups by their state, beside them the chosen one.
 - An issue shows its title, description, comments, state, priority, labels, project and links.
 - **Create Branch** asks for a branch with the name that Linear suggests, from the present commit.
-- **Send to Claude** puts the number, title, address and description in the input of the open chat, which stays beside the issues. With a command, such as a skill `/linear-task`, it puts that with the number and the title. The user looks at it and sends it.
+- **Send to Claude** puts the number, title, address and description in the input of the open chat, which stays beside the issues. With a command, such as a skill `/fix-issue`, it puts that with the number and the title. The user looks at it and sends it.
 - The state can be changed and a comment written. Both are sent by a click on them only; the app changes nothing in Linear on its own.
 - When the name of the branch contains the number of an issue, a button beside the branch shows it, and a click opens it. A pull request shows the issue of its branch in the same way.
 

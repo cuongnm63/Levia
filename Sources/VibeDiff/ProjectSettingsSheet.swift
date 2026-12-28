@@ -6,7 +6,6 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
     private(set) var linear: LinearSettings
     private let name: String
     /// What Send to Claude begins with unless the user says otherwise.
-    private let usualCommand: String?
     private let isConnected: Bool
     private let load: () async throws -> [LinearProject]
     var onLinear: (LinearSettings) -> Void = { _ in }
@@ -28,8 +27,8 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
     private var problem: String?
     private var task: Task<Void, Never>?
 
-    init(name: String, linear: LinearSettings, usualCommand: String?, isConnected: Bool, load: @escaping () async throws -> [LinearProject]) {
-        (self.name, self.linear, self.usualCommand, self.isConnected, self.load) = (name, linear, usualCommand, isConnected, load)
+    init(name: String, linear: LinearSettings, isConnected: Bool, load: @escaping () async throws -> [LinearProject]) {
+        (self.name, self.linear, self.isConnected, self.load) = (name, linear, isConnected, load)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -57,7 +56,7 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
         note.textColor = .secondaryLabelColor
         projectsBox = Self.column([Self.label("Issues of these projects in Linear"), projectsField, note], spacing: 5)
         commandField.placeholderString = "No command"
-        commandField.stringValue = linear.command ?? usualCommand ?? ""
+        commandField.stringValue = linear.command ?? ""
         commandField.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         commandField.bezelStyle = .roundedBezel
         commandField.controlSize = .large
@@ -222,7 +221,7 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
 
     func controlTextDidChange(_ notification: Notification) {
         let typed = commandField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        linear.command = typed == usualCommand ?? "" ? nil : typed
+        linear.command = typed.isEmpty ? nil : typed
         onLinear(linear)
     }
 
@@ -242,7 +241,7 @@ extension ProjectWindowController {
 
     @objc func showProjectSettings(_ sender: Any?) {
         guard let window, window.attachedSheet == nil else { return NSSound.beep() }
-        let content = ProjectSettingsSheet(name: model.repositoryName, linear: project.linear, usualCommand: knownIssueCommand, isConnected: linear.isConnected) { [linear] in try await linear.projects() }
+        let content = ProjectSettingsSheet(name: model.repositoryName, linear: project.linear, isConnected: linear.isConnected) { [linear] in try await linear.projects() }
         let sheet = NSWindow(contentViewController: content)
         sheet.styleMask = [.titled]
         sheet.appearance = window.appearance

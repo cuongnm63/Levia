@@ -105,7 +105,7 @@ import VibeDiffTestSupport
     @Test func whatClaudeGets() {
         let state = LinearState(id: "s", name: "Todo", color: "", kind: .unstarted, position: 1)
         let forCommand = LinearIssue(id: "i", number: "TEA-7", title: "Count\ncups\u{03}", url: URL(string: "https://linear.app")!, branch: "", state: state, updated: .now)
-        #expect(ClaudeMention.issue(forCommand, for: "/linear-task") == "/linear-task TEA-7: Count cups ")
+        #expect(ClaudeMention.issue(forCommand, for: "/fix-issue") == "/fix-issue TEA-7: Count cups ")
         func text(_ title: String, _ body: String) -> String {
             ClaudeMention.issue(LinearDetails(issue: LinearIssue(id: "i", number: "TEA-7", title: title, url: URL(string: "https://linear.app/tea/issue/TEA-7")!, branch: "", state: state, updated: .now), body: body, created: .now))
         }

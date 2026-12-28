@@ -130,6 +130,12 @@ struct IssueTests {
         controller.showProjectSettings(nil)
         let sheet = try #require(controller.window?.attachedSheet), settings = try #require(sheet.contentViewController as? ProjectSettingsSheet)
         #expect(await waitUntil { settings.projects?.map(\.name) == ["Coupons", "Menu"] })
+        #expect(settings.commandField.stringValue.isEmpty)
+        for typed in ["/fix-issue", ""] {
+            settings.commandField.stringValue = typed
+            settings.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            #expect(controller.project.linear.command == (typed.isEmpty ? nil : typed))
+        }
         settings.openProjects()
         let list = try #require(settings.dropdown?.list)
         list.onChoose(list.shown[2])
