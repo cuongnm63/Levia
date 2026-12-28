@@ -403,7 +403,11 @@ h3.say { font-size: clamp(19px, 2.08vw, 30px); line-height: 1.15; }
 .anim #phone:not(.s1) figure:nth-child(1) figcaption, .anim #phone:not(.s3) figure:nth-child(2) figcaption, .anim #phone:not(.s4) figure:nth-child(3) figcaption { opacity: 0; }
 .phones + .sub { margin-top: clamp(28px, 3vw, 44px); }
 
+.pocket { position: absolute; right: 3%; top: 36%; width: 22%; }
+.anim .window:not(.s2) .phone { opacity: 0; transform: translateY(60px); }
+
 @media (max-width: 999px) {
+  .window { padding-bottom: 8%; }
   .facts { column-gap: clamp(20px, 3.6vw, 36px); }
   .fact .blocker { white-space: normal; max-width: 9.5em; line-height: 1.2; }
   .cbar { width: 2.2em; }
@@ -447,6 +451,8 @@ h3.say { font-size: clamp(19px, 2.08vw, 30px); line-height: 1.15; }
 @media (max-width: 719px) {
   .meter { --p: calc(var(--u) * 2); }
   .window .stage { width: 200%; margin-left: -37%; }
+  .window { padding-bottom: 51%; }
+  .pocket { right: 5%; top: auto; bottom: 0; width: 40%; }
   .where { flex-wrap: wrap; }
   .acct { margin-left: 6px; }
   .row { grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-content: center; row-gap: 2px; }

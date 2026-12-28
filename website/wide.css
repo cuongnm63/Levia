@@ -43,6 +43,8 @@ h3.say::before { color: var(--faint); }
 .hero .sub { margin-top: 36px; }
 .tools { margin-top: clamp(48px, 6vh, 90px); font-size: min(34px, calc(var(--c5) / 19)); }
 .window { position: absolute; left: var(--x); top: var(--top); width: var(--ww); margin: 0; }
+/* Its lower edge stays above the opened change */
+.pocket { --pw: calc(var(--ww) * 0.215); left: calc(100vw - var(--pr) - var(--x) - var(--pw)); right: auto; top: calc(var(--ww) * 0.28 - var(--pw) * 2.105); width: var(--pw); }
 .window::before { inset: -70px -40px -40px -60px; opacity: 0.5; }
 .window .change { background: #26282d; color: #dfe1e5; box-shadow: 0 0 0 0.07em #50535e, 0 0.5em 1.6em rgba(0, 0, 0, 0.6); }
 .window .change .head { background: #33353b; }
@@ -187,6 +189,7 @@ h3.say::before { color: var(--faint); }
 footer { margin-top: 80px; padding-bottom: 44px; font-size: 14px; }
 
 @media (max-width: 1239px) {
+  .pocket { --pw: 146px; }
   .it { grid-template-columns: 1.3em minmax(0, 1fr) auto; padding: 0.4em 0; }
   .it .meta { grid-column: 2; grid-row: 2; }
   .it .dots { grid-column: 3; grid-row: 2; }
