@@ -4,8 +4,10 @@ import VibeDiffCore
 /// The right pane: a tab per chat, with the account at their right, each Claude Code in its own terminal window, which starts when the tab is first shown in an open pane.
 final class RightPaneViewController: NSViewController {
     /// With this account, or that of the project.
-    private let makeChat: (ClaudeAccount?) -> ClaudeTab
+    private let makeChat: (ClaudeAccount?, Bool) -> ClaudeTab
     private(set) var chats: [ClaudeTab] = []
+    /// Those of the page of a phone: nothing here shows them.
+    private(set) var phoneChats: [ClaudeTab] = []
     private(set) var current: ClaudeTab
     /// A chat came, went or does something else.
     var onChange: () -> Void = {}
@@ -16,9 +18,9 @@ final class RightPaneViewController: NSViewController {
     /// Set by the first start, so layout during the window's setup starts nothing.
     private var starts = false
 
-    init(makeChat: @escaping (ClaudeAccount?) -> ClaudeTab) {
+    init(makeChat: @escaping (ClaudeAccount?, _ isForPhone: Bool) -> ClaudeTab) {
         self.makeChat = makeChat
-        current = makeChat(nil)
+        current = makeChat(nil, false)
         super.init(nibName: nil, bundle: nil)
         add(current)
     }
@@ -69,7 +71,7 @@ final class RightPaneViewController: NSViewController {
     /// A new chat next to the others, with the keyboard; or one that continues the project's last conversation.
     @discardableResult
     func newChat(continuingLast: Bool = false) -> ClaudeTab {
-        let chat = makeChat(nil)
+        let chat = makeChat(nil, false)
         add(chat)
         if continuingLast { chat.continueLast() }
         show(chat)
@@ -79,12 +81,20 @@ final class RightPaneViewController: NSViewController {
 
     /// For a browser: behind the shown one, and without the keyboard.
     func addChat(continuingLast: Bool) -> ClaudeTab {
-        let chat = makeChat(nil)
+        let chat = makeChat(nil, false)
         add(chat)
         if continuingLast { chat.continueLast() }
         showTabs()
         return chat
     }
+
+    func addPhoneChat() -> ClaudeTab {
+        let chat = makeChat(nil, true)
+        phoneChats.append(chat)
+        return chat
+    }
+
+    func closePhoneChats() { phoneChats.forEach(close) }
 
     /// In the shown chat while it has not started, else in a new tab.
     func continueLast() {
@@ -113,12 +123,16 @@ final class RightPaneViewController: NSViewController {
 
     /// The neighbour takes its place; the last one is replaced by a new chat. Claude Code keeps the conversation for `/resume`.
     func close(_ chat: ClaudeTab) {
+        if let index = phoneChats.firstIndex(where: { $0 === chat }) {
+            phoneChats.remove(at: index)
+            return ProcessTeardown.finishLater(chat.shutdown())
+        }
         guard let index = chats.firstIndex(where: { $0 === chat }) else { return }
         let hadFocus = hasFocus
         chats.remove(at: index)
         chat.onChange = nil
         ProcessTeardown.finishLater(chat.shutdown())
-        if chats.isEmpty { add(makeChat(nil)) }
+        if chats.isEmpty { add(makeChat(nil, false)) }
         if current === chat { show(chats[min(index, chats.count - 1)]) } else { showTabs() }
         drop(chat)
         if hadFocus { focus() }
@@ -126,7 +140,7 @@ final class RightPaneViewController: NSViewController {
 
     /// Chats that have not started change to the project's account; a running one keeps its own.
     func updateAccounts(_ all: [ClaudeAccount], project: ClaudeAccount?) {
-        for chat in chats {
+        for chat in chats + phoneChats {
             if let renamed = all.first(where: { $0.id == chat.account?.id }) { chat.account = renamed }
             if !chat.hasStarted { chat.account = project }
         }
@@ -164,5 +178,5 @@ final class RightPaneViewController: NSViewController {
     }
 
     /// Hangs up every Claude Code.
-    func shutdown() -> [ProcessTeardown] { chats.flatMap { $0.shutdown() } }
+    func shutdown() -> [ProcessTeardown] { (chats + phoneChats).flatMap { $0.shutdown() } }
 }

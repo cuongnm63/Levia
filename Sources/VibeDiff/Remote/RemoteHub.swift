@@ -149,7 +149,10 @@ final class RemoteHub {
 
     func turn(on: Bool) async {
         storage.write(on, Self.onKey)
-        if on { await start() } else { stop() }
+        if on { return await start() }
+        stop()
+        // Nobody would see them any more.
+        windows().values.forEach { $0.rightPane.closePhoneChats() }
     }
 
     private func start() async {

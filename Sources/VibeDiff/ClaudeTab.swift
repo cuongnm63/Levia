@@ -9,6 +9,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     var account: ClaudeAccount?
     private(set) var session: ClaudeLaunch.Session
     private let launcher: ClaudeLaunch.Launcher
+    /// Only on the page of a phone, which gives it its size.
+    let isForPhone: Bool
     private(set) var terminalView: LocalProcessTerminalView?
     private let clipboardGuard = ClipboardGuard()
     private let host = NSView()
@@ -22,7 +24,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     private var isShutDown = false
     /// What was put in before Claude Code could take it.
     private var waiting: [String] = []
-    private var isReady = false
+    private(set) var isReady = false
     private(set) var isRunning = false
     private(set) var problem: String?
     /// What its hooks say, for the page of a phone.
@@ -30,9 +32,10 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     /// What Claude Code calls the conversation, in the terminal's title.
     private(set) var conversationTitle = ""
 
-    init(account: ClaudeAccount?, session: ClaudeLaunch.Session = .new, launcher: @escaping ClaudeLaunch.Launcher) {
+    init(account: ClaudeAccount?, session: ClaudeLaunch.Session = .new, isForPhone: Bool = false, launcher: @escaping ClaudeLaunch.Launcher) {
         self.account = account
         self.session = session
+        self.isForPhone = isForPhone
         self.launcher = launcher
         super.init(nibName: nil, bundle: nil)
     }
@@ -202,8 +205,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         terminalView?.removeFromSuperview()
         terminalView = nil
         installTerminalView()
-        // The conversation it had goes on.
-        session = .continueLast
+        // The conversation it had goes on. The last one of the folder can be one on the Mac, though.
+        session = isForPhone ? .new : .continueLast
         start()
     }
 

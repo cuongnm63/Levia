@@ -89,7 +89,7 @@ The connection is encrypted between the phone and the Mac, also where Tailscale 
 
 At the bottom are four tabs. Code has the folders and files, with Find File, which also finds folders, and Find in Files, in the whole project or one folder. An open file or diff has its own search. Changes has what is not committed. Chat has Claude Code. More has pull requests, Linear if the project shows it, scripts, terminals and the git log. The name at the top left changes to another project. The branch at the top right opens the list of branches, to switch, make, merge, rebase, rename or delete one, and to pull, push, fetch and stash. What would lose something for good, such as a forced push, stays on the Mac.
 
-A chat is shown as messages, with Claude's questions as buttons, and leaves the terminal on the Mac as wide as it is. For the menus of commands such as `/config`, choose Show Claude Code's Terminal with +.
+The first tab of Chat is a Claude Code that only the phone has: its real terminal, as wide as the phone, with every slash command, and no tab on the Mac. It goes on working while the phone is away; `/resume` in it finds the conversations of the Mac. The chats of the Mac are beside it, shown as messages with Claude's questions as buttons, and keep the width of their terminal there. When a command such as `/config` opens a menu, their terminal is shown.
 
 A paired phone can do almost as much as somebody at the Mac. Terminals and scripts can be turned off by themselves, but Claude Code can still run what you allow it to.
 

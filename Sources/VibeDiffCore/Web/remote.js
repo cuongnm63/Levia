@@ -307,7 +307,8 @@ function showProjects() {
 
 async function enter(next) {
   $("switcher").close()
-  if (path !== next) {
+  // A page that was loaded again knows the project, but no places in it.
+  if (path !== next || !stacks[area]) {
     project = null
     unchecked.clear()
     checkedOthers.clear()
@@ -393,7 +394,7 @@ function render() {
     filled[one.view] = one.key
     one.fill()
   }
-  if (shown.some(one => one.view === "chat")) { fit(); toEnd(); if (isTalkAtEnd) toLatest() }
+  if (shown.some(one => one.view === "chat")) { if (isUnseen && tab) attach(tab); fit(); toEnd(); if (isTalkAtEnd) toLatest() }
   if (shown.some(one => one.view === "code")) showCode()
   if (project) showFiles()
   tellLook(shown, stack)
@@ -605,6 +606,7 @@ function toClaude(text) {
   grow()
   field.focus()
   field.setSelectionRange(field.value.length, field.value.length)
+  if (isOurs) passOn()
 }
 
 // Chats and terminals
@@ -614,7 +616,7 @@ const drafts = new Map()
 /// What stands there: the chats, the terminals of the Mac or the output of one script.
 let side = "chats", script = null
 const lastTab = {}
-const tabs = () => side === "chats" ? (project?.chats ?? []).map(one => ({ ...one, isChat: true })) : side === "terminals" ? project?.terminals ?? [] : script?.tab ? [{ id: script.tab, title: script.name }] : []
+const tabs = () => side === "chats" ? (project?.chats ?? []).map(one => ({ ...one, isChat: !one.isPhone })) : side === "terminals" ? project?.terminals ?? [] : script?.tab ? [{ id: script.tab, title: script.name }] : []
 
 function setSide(next, place) {
   const isOther = next !== side || next === "script" && place && place.script.tab !== script?.tab
@@ -647,6 +649,7 @@ function showTabs() {
     const part = $("tab").content.cloneNode(true).firstElementChild, [open, close] = part.children
     part.classList.toggle("shown", one.id === tab)
     open.textContent = one.title
+    if (side === "chats") open.prepend(icon(one.isPhone ? "terminal" : "chat"))
     open.setAttribute("aria-selected", one.id === tab)
     if (one.account) open.title = `${one.title}, ${one.account}`
     open.onclick = () => { select(one.id); showTabs() }
@@ -656,13 +659,21 @@ function showTabs() {
   const one = shownTab()
   $("ended").hidden = !one?.problem
   $("ended").firstElementChild.textContent = one?.problem ?? ""
-  isChat = side === "chats"
+  seeKind()
   if ($("composer").hidden !== !one) { $("composer").hidden = !one; grow() }
   showMode()
 }
 
-let isChat = true, isRaw = false
-/// A chat is messages; its terminal is only shown when asked for, and keeps its size.
+let isChat = true, isRaw = false, isOurs = false
+/// Those made here, which the Mac has not listed yet.
+const ours = new Set()
+function seeKind() {
+  const one = shownTab()
+  isOurs = one ? !!one.isPhone : ours.has(tab)
+  isChat = side === "chats" && !isOurs
+}
+
+/// A chat of the Mac is messages; its terminal is only shown when asked for, and keeps its size.
 function showMode() {
   const isTalk = isChat && !isRaw
   $("talk").hidden = !isTalk
@@ -671,16 +682,20 @@ function showMode() {
   $("raw").hidden = !(isChat && isRaw)
   $("question").hidden = !isTalk || !asked
   $("stop").hidden = !isTalk || !isBusy
-  $("text").placeholder = !isChat ? "Type a command" : !isTalk || !asked ? "Message Claude" : asked.isFree ? "Answer in your own words" : "Answer the question first"
+  $("slash").hidden = !isOurs
+  $("text").autocapitalize = isChat ? "sentences" : "none"
+  $("text").setAttribute("autocorrect", isChat ? "on" : "off")
+  $("text").placeholder = isOurs ? "Type to Claude Code" : !isChat ? "Type a command" : !isTalk || !asked ? "Message Claude" : asked.isFree ? "Answer in your own words" : "Answer the question first"
 }
 
 function select(id) {
   if (id === tab) return
-  if (tab) drafts.set(tab, $("text").value)
+  if (tab && !isOurs) drafts.set(tab, $("text").value)
   tab = id
+  typed = ""
   $("text").value = drafts.get(id) ?? ""
   grow()
-  isChat = side === "chats"
+  seeKind()
   isRaw = false
   clearTalk()
   $("rows").replaceChildren()
@@ -688,8 +703,12 @@ function select(id) {
   if (id) attach(id); else ask("detach").catch(() => {})
 }
 
+/// Claude Code starts when it is first seen, for the size it has then.
+let isUnseen = false
 function attach(id) {
   showMode()
+  isUnseen = isOurs && !$("screen").clientWidth
+  if (isUnseen) return void ask("detach").catch(() => {})
   const { cols, rows } = measure()
   screen.cols = cols
   screen.height = rows
@@ -697,14 +716,20 @@ function attach(id) {
 }
 
 $("add").onclick = () => {
-  const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id); $("text").focus() }))
+  const add = (action, values) => () => attempt(ask(action, values).then(id => {
+    if (action === "newPhoneChat") ours.add(id)
+    select(id)
+    $("text").focus()
+  }))
   if (side === "terminals") return add("newTerminal")()
-  const choices = [["New Chat", add("newChat")], ["Continue Last Conversation", add("newChat", { continues: true })]]
+  const choices = [["New Claude Code", add("newPhoneChat"), "Its terminal, only here. Its /resume goes on with a conversation of the Mac."],
+    ["New Chat on the Mac", add("newChat"), "Messages here, a tab there"], ["Continue Last Conversation on the Mac", add("newChat", { continues: true })]]
   if (tab && isChat) choices.push(isRaw ? ["Show This Chat as Messages", () => showRaw(false)] : ["Show Claude Code’s Terminal", () => showRaw(true)])
   choose(choices)
 }
 
 async function closeTab(one) {
+  if (one.isPhone && !await question(`Close “${one.title}”?`, "This ends Claude Code in this tab. The conversation is kept: /resume finds it.", "Close")) return
   if (one.isChat && !await question(`Close “${one.title}”?`, "This ends Claude Code in this tab, on the Mac too. The conversation is kept.", "Close")) return
   try {
     if (await ask("close", { tab: one.id }) === "busy" && await question(`Close “${one.title}”?`, "A command is still running in it. Closing the terminal stops it.", "Close")) await ask("close", { tab: one.id, isSure: true })
@@ -920,12 +945,12 @@ function draw(next) {
     line.remove()
     screen.lines.delete(number)
   }
-  // As tall as on the Mac, it ends in empty rows.
-  let isEmpty = isChat
+  // A new Claude Code ends in empty rows, which a keyboard would leave as the only ones to see.
+  let isEmpty = isChat || isOurs
   for (const line of [...box.children].reverse()) line.hidden = isEmpty = isEmpty && !line.textContent.trim()
   const cursor = $("cursor"), line = screen.lines.get(next.cursor[0]), one = shownTab()
   // Claude Code draws its own.
-  cursor.hidden = !line || !one || one.isChat
+  cursor.hidden = !line || !one || isChat || isOurs
   if (!cursor.hidden) {
     cursor.style.top = `${line.offsetTop + box.offsetTop}px`
     cursor.style.left = `calc(8px + ${next.cursor[1]}ch)`
@@ -958,6 +983,43 @@ $("keys").onpointerdown = event => event.preventDefault()
 for (const button of document.querySelectorAll("[data-key], [data-text]")) button.onclick = () => {
   isAtEnd = true
   tell(button.dataset.key ? { do: "key", key: button.dataset.key } : { do: "key", text: button.dataset.text })
+  letGo()
+}
+
+// In Claude Code of the phone each letter goes there at once, so that its lists of commands and files follow.
+
+/// What of the field is there already.
+let typed = ""
+const letters = text => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(one => one.segment)
+
+/// A keyboard also changes what was typed before: accents, corrections, a word it proposed.
+function passOn() {
+  const old = letters(typed), now = letters($("text").value)
+  let same = 0
+  while (same < old.length && same < now.length && old[same] === now[same]) same++
+  typed = $("text").value
+  isAtEnd = true
+  for (let left = old.length - same; left > 0; left--) tell({ do: "key", text: "\x7f" })
+  const added = now.slice(same).join("")
+  if (added) tell({ do: "key", text: added, isPaste: added.includes("\n") })
+}
+
+/// After another key the input there can be something else: the field begins anew.
+function letGo() {
+  if (!isOurs) return
+  $("text").value = typed = ""
+  grow()
+}
+
+function sendOurs() {
+  passOn()
+  tell({ do: "key", text: "\r" })
+  letGo()
+}
+$("slash").onclick = () => {
+  $("text").value += "/"
+  passOn()
+  $("text").focus()
 }
 
 function grow() {
@@ -967,16 +1029,33 @@ function grow() {
   field.style.height = "auto"
   field.style.height = `${Math.min(140, field.scrollHeight + 2)}px`
 }
-$("text").oninput = grow
+$("text").oninput = () => { grow(); if (isOurs) passOn() }
 new ResizeObserver(grow).observe($("composer"))
 $("text").addEventListener("beforeinput", event => {
+  // Some keyboards say nothing else of their Return key.
+  if (isOurs && !hasShift && ["insertLineBreak", "insertParagraph"].includes(event.inputType)) {
+    event.preventDefault()
+    return sendOurs()
+  }
   if (!hasCtrl || !event.data) return
   const code = control(event.data)
   event.preventDefault()
   setCtrl(false)
   if (code) tell({ do: "key", text: code })
+  letGo()
 })
+let hasShift = false
 $("text").onkeydown = event => {
+  hasShift = event.shiftKey
+  if (isOurs && !event.isComposing && !event.metaKey && event.key.length > 1 && !(event.key === "Enter" && event.shiftKey) && !(["Backspace", "Delete"].includes(event.key) && event.target.value)
+    || isOurs && event.ctrlKey && !event.altKey) {
+    const message = keyOf(event)
+    if (!message) return
+    event.preventDefault()
+    isAtEnd = true
+    tell({ do: "key", ...message })
+    return letGo()
+  }
   if (event.key !== "Enter" || event.isComposing || event.shiftKey) return
   if (isTouch.matches && shownTab()?.isChat) return
   event.preventDefault()
@@ -988,6 +1067,7 @@ $("composer").onsubmit = async event => {
   event.preventDefault()
   const field = $("text"), text = field.value, to = tab
   if (isSending || !to) return
+  if (isOurs) return sendOurs()
   if (!text.trim()) return
   isSending = true
   isAtEnd = isTalkAtEnd = true
@@ -1001,6 +1081,8 @@ $("composer").onsubmit = async event => {
         if (!items.slice(-3).some(item => item.kind === "you" && plain(item.text) === plain(text))) sent.push(one)
         showSent()
         toLatest()
+        // The menus of commands are only in the terminal.
+        if (/^\/(?!clear\b)[a-z][\w:-]*(\s|$)/i.test(text)) setTimeout(() => { if (tab === to && !isRaw && !isBusy && !asked && sent.includes(one)) showRaw(true) }, 1500)
         // Some commands leave nothing in the conversation.
         setTimeout(() => { if (!isBusy && sent.includes(one)) { sent = sent.filter(other => other !== one); showSent() } }, 8000)
       }
@@ -1011,8 +1093,7 @@ $("composer").onsubmit = async event => {
 
 const keys = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Home: "home", End: "end" }
 const texts = { Enter: "\r", Backspace: "\x7f", Tab: "\t", Escape: "\x1b", Delete: "\x1b[3~" }
-$("screen").onkeydown = event => {
-  if (event.metaKey || event.isComposing || !tab) return
+function keyOf(event) {
   let message = null
   if (event.ctrlKey && !event.altKey && event.key.length === 1) { const code = control(event.key); if (code) message = { text: code } }
   else if (keys[event.key] && !event.shiftKey) message = { key: keys[event.key] }
@@ -1020,11 +1101,19 @@ $("screen").onkeydown = event => {
   else if (event.key === "Enter" && event.shiftKey) message = { text: "\x1b\r" }
   else if (texts[event.key]) message = { text: texts[event.key] }
   else if (event.key.length === 1 && !event.ctrlKey) message = { text: event.key }
+  return message
+}
+$("screen").onkeydown = event => {
+  if (event.metaKey || event.isComposing || !tab) return
+  const message = keyOf(event)
   if (!message) return
   event.preventDefault()
   isAtEnd = true
   tell({ do: "key", ...message })
+  letGo()
 }
+// A tap brings up the keyboard, as in a terminal.
+$("screen").onclick = () => { if (isOurs && isTouch.matches && getSelection().isCollapsed) $("text").focus() }
 $("screen").addEventListener("paste", event => {
   const text = event.clipboardData.getData("text")
   if (!text) return

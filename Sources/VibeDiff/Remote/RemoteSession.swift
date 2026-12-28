@@ -104,12 +104,13 @@ final class RemoteSession {
         case "newChat":
             let chat = try shown().rightPane.addChat(continuingLast: message["continues"] == .bool(true))
             return .string(Self.id(chat))
+        case "newPhoneChat": return .string(Self.id(try shown().rightPane.addPhoneChat()))
         case "newTerminal":
             guard hub.allowsTerminals else { throw Problem(text: "Terminals are turned off in VibeDiff on the Mac.") }
             return .string(Self.id(try shown().panel.addTerminal()))
         case "attach":
             guard let tab = try find(message) else { throw Problem(text: "It was closed on the Mac.") }
-            if let chat = tab as? ClaudeTab {
+            if let chat = tab as? ClaudeTab, !chat.isForPhone {
                 attach(chat, asTerminal: message["terminal"] == .bool(true))
             } else {
                 guard let size = size(message) else { throw Problem(text: "It was closed on the Mac.") }
@@ -122,6 +123,7 @@ final class RemoteSession {
         case "again":
             (try find(message) as? ClaudeTab)?.startAgain()
             (try find(message) as? TerminalViewController)?.startAgain()
+            lend()
             return .null
         case "close": return try close(message)
         case "answer":
@@ -147,7 +149,7 @@ final class RemoteSession {
         func group(_ path: String) -> JSONValue { groups[path].map(JSONValue.string) ?? .null }
         let first = open.sorted { $0.value.folder.lastPathComponent.localizedStandardCompare($1.value.folder.lastPathComponent) == .orderedAscending }.map { path, window -> JSONValue in
             .object(["path": .string(path), "name": .string(window.folder.lastPathComponent), "group": group(path), "place": .string((path as NSString).abbreviatingWithTildeInPath), "branch": .string(window.model.head?.title ?? ""),
-                     "changes": .number(Double(window.model.files.count)), "chats": .number(Double(window.rightPane.chats.filter(\.isRunning).count))])
+                     "changes": .number(Double(window.model.files.count)), "chats": .number(Double((window.rightPane.chats + window.rightPane.phoneChats).filter(\.isRunning).count))])
         }
         let others = (hub.recent()?.entries ?? []).filter { open[$0.path] == nil }.map { JSONValue.object(["path": .string($0.path), "name": .string($0.name), "group": group($0.path), "place": .string($0.shownPath)]) }
         return .object(["open": .array(first), "recent": .array(others), "groups": .array(Set(groups.values).sorted(by: BranchFolder.isBefore).map(JSONValue.string))])
@@ -159,6 +161,7 @@ final class RemoteSession {
             parts = RemoteProject(window) { [weak self] name, value in await self?.send(["event": .string("look"), "at": .string(name), "value": value]) ?? false }
         }
         project = window
+        if window.rightPane.phoneChats.isEmpty { _ = window.rightPane.addPhoneChat() }
         plan = nil
         projectTask?.cancel()
         projectTask = Task { [weak self, weak window] in
@@ -195,8 +198,8 @@ final class RemoteSession {
             "requests": .string(window.reviews.service.requests), "waiting": .count(window.reviews.inbox?[.waiting].count ?? 0), "hasIssues": .bool(window.showsIssues),
             "hasScripts": .bool(withTerminals && model.hasScripts), "running": .count(window.runner.runningCount),
             "files": .array(model.files.map(value)), "others": .array(model.unversioned.filter { file in !model.files.contains { $0.path == file.path } }.prefix(500).map(value)),
-            "chats": .array(window.rightPane.chats.map { chat in
-                .object(["id": .string(id(chat)), "title": .string(window.rightPane.title(chat)), "account": chat.account.map { .string($0.name) } ?? .null, "problem": chat.problem.map(JSONValue.string) ?? .null])
+            "chats": .array((window.rightPane.phoneChats + window.rightPane.chats).map { chat in
+                .object(["id": .string(id(chat)), "isPhone": .bool(chat.isForPhone), "title": .string(window.rightPane.title(chat)), "account": chat.account.map { .string($0.name) } ?? .null, "problem": chat.problem.map(JSONValue.string) ?? .null])
             }),
             "terminals": withTerminals ? .array(window.panel.terminals.map { terminal in
                 .object(["id": .string(id(terminal)), "title": .string(terminal.title ?? "Terminal"), "isBusy": .bool(terminal.hasRunningCommand),
@@ -251,7 +254,7 @@ final class RemoteSession {
 
     private func find(_ message: JSONValue) throws -> NSViewController? {
         let window = try shown()
-        let tabs: [NSViewController] = window.rightPane.chats + (hub.allowsTerminals ? window.panel.terminals + window.runner.runs : [])
+        let tabs: [NSViewController] = window.rightPane.chats + window.rightPane.phoneChats + (hub.allowsTerminals ? window.panel.terminals + window.runner.runs : [])
         return tabs.first { Self.id($0) == message["tab"]?.stringValue }
     }
 
@@ -264,15 +267,17 @@ final class RemoteSession {
         return (Int(cols), Int(rows))
     }
 
+    /// It keeps the size it has there.
+    private static func isChatOfMac(_ tab: NSViewController?) -> Bool { (tab as? ClaudeTab)?.isForPhone == false }
+
     private func lend() {
-        // A chat keeps the size it has on the Mac.
-        guard !(tab is ClaudeTab), let view = Self.terminal(of: tab) else { return }
+        guard !Self.isChatOfMac(tab), let view = Self.terminal(of: tab) else { return }
         view.lend(to: ObjectIdentifier(self), cols: size.cols, rows: size.rows)
         lent = view
     }
 
     private func resize(_ cols: Int, _ rows: Int) {
-        guard let tab, !(tab is ClaudeTab), size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
+        guard let tab, !Self.isChatOfMac(tab), size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
         size = (cols, rows)
         lend()
         quietLooks = 0
@@ -290,6 +295,7 @@ final class RemoteSession {
         size = (cols, rows)
         lend()
         (tab as? TerminalViewController)?.startUnseen()
+        (tab as? ClaudeTab)?.startUnseen()
         followScreen(of: tab)
     }
 
@@ -396,7 +402,8 @@ final class RemoteSession {
     private func leaveTab() {
         screenTask?.cancel()
         screenTask = nil
-        lent?.takeBack(from: ObjectIdentifier(self))
+        // Claude Code would draw everything again for a size that nobody sees.
+        if (tab as? ClaudeTab)?.isForPhone != true { lent?.takeBack(from: ObjectIdentifier(self)) }
         lent = nil
         tab = nil
         question = nil
@@ -416,6 +423,11 @@ final class RemoteSession {
     private func key(_ message: JSONValue) {
         guard !isSending, let view = Self.terminal(of: tab) else { return }
         quietLooks = 0
+        // It has no input yet: what is meant for it waits, and a key could answer its first question unseen.
+        if let chat = tab as? ClaudeTab, chat.isForPhone, !chat.isReady {
+            if let text = message["text"]?.stringValue, text.utf8.count <= 100_000, Self.withoutControls(text) == text { chat.paste(text) }
+            return
+        }
         switch message["key"]?.stringValue {
         case "up": view.sendKeyUp()
         case "down": view.sendKeyDown()

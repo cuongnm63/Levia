@@ -100,7 +100,8 @@ Run `make test` before every commit. `Tests/VibeDiffTests/RealRepoChecks.swift` 
 - A new place of the page is an entry in `stacks`, with a `key` and a `fill`. With 900 points of width three columns show the list, what was opened from it and the chat: try both.
 - A push from the page does only what the page showed (`plan`), and never a forced one.
 - Text for a chat is followed by Return only when the terminal shows it: a question of Claude Code would take it for a yes.
-- A chat is messages on the page (`ChatConversation`), and its terminal keeps the size it has on the Mac. An answer to a question names the one that was shown, and is typed only while that is still on the screen (`answerQuestion`).
+- `RightPaneViewController.phoneChats` are Claude Codes that only the page has: their terminal in the size of the page, no tab on the Mac. The page passes on each letter at once (`passOn` in `remote.js`), or the lists of commands could not follow. They start when they are first seen there, go on without the page, and end with the window or with remote access.
+- A chat of the Mac is messages on the page (`ChatConversation`), and its terminal keeps the size it has on the Mac. An answer to a question names the one that was shown, and is typed only while that is still on the screen (`answerQuestion`).
 - A terminal below the code has one size: `ProjectTerminalView.lend` gives it that of the page, a click on the Mac takes it back. Not with `resize(cols:rows:)`, which forgets the bracketed paste.
 - Tests use only 127.0.0.1, never `ssh`, Caddy, Tailscale, `cloudflared` or the login keychain.
 
