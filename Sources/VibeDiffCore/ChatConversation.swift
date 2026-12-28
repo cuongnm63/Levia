@@ -153,6 +153,9 @@ public struct ChatConversation: Sendable {
         return Outcome(isGood: true, note: note, added: added, removed: removed)
     }
 
+    /// Claude Code marks where a pasted text begins and ends; the text itself stays.
+    static func withoutPasteMarks(_ text: String) -> String { text.replacing(/<\/?pasted_content(\s[^<>]*)?>/, with: "") }
+
     /// What the person typed, without what Claude Code puts around it.
     static func typed(_ given: String, images: Int) -> [Part] {
         func inside(_ name: String) -> String? {
@@ -171,7 +174,7 @@ public struct ChatConversation: Sendable {
         if let command = inside("bash-input") { return [.you("! " + command, images: 0)] }
         if !answer.isEmpty || !problem.isEmpty { return answer + problem }
         if ["<task-notification>", "<local-command", "<bash-"].contains(where: given.hasPrefix) { return [] }
-        let own = given.replacing(/<(system-reminder|ide_[a-z_]+)>[\s\S]*?<\/\1>/, with: "")
+        let own = withoutPasteMarks(given.replacing(/<(system-reminder|ide_[a-z_]+)>[\s\S]*?<\/\1>/, with: ""))
         let text = (images > 0 ? own.replacing(#/ ?\[Image #\d+\]/#, with: "") : own).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty && images == 0 ? [] : [.you(text, images: images)]
     }

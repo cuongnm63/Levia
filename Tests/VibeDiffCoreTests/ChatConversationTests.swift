@@ -131,6 +131,7 @@ struct ChatConversationTests {
         #expect(ChatConversation.typed("<system-reminder>x</system-reminder>Hi", images: 1) == [.you("Hi", images: 1)])
         #expect(ChatConversation.typed("<local-command-stdout>\u{1B}[1mSet\u{1B}[22m</local-command-stdout>", images: 0) == [.note("Set", isProblem: false)])
         #expect(ChatConversation.typed("<task-notification>x</task-notification>", images: 0).isEmpty)
+        #expect(ChatConversation.typed("<pasted_content id=\"8035\">\na < b\n</pasted_content id=\"8035\"> Why?", images: 0) == [.you("a < b\n Why?", images: 0)])
     }
 
     @Test func whatACommandSaidIsShown() throws {

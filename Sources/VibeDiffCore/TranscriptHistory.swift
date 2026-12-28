@@ -71,7 +71,7 @@ public enum TranscriptHistory {
         }
         guard cwd.map(paths.contains) ?? !needsCwd, hasMessage || titles["last-prompt"] != nil else { return nil }
         let title = [titles["custom-title"], titles["ai-title"], first, titles["last-prompt"]].lazy.compactMap { $0 }
-            .map { String($0.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(200)) }.first { !$0.isEmpty }
+            .map { String(ChatConversation.withoutPasteMarks($0).split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(200)) }.first { !$0.isEmpty }
         return Past(id: id(of: file), title: title ?? "Conversation without a text", date: date, branch: branch == "HEAD" ? "" : branch)
     }
 
