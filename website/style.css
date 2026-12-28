@@ -407,6 +407,7 @@ h3.say { font-size: clamp(19px, 2.08vw, 30px); line-height: 1.15; }
 .anim #phone figcaption { transition: opacity 0.5s 0.2s; }
 .anim #phone:not(.s1) figure:nth-child(1) figcaption, .anim #phone:not(.s3) figure:nth-child(2) figcaption, .anim #phone:not(.s4) figure:nth-child(3) figcaption { opacity: 0; }
 .phones + .sub { margin-top: clamp(28px, 3vw, 44px); }
+.phones + .sub + .sub { margin-top: 0.6em; }
 
 .pocket { position: absolute; right: 3%; top: 36%; width: 22%; }
 .anim .window:not(.s2) .phone { opacity: 0; transform: translateY(60px); }
