@@ -239,7 +239,7 @@ final class RemoteSession {
             "doing": .text(model.activity?.title ?? model.operation?.title), "isRunning": .bool(window.hasRunningCommand),
             "requests": .string(window.reviews.service.requests), "waiting": .count(window.reviews.inbox?[.waiting].count ?? 0), "hasIssues": .bool(window.showsIssues),
             "hasScripts": .bool(withTerminals && model.hasScripts), "running": .count(window.runner.runningCount),
-            "files": .array(model.files.map(value)), "others": .array(model.unversioned.filter { file in !model.files.contains { $0.path == file.path } }.prefix(500).map(value)),
+            "files": .array(model.files.map(value)),
             "unpushed": .list(unpushed) { .object(["id": .string($0.id), "short": .string($0.shortID), "subject": .string($0.subject), "author": .string($0.author), "date": .date($0.date)]) },
             "chats": .array(window.rightPane.chats.map { chat in
                 .object(["id": .string(id(chat)), "was": chat.predecessor.map { .string(tabID($0)) } ?? .null, "status": (statuses[ObjectIdentifier(chat)] ?? ChatStatus()).value, "title": .string(window.rightPane.title(chat)), "account": .string(chat.account?.name ?? ClaudeAccounts.defaultName), "usage": Self.usage(of: chat.account, in: window), "problem": chat.problem.map(JSONValue.string) ?? .null])

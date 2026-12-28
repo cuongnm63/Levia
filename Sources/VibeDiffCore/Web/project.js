@@ -279,7 +279,7 @@ async function loadFile() {
   let value
   try { value = await ask("file", { path: file }) } catch (error) { value = { message: error.message } }
   if (number !== fileNumber) return
-  $("file-changes").disabled = ![...project.files, ...project.others].some(([one]) => one === file)
+  $("file-changes").disabled = !project.files.some(([one]) => one === file)
   $("file-empty").hidden = !value.message
   $("file-empty").textContent = value.message ?? ""
   if (value.message) return

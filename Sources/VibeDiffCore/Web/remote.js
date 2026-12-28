@@ -310,7 +310,6 @@ async function enter(next) {
   if (path !== next) {
     project = null
     unchecked.clear()
-    checkedOthers.clear()
     tab = null
     $("message").value = ""
     $("rows").replaceChildren()
@@ -449,11 +448,10 @@ const counts = (added, removed) => added || removed ? [make("span", "plus", adde
 
 // The changes
 
-const unchecked = new Set(), checkedOthers = new Set()
+const unchecked = new Set()
 let isWorking = false
 
-const isChecked = (file, isOther) => isOther ? checkedOthers.has(file) : !unchecked.has(file)
-const chosen = () => [...project.files.filter(([file]) => isChecked(file, false)), ...project.others.filter(([file]) => isChecked(file, true))].map(([file]) => file)
+const chosen = () => project.files.filter(([file]) => !unchecked.has(file)).map(([file]) => file)
 
 function showProject(next) {
   const before = project
@@ -467,8 +465,8 @@ function showProject(next) {
   badge("more", next.waiting)
   showMore()
   const isOther = names => JSON.stringify(names.map(name => before?.[name])) !== JSON.stringify(names.map(name => next[name]))
-  if (isOther(["files", "others", "unpushed"])) showFiles()
-  if (isOther(["files", "others"])) changesCame()
+  if (isOther(["files", "unpushed"])) showFiles()
+  if (isOther(["files"])) changesCame()
   enable()
   showTabs()
   showDoing()
@@ -481,12 +479,8 @@ function badge(name, count) {
 }
 
 function showFiles() {
-  const rows = [...project.files.map(file => fileRow(file, false))]
-  if (project.others.length) {
-    rows.push(make("li", "group", "Not in git yet"), ...project.others.map(file => fileRow(file, true)))
-  }
-  $("files").replaceChildren(...rows)
-  $("no-changes").hidden = rows.length > 0
+  $("files").replaceChildren(...project.files.map(fileRow))
+  $("no-changes").hidden = project.files.length > 0
   $("no-changes").textContent = project.problem ?? "Nothing has changed"
   const all = $("all-files"), number = chosen().length, total = project.files.length
   all.hidden = !total
@@ -504,16 +498,15 @@ function showFiles() {
   $("push").lastElementChild.textContent = waiting.length ? `Push ${many}` : "Push"
 }
 
-function fileRow([file, mark, added, removed], isOther) {
+function fileRow([file, mark, added, removed]) {
   const row = make("li", file === shownChange() ? "shown" : ""), check = make("button", "check"), button = make("button"), what = make("span", "what")
   const parts = file.split("/"), name = parts.pop()
   check.setAttribute("role", "checkbox")
-  check.setAttribute("aria-checked", isChecked(file, isOther))
+  check.setAttribute("aria-checked", !unchecked.has(file))
   check.setAttribute("aria-label", `${name} in the commit`)
   check.append(make("i"))
   check.onclick = () => {
-    const set = isOther ? checkedOthers : unchecked
-    if (!set.delete(file)) set.add(file)
+    if (!unchecked.delete(file)) unchecked.add(file)
     showFiles()
     enable()
   }
@@ -555,7 +548,6 @@ async function commit() {
   const message = $("message").value
   await ask("commit", { paths: chosen(), message })
   if ($("message").value === message) $("message").value = ""
-  checkedOthers.clear()
   note("Committed")
 }
 
@@ -623,7 +615,7 @@ function goToSibling(next) {
   open(changePlace(next, of, action, values, siblings), shownStack().at(-2).view)
 }
 
-const openChange = (path, after) => open(changePlace(path, "changes", "diff", {}, () => [...project.files, ...project.others].map(([file]) => file)), after)
+const openChange = (path, after) => open(changePlace(path, "changes", "diff", {}, () => project.files.map(([file]) => file)), after)
 
 function changesCame() {
   if (change?.of === "changes" && filled.diff) { showSiblings(); loadDiff(true) }
@@ -1034,7 +1026,7 @@ function callRow(call) {
 }
 
 function showChange(file) {
-  if (![...project.files, ...project.others].some(([one]) => one === file)) return openFile(file)
+  if (!project.files.some(([one]) => one === file)) return openFile(file)
   if (isWide.matches) { area = lastArea = "changes"; stacks.changes = [{ view: "changes" }] }
   openChange(file, isWide.matches ? "changes" : "chat")
 }
