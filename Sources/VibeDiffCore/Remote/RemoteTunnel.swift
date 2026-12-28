@@ -1,6 +1,6 @@
 import Foundation
 
-/// The way from a phone to this Mac: Tailscale, or a server of the user's with `ssh`, which lets it listen for us, and Caddy, which has the certificate.
+/// The way from a phone to this Mac: Tailscale, the router at home, or a server of the user's with `ssh`, which lets it listen for us. For the last two Caddy has the certificate.
 @MainActor public final class RemoteTunnel {
     public struct Place: Equatable, Sendable {
         /// What the browser opens.
@@ -21,13 +21,15 @@ import Foundation
         }
 
         /// It becomes part of an address and of Caddy's settings.
-        static func isName(_ text: String) -> Bool { text.wholeMatch(of: /([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]/) != nil }
+        public static func isName(_ text: String) -> Bool { text.wholeMatch(of: /([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]/) != nil }
     }
 
-    public enum Way: Equatable, Sendable { case tailscale, server(Place) }
+    public enum Way: Equatable, Sendable { case tailscale, direct(domain: String), server(Place) }
 
     public enum State: Equatable, Sendable {
         case off, connecting, connected
+        /// This Mac is ready, but cannot reach itself from outside: some routers do not allow that from inside.
+        case unseen
         /// It goes on trying.
         case failed(String)
     }
@@ -36,6 +38,8 @@ import Foundation
     static let user = "vibediff"
     /// Where the server listens for us, on its own loopback only.
     static let farPort = 8443
+    /// Where the router has to send port 443. Always the same, because the user writes it down there.
+    public static let directPort: UInt16 = 47443
 
     public private(set) var state = State.off { didSet { if state != oldValue { onChange() } } }
     public var onChange: () -> Void = {}
@@ -48,7 +52,12 @@ import Foundation
     private var way: Way?
     private var failures = 0
     /// Whether this Mac answers there; replaced in tests.
-    var reaches: (_ host: String, _ mark: String) async -> Bool = RemoteTunnel.answers
+    var reaches: (_ host: String, _ mark: String) async -> Bool = { await RemoteTunnel.answers($0, mark: $1) }
+    /// The same past the router; it still needs the right certificate.
+    var reachesHere: (_ host: String, _ mark: String) async -> Bool = { await RemoteTunnel.answers($0, mark: $1, more: ["--connect-to", "::127.0.0.1:\(RemoteTunnel.directPort)"]) }
+    /// Makes the name lead to this network.
+    public var pointHere: (_ domain: String) async throws -> Void = { _ in }
+    var findCaddy: () async -> URL? = RemoteTunnel.caddy
     private var webPort: UInt16 = 0
     private var workers: [Worker] = []
     private var watch: Task<Void, Never>?
@@ -125,7 +134,8 @@ import Foundation
          "-R", "127.0.0.1:\(farPort):127.0.0.1:\(port)", "--", "\(user)@\(place.server)"]
     }
 
-    static func caddyfile(_ place: Place, storage: String, tlsPort: UInt16, webPort: UInt16) -> String {
+    /// `isOpen`: for the whole network and not only for this Mac.
+    static func caddyfile(_ domain: String, isOpen: Bool = false, storage: String, tlsPort: UInt16, webPort: UInt16) -> String {
         """
         {
         	admin off
@@ -137,8 +147,7 @@ import Foundation
         		protocols h1 h2
         	}
         }
-        \(place.domain) {
-        	bind 127.0.0.1
+        \(domain) {\(isOpen ? "" : "\n\tbind 127.0.0.1")
         	tls {
         		issuer acme {
         			disable_http_challenge
@@ -159,6 +168,7 @@ import Foundation
         watch = Task { [weak self] in
             switch way {
             case .tailscale: await self?.runTailscale()
+            case .direct(let domain): await self?.run(domain)
             case .server(let place): await self?.run(place)
             }
         }
@@ -183,21 +193,71 @@ import Foundation
         workers = []
     }
 
-    private func run(_ place: Place) async {
-        let environment = await LoginEnvironmentCache.environment()
+    static func caddy() async -> URL? {
+        LoginEnvironment.executable(named: "caddy", path: (await LoginEnvironmentCache.environment()["PATH"] ?? "") + ":/opt/homebrew/bin:/usr/local/bin")
+    }
+
+    private func noCaddy() {
+        LoginEnvironmentCache.forget()
+        state = .failed("Caddy is missing. Install it with \u{201C}brew install caddy\u{201D}, then turn this on again.")
+    }
+
+    private func caddyWorker(_ caddy: URL, _ text: String, _ environment: [String: String]) throws -> Worker {
+        try makeFolder()
+        let settings = folder.appending(path: "Caddyfile")
+        try text.write(to: settings, atomically: true, encoding: .utf8)
+        return Worker(caddy, ["run", "--config", settings.path, "--adapter", "caddyfile"], environment, name: "Caddy")
+    }
+
+    private var certificates: String { folder.appending(path: "certificates").path }
+
+    // MARK: Through the router at home
+
+    private func run(_ domain: String) async {
+        let environment = await LoginEnvironmentCache.environment(), caddy = await findCaddy()
         guard !Task.isCancelled else { return }
-        guard let caddy = LoginEnvironment.executable(named: "caddy", path: (environment["PATH"] ?? "") + ":/opt/homebrew/bin:/usr/local/bin") else {
-            LoginEnvironmentCache.forget()
-            return state = .failed("Caddy is missing. Install it with \u{201C}brew install caddy\u{201D}, then turn this on again.")
+        guard let caddy else { return noCaddy() }
+        endThoseLeft()
+        host = domain
+        var pointed: Date?
+        while !Task.isCancelled {
+            if pointed.map({ Date.now.timeIntervalSince($0) > (failures > 0 ? 60 : 300) }) ?? true {
+                do {
+                    try await pointHere(domain)
+                    pointed = .now
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    // The name may still be right; without it there is no certificate either.
+                    if workers.isEmpty {
+                        state = .failed((error as? GitError)?.message ?? error.localizedDescription)
+                        try? await Task.sleep(for: .seconds(30))
+                        continue
+                    }
+                }
+            }
+            guard !Task.isCancelled else { return }
+            if workers.isEmpty {
+                state = .connecting
+                do { workers = [try caddyWorker(caddy, Self.caddyfile(domain, isOpen: true, storage: certificates, tlsPort: Self.directPort, webPort: webPort), environment)] } catch { return state = .failed(error.localizedDescription) }
+                workers.forEach { $0.start() }
+            }
+            await check(domain, "Check that the router sends port 443 to port \(Self.directPort) of this Mac.", isDirect: true)
         }
+    }
+
+    // MARK: Through a server
+
+    private func run(_ place: Place) async {
+        let environment = await LoginEnvironmentCache.environment(), caddy = await findCaddy()
+        guard !Task.isCancelled else { return }
+        guard let caddy else { return noCaddy() }
         do {
             _ = try await publicKey()
-            let tlsPort = try Self.freePort(), settings = folder.appending(path: "Caddyfile")
-            try Self.caddyfile(place, storage: folder.appending(path: "certificates").path, tlsPort: tlsPort, webPort: webPort).write(to: settings, atomically: true, encoding: .utf8)
+            let tlsPort = try Self.freePort()
             guard !Task.isCancelled else { return }
             endThoseLeft()
             workers = [
-                Worker(caddy, ["run", "--config", settings.path, "--adapter", "caddyfile"], environment, name: "Caddy"),
+                try caddyWorker(caddy, Self.caddyfile(place.domain, storage: certificates, tlsPort: tlsPort, webPort: webPort), environment),
                 Worker(URL(fileURLWithPath: "/usr/bin/ssh"), Self.sshArguments(place, key: key.path, knownHosts: folder.appending(path: "known_hosts").path, to: tlsPort), environment, name: "The connection to the server"),
             ]
             workers.forEach { $0.start() }
@@ -209,19 +269,21 @@ import Foundation
     }
 
     /// The whole way, as a browser would go it: nothing else tells whether all of it works.
-    private func check(_ host: String, _ advice: String) async {
+    private func check(_ host: String, _ advice: String, isDirect: Bool = false) async {
         keepProcesses()
         let answers = await reaches(host, mark)
+        // With a certificate the outside world was able to come in.
+        let isReady = isDirect && !answers ? await reachesHere(host, mark) : false
         guard !Task.isCancelled else { return }
         keepProcesses()
-        if answers { (state, failures) = (.connected, 0) } else {
+        if answers { (state, failures) = (.connected, 0) } else if isReady { (state, failures) = (.unseen, 0) } else {
             failures += 1
             // The certificate takes a moment the first time.
             if failures > 4 || workers.contains(where: { $0.problem != nil }) {
                 state = .failed(workers.compactMap(\.problem).first ?? "\(host) does not lead to this Mac yet. \(advice)")
             }
         }
-        try? await Task.sleep(for: .seconds(answers ? 120 : 5))
+        try? await Task.sleep(for: .seconds(answers || isReady ? 120 : 5))
     }
 
     // MARK: Tailscale
@@ -292,10 +354,10 @@ import Foundation
         }
     }
 
-    private static func answers(_ domain: String, mark: String) async -> Bool {
+    private static func answers(_ domain: String, mark: String, more: [String] = []) async -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
-        process.arguments = ["--silent", "--fail", "--max-time", "10", "--proto", "=https", "https://\(domain)/api/mark"]
+        process.arguments = ["--silent", "--fail", "--max-time", "10", "--proto", "=https"] + more + ["https://\(domain)/api/mark"]
         guard let (output, status, _) = try? await output(of: process) else { return false }
         return status == 0 && output == mark
     }

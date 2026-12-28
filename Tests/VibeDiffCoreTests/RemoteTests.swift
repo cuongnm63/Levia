@@ -129,7 +129,9 @@ struct RemoteTests {
         #expect(arguments.suffix(2) == ["--", "vibediff@203.0.113.7"])
         #expect(arguments.contains("127.0.0.1:8443:127.0.0.1:5000"))
         #expect(arguments.contains("UserKnownHostsFile=\"/a folder/hosts\""))
-        #expect(RemoteTunnel.caddyfile(place, storage: "/s", tlsPort: 5000, webPort: 47820).contains("reverse_proxy 127.0.0.1:47820"))
+        #expect(RemoteTunnel.caddyfile(place.domain, storage: "/s", tlsPort: 5000, webPort: 47820).contains("reverse_proxy 127.0.0.1:47820"))
+        #expect(RemoteTunnel.caddyfile("a.example", storage: "/s", tlsPort: 5000, webPort: 47820).contains("bind 127.0.0.1"))
+        #expect(!RemoteTunnel.caddyfile("a.example", isOpen: true, storage: "/s", tlsPort: 5000, webPort: 47820).contains("bind"))
         #expect(RemoteTunnel.setUp(publicKey: "ssh-ed25519 KEY").contains("restrict,port-forwarding,permitlisten=\"127.0.0.1:8443\",permitopen=\"127.0.0.1:1\" ssh-ed25519 KEY"))
     }
 
@@ -173,6 +175,35 @@ struct RemoteTests {
         #expect(try Int(String(contentsOf: folder.appending(path: "new/processes"), encoding: .utf8)) != nil)
         tunnel.stop()
         #expect(tunnel.state == .off && tunnel.host == nil)
+    }
+
+    @MainActor @Test func theNameComesBeforeTheCertificate() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "vibediff-direct-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let program = folder.appending(path: "caddy")
+        try "#!/bin/sh\nexec sleep 30\n".write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        let settings = folder.appending(path: "new/Caddyfile"), tunnel = RemoteTunnel(folder: folder.appending(path: "new"), findTailscale: { nil })
+        var pointed: [String] = [], hadSettings = true
+        tunnel.findCaddy = { program }
+        tunnel.pointHere = { domain in
+            hadSettings = FileManager.default.fileExists(atPath: settings.path)
+            pointed.append(domain)
+        }
+        tunnel.reaches = { _, _ in false }
+        tunnel.reachesHere = { _, _ in true }
+        tunnel.start(.direct(domain: "diff.example.com"), webPort: 47820)
+        for _ in 0..<200 where tunnel.state != .unseen { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(tunnel.state == .unseen && tunnel.host == "diff.example.com" && pointed == ["diff.example.com"] && !hadSettings)
+        #expect(try String(contentsOf: settings, encoding: .utf8).contains("https_port \(RemoteTunnel.directPort)"))
+        tunnel.stop()
+
+        tunnel.pointHere = { _ in throw GitError(message: "No token") }
+        tunnel.start(.direct(domain: "diff.example.com"), webPort: 47820)
+        for _ in 0..<200 where tunnel.state != .failed("No token") { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(tunnel.state == .failed("No token"))
+        tunnel.stop()
     }
 
     @Test func theServerAnswersAndASocketTalksBack() async throws {

@@ -6,7 +6,11 @@ final class RemoteHub {
     static let sessionCookie = "__Host-vibediff"
     static let port: UInt16 = 47820
 
+    enum Way: String, CaseIterable { case tailscale, direct, server }
+
     private let storage: KeyValueStorage
+    private let cloudflareToken: KeychainToken
+    private let curl: URL
     let login: RemoteLogin
     let tunnel: RemoteTunnel
     private var server: WebServer?
@@ -26,8 +30,11 @@ final class RemoteHub {
     /// A phone sent the right code and waits for an answer.
     var onRequest: (RemoteLogin.Request) -> Void = { _ in }
 
-    init(storage: KeyValueStorage, tunnel: RemoteTunnel = RemoteTunnel(folder: .applicationSupportDirectory.appending(path: "VibeDiff/remote"))) {
+    init(storage: KeyValueStorage, tunnel: RemoteTunnel = RemoteTunnel(folder: .applicationSupportDirectory.appending(path: "VibeDiff/remote")),
+         cloudflareToken: KeychainToken = KeychainToken(name: "VibeDiff Cloudflare"), curl: URL = URL(fileURLWithPath: "/usr/bin/curl")) {
         self.storage = storage
+        self.cloudflareToken = cloudflareToken
+        self.curl = curl
         let state = (storage.read(Self.loginKey) as? Data).flatMap { try? PropertyListDecoder().decode(RemoteLoginState.self, from: $0) } ?? RemoteLoginState()
         hasPIN = state.hasPIN
         let keeper = Keeper(storage)
@@ -37,6 +44,10 @@ final class RemoteHub {
         }
         self.tunnel = tunnel
         tunnel.onChange = { [weak self] in self?.onChange() }
+        tunnel.pointHere = { [cloudflareToken, curl] domain in
+            let client = CloudflareClient(token: await cloudflareToken.read() ?? "", executable: curl)
+            try await client.point(domain, to: try await client.publicAddress())
+        }
         Task { [weak self, login] in
             await login.observe(request: { request in Task { @MainActor in self?.onRequest(request) } }, end: { ids in Task { @MainActor in self?.end(ids) } })
         }
@@ -50,18 +61,17 @@ final class RemoteHub {
 
     // MARK: Settings
 
-    private static let loginKey = "VibeDiff.remote.login", onKey = "VibeDiff.remote.isOn", domainKey = "VibeDiff.remote.domain", serverKey = "VibeDiff.remote.server", usesServerKey = "VibeDiff.remote.usesServer"
+    private static let loginKey = "VibeDiff.remote.login", onKey = "VibeDiff.remote.isOn", domainKey = "VibeDiff.remote.domain", serverKey = "VibeDiff.remote.server", wayKey = "VibeDiff.remote.way"
     private static let terminalsKey = "VibeDiff.remote.terminals", awakeKey = "VibeDiff.remote.keepsAwake"
 
     private(set) var hasPIN: Bool
     var isOn: Bool { storage.read(Self.onKey) as? Bool ?? false }
-    /// A server of the user's in between, instead of Tailscale.
-    var usesServer: Bool {
-        get { storage.read(Self.usesServerKey) as? Bool ?? false }
-        set { storage.write(newValue, Self.usesServerKey) }
+    var way: Way {
+        get { (storage.read(Self.wayKey) as? String).flatMap(Way.init) ?? .tailscale }
+        set { storage.write(newValue.rawValue, Self.wayKey) }
     }
     /// What the browser opens; empty while Tailscale has not said it.
-    var domain: String { usesServer ? serverDomain : tunnel.host ?? "" }
+    var domain: String { way == .tailscale ? tunnel.host ?? "" : serverDomain }
     var serverDomain: String { storage.read(Self.domainKey) as? String ?? "" }
     var serverName: String { storage.read(Self.serverKey) as? String ?? "" }
     var allowsTerminals: Bool {
@@ -83,6 +93,28 @@ final class RemoteHub {
         storage.write(domain, Self.domainKey)
         storage.write(server, Self.serverKey)
     }
+
+    /// Known after `lookForToken`: the keychain is not read before this way was chosen.
+    private(set) var hasToken = false
+    func lookForToken() async { hasToken = await cloudflareToken.read() != nil }
+
+    /// Only a token that reaches the domain is kept.
+    func saveToken(_ token: String) async throws {
+        try await CloudflareClient(token: token, executable: curl).check(serverDomain)
+        try await cloudflareToken.write(token)
+        await lookForToken()
+        onChange()
+    }
+
+    /// What is chosen in the window, when nothing is missing.
+    private var chosenWay: RemoteTunnel.Way? {
+        switch way {
+        case .tailscale: .tailscale
+        case .direct: RemoteTunnel.Place.isName(serverDomain) ? .direct(domain: serverDomain) : nil
+        case .server: RemoteTunnel.Place(domain: serverDomain, server: serverName).map(RemoteTunnel.Way.server)
+        }
+    }
+    var isComplete: Bool { chosenWay != nil && (way != .direct || hasToken) }
 
     func setPIN(_ digits: String?) async {
         await login.setPIN(digits)
@@ -109,9 +141,9 @@ final class RemoteHub {
 
     private func start() async {
         stop()
-        guard let way = usesServer ? RemoteTunnel.Place(domain: serverDomain, server: serverName).map(RemoteTunnel.Way.server) : .tailscale else {
+        guard let way = chosenWay else {
             storage.write(false, Self.onKey)
-            problem = "Fill in the address and the server first."
+            problem = "Fill in the address first."
             return onChange()
         }
         do {

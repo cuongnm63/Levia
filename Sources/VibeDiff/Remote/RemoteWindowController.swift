@@ -11,7 +11,9 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
     private let pinBox = NSButton(checkboxWithTitle: "Ask for a 6-digit PIN on the phone", target: nil, action: nil)
     private let way = NSPopUpButton()
     private let downloadButton = NSButton(title: "Get Tailscale", target: nil, action: nil), httpsButton = NSButton(title: "Open DNS Page", target: nil, action: nil)
-    private var tailscaleRows: [NSGridRow] = [], serverRows: [NSGridRow] = []
+    private var tailscaleRows: [NSGridRow] = [], domainRow: NSGridRow?, directRows: [NSGridRow] = [], serverRows: [NSGridRow] = []
+    private let tokenButton = NSButton(title: "Set Token\u{2026}", target: nil, action: nil), tokenPageButton = NSButton(title: "Open Cloudflare", target: nil, action: nil)
+    private lazy var routerNote = note("")
     private let domain = NSTextField(), server = NSTextField()
     private let setUpButton = NSButton(title: "Copy Setup Command", target: nil, action: nil)
     private let terminalsBox = NSButton(checkboxWithTitle: "Allow terminals", target: nil, action: nil)
@@ -27,11 +29,11 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         window.hidesOnDeactivate = false
         super.init(window: window)
 
-        for (button, action) in [(addButton, #selector(addPhone(_:))), (downloadButton, #selector(getTailscale(_:))), (httpsButton, #selector(openDNSPage(_:))), (pinBox, #selector(pinClicked(_:))), (setUpButton, #selector(copySetUp(_:))), (terminalsBox, #selector(terminalsClicked(_:))), (awakeBox, #selector(awakeClicked(_:)))] {
+        for (button, action) in [(addButton, #selector(addPhone(_:))), (downloadButton, #selector(getTailscale(_:))), (httpsButton, #selector(openDNSPage(_:))), (pinBox, #selector(pinClicked(_:))), (setUpButton, #selector(copySetUp(_:))), (tokenButton, #selector(setToken(_:))), (tokenPageButton, #selector(openTokenPage(_:))), (terminalsBox, #selector(terminalsClicked(_:))), (awakeBox, #selector(awakeClicked(_:)))] {
             button.target = self
             button.action = action
         }
-        way.addItems(withTitles: ["Tailscale", "A server of your own"])
+        way.addItems(withTitles: ["Tailscale", "Your router and domain", "A server of your own"])
         way.target = self
         way.action = #selector(wayChosen(_:))
         way.setAccessibilityLabel("Connect through")
@@ -63,6 +65,10 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             [NSGridCell.emptyContentView, note("Once, on Tailscale\u{2019}s DNS page, turn on MagicDNS and HTTPS Certificates. The name of this Mac is then in a public list of certificates; you can change it in Tailscale first.")],
             [NSGridCell.emptyContentView, httpsButton],
             [label("Address:"), domain],
+            [label("Cloudflare:"), NSStackView(views: [tokenButton, tokenPageButton])],
+            [NSGridCell.emptyContentView, note("Make a token there with the template Edit zone DNS, for this domain only. It stays in the keychain. VibeDiff asks ip.me for the address of your network and keeps the record of this name on it. Everybody can look that address up.")],
+            [label("Router:"), routerNote],
+            [NSGridCell.emptyContentView, note("Caddy on this Mac gets the certificate: brew install caddy.")],
             [NSGridCell.emptyContentView, note("A name that you own and that points to your server.")],
             [label("Server:"), server],
             [NSGridCell.emptyContentView, setUpButton],
@@ -76,7 +82,9 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             [NSGridCell.emptyContentView, addButton],
         ])
         tailscaleRows = (1...4).map(grid.row(at:))
-        serverRows = (5...9).map(grid.row(at:))
+        domainRow = grid.row(at: 5)
+        directRows = (6...9).map(grid.row(at:))
+        serverRows = (10...13).map(grid.row(at:))
         grid.rowSpacing = 8
         grid.columnSpacing = 10
         grid.column(at: 0).xPlacement = .trailing
@@ -124,6 +132,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             case .off: ("Use this Mac\u{2019}s projects from your phone.", .secondaryLabelColor)
             case .connecting: ("Connecting\u{2026} The certificate can take a minute the first time.", .secondaryLabelColor)
             case .connected: ("Phones reach this Mac at https://\(hub.domain).", .systemGreen)
+            case .unseen: ("Ready at https://\(hub.domain), but this Mac cannot see itself from outside, as behind some routers. Try it on the phone with Wi-Fi off.", .systemOrange)
             case .failed(let reason): (reason, .systemRed)
             }
         }
@@ -131,16 +140,25 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         status.textColor = color
         enable()
         Task { await showDevices() }
+        guard hub.way == .direct else { return }
+        Task {
+            await hub.lookForToken()
+            enable()
+        }
     }
 
     private func enable() {
-        way.selectItem(at: hub.usesServer ? 1 : 0)
+        way.selectItem(at: RemoteHub.Way.allCases.firstIndex(of: hub.way) ?? 0)
         way.isEnabled = !hub.isOn && !isSwitching
-        tailscaleRows.forEach { $0.isHidden = hub.usesServer }
-        serverRows.forEach { $0.isHidden = !hub.usesServer }
-        let isComplete = RemoteTunnel.Place(domain: domain.stringValue, server: server.stringValue) != nil
-        setUpButton.isEnabled = isComplete
-        onSwitch.isEnabled = !isSwitching && (hub.isOn || !hub.usesServer || isComplete)
+        tailscaleRows.forEach { $0.isHidden = hub.way != .tailscale }
+        domainRow?.isHidden = hub.way == .tailscale
+        directRows.forEach { $0.isHidden = hub.way != .direct }
+        serverRows.forEach { $0.isHidden = hub.way != .server }
+        setUpButton.isEnabled = hub.isComplete
+        tokenButton.isEnabled = RemoteTunnel.Place.isName(hub.serverDomain)
+        tokenButton.title = hub.hasToken ? "Change Token\u{2026}" : "Set Token\u{2026}"
+        routerNote.stringValue = "In the router, send port 443 (TCP) to \(HomeAddress.current() ?? "this Mac"), port \(RemoteTunnel.directPort). Let it give this Mac always the same address."
+        onSwitch.isEnabled = !isSwitching && (hub.isOn || hub.isComplete)
         for field in [domain, server] { field.isEnabled = !hub.isOn }
     }
 
@@ -180,12 +198,43 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
     }
 
     @objc private func wayChosen(_ sender: Any?) {
-        hub.usesServer = way.indexOfSelectedItem == 1
+        hub.way = RemoteHub.Way.allCases[max(0, way.indexOfSelectedItem)]
         show()
     }
 
     @objc private func getTailscale(_ sender: Any?) { NSWorkspace.shared.open(URL(string: "https://tailscale.com/download")!) }
     @objc private func openDNSPage(_ sender: Any?) { NSWorkspace.shared.open(URL(string: "https://login.tailscale.com/admin/dns")!) }
+
+    @objc private func openTokenPage(_ sender: Any?) { NSWorkspace.shared.open(URL(string: "https://dash.cloudflare.com/profile/api-tokens")!) }
+
+    @objc private func setToken(_ sender: Any?) { askForToken(problem: nil) }
+
+    private func askForToken(problem: String?) {
+        guard let window, window.attachedSheet == nil else { return }
+        let alert = NSAlert(), field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        alert.messageText = "Token for Cloudflare"
+        alert.informativeText = problem ?? "It may edit the DNS of the domain of \(hub.serverDomain) and nothing else."
+        field.setAccessibilityLabel("Token")
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn else { return }
+            let token = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            tokenButton.isEnabled = false
+            // After this sheet is gone.
+            Task {
+                do {
+                    try await self.hub.saveToken(token)
+                    self.show()
+                } catch {
+                    self.show()
+                    self.askForToken(problem: (error as? GitError)?.message ?? error.localizedDescription)
+                }
+            }
+        }
+    }
 
     @objc private func terminalsClicked(_ sender: Any?) { hub.allowsTerminals = terminalsBox.state == .on }
     @objc private func awakeClicked(_ sender: Any?) { hub.keepsAwake = awakeBox.state == .on }
@@ -224,7 +273,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             guard window.attachedSheet == nil else { return }
             let alert = NSAlert()
             alert.messageText = "Add a Phone"
-            alert.informativeText = "Scan this with the camera of the phone. On another computer, open https://\(hub.domain) and type the code. It is good for one phone and ten minutes.\(hub.usesServer ? "" : " Tailscale has to be on there.")"
+            alert.informativeText = "Scan this with the camera of the phone. On another computer, open https://\(hub.domain) and type the code. It is good for one phone and ten minutes.\(hub.way == .tailscale ? " Tailscale has to be on there." : "")"
             let picture = NSImageView(image: Self.picture(hub.address(code: code))), text = NSTextField(labelWithString: "\(code.prefix(4)) \(code.suffix(4))")
             picture.setAccessibilityLabel("QR code with the address and the code")
             text.font = .monospacedSystemFont(ofSize: 20, weight: .medium)

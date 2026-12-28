@@ -16,6 +16,7 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 2. **The Mac ends the encryption; the server only passes bytes on.** Chosen. The certificate's key never leaves the Mac, and the server needs no program besides `sshd` and systemd.
 3. **A VPN of the user's own (WireGuard).** Safest, but every device needs a program.
 4. **Tailscale**, which is 3 without the work. Chosen by the user on 2026-12-28, before the server was tried: no server, no domain and no Caddy to look after. It is the way the window offers first; the server stays as the other one.
+5. **The router at home and a domain** (asked for by the user on 2026-12-28, who has a domain at Cloudflare and got a public address from the provider). No server and no third party in the way. The user named ddclient; VibeDiff does its part itself, because it is two requests and one program less to set up.
 
 ## The way of a request
 
@@ -26,6 +27,15 @@ A web page, served by the VibeDiff that runs on the user's Mac and reached throu
 - The page is for the user's own devices only, and the pairing below stays: another person or a stolen device in the same network gets nothing.
 - Tailscale can say who asks (`Tailscale-User-Login`), but any program on this Mac can send the same header to our port. It is not used.
 - What stays: Tailscale hands out the keys of the devices and could add one of its own; it would not be paired.
+
+With the router:
+
+    browser  --TLS-->  router :443  -->  Caddy on the Mac :47443  -->  VibeDiff on 127.0.0.1
+
+- VibeDiff asks ip.me for the address every five minutes, sooner when nothing comes through, and sets an A record that lives a minute. First the record, then Caddy: the certificate needs the name.
+- Another port on the Mac than 443, which Tailscale may hold.
+- Some routers do not let the Mac reach itself from inside. With a valid certificate on its own port the window then says that it is ready but could not look from outside.
+- Not covered: a provider that shares one address between homes. ip.me then answers, but nothing comes in.
 
 With a server:
 

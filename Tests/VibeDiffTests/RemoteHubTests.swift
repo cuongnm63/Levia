@@ -8,7 +8,7 @@ struct RemoteHubTests {
     private func hub(_ storage: MemoryStorage = MemoryStorage()) -> RemoteHub {
         let folder = FileManager.default.temporaryDirectory.appending(path: "vibediff-remote-\(UUID().uuidString)")
         let hub = RemoteHub(storage: storage, tunnel: RemoteTunnel(folder: folder, findTailscale: { nil }))
-        hub.usesServer = true
+        hub.way = .server
         return hub
     }
 
@@ -42,10 +42,21 @@ struct RemoteHubTests {
         #expect(!hub.isOn && hub.problem != nil && hub.webPort == 0)
     }
 
+    @Test func theRouterNeedsAnAddressAndAToken() async {
+        let hub = hub()
+        hub.way = .direct
+        #expect(!hub.isComplete)
+        hub.setPlace(domain: "diff.example.com", server: "")
+        // No keychain here: the token was not looked for.
+        #expect(!hub.isComplete && !hub.hasToken && hub.domain == "diff.example.com")
+        hub.way = .server
+        #expect(!hub.isComplete)
+    }
+
     @Test func withTailscaleNoOtherNameCounts() async {
         let hub = hub()
         hub.setPlace(domain: "diff.example.com", server: "203.0.113.7")
-        hub.usesServer = false
+        hub.way = .tailscale
         #expect(hub.domain.isEmpty && !hub.isServing)
         #expect(await status(hub, "GET / HTTP/1.1\nHost: diff.example.com") == 421)
     }
