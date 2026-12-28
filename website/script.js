@@ -42,6 +42,24 @@
     document.getElementById(button.getAttribute("aria-controls")).hidden = !open;
   }));
 
+  // The states of the issues
+  const states = $$(".states button");
+  function show(i, focus) {
+    states.forEach((tab, k) => {
+      tab.setAttribute("aria-selected", k === i); tab.tabIndex = k === i ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).classList.toggle("on", k === i);
+    });
+    if (focus) states[i].focus();
+  }
+  states.forEach((tab, i) => {
+    tab.addEventListener("click", () => show(i));
+    tab.addEventListener("keydown", (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault(); show((i + step + states.length) % states.length, true);
+    });
+  });
+
   // Copy
   const copy = $(".copy");
   if (navigator.clipboard) {

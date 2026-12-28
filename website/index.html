@@ -243,9 +243,16 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
   <p class="sub">Linear is off until you turn it on for a project.</p>
 
   <div class="beat b-tree" data-scene="tree">
-    <h3 class="say">Your issues, as a tree.</h3>
+    <h3 class="say">Your issues, a tab for each state.</h3>
     <div class="tree">
-      <p class="grp"><i class="state todo" aria-hidden="true"></i>Todo <span>5</span></p>
+      <div class="states" role="tablist" aria-label="States">
+        <button type="button" role="tab" id="tab-todo" aria-controls="in-todo" aria-selected="true">Todo <span>8</span></button>
+        <button type="button" role="tab" id="tab-progress" aria-controls="in-progress" aria-selected="false" tabindex="-1">In Progress <span>1</span></button>
+        <button type="button" role="tab" id="tab-ready" aria-controls="in-ready" aria-selected="false" tabindex="-1">Ready <span>2</span></button>
+        <button type="button" role="tab" id="tab-backlog" aria-controls="in-backlog" aria-selected="false" tabindex="-1">Backlog <span>2</span></button>
+      </div>
+      <div class="panels">
+      <div role="tabpanel" class="on" id="in-todo" aria-labelledby="tab-todo">
       <ul>
         <li><div class="it sel"><button type="button" class="fold" aria-expanded="true" aria-controls="sub12" aria-label="Sub-issues of SHOP-12"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button><i class="prio urgent" title="Urgent">!</i><b>Round the total after the discount</b><span class="meta">SHOP-12 <u>·</u> Coupons</span><span class="dots" aria-hidden="true"><i class="red"></i><i class="blue"></i></span><span class="age">12m</span></div>
           <ul id="sub12">
@@ -258,21 +265,29 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
           </ul>
         </li>
         <li><div class="it"><i class="prio p2" title="Medium"></i><b>Let guests order without an account</b><span class="meta">SHOP-21 <u>·</u> Checkout</span><span class="dots" aria-hidden="true"><i class="blue"></i><i class="violet"></i></span><span class="age">2d</span></div></li>
+        <li><div class="it"><i class="prio p3" title="High"></i><b>Split a bill between guests</b><span class="meta">SHOP-36 <u>·</u> Checkout</span><span class="dots" aria-hidden="true"><i class="blue"></i></span><span class="age">4d</span></div></li>
+        <li><div class="it"><i class="prio p2" title="Medium"></i><b>Name the allergens on the menu</b><span class="meta">SHOP-28 <u>·</u> Menu</span><span class="dots" aria-hidden="true"><i class="green"></i></span><span class="age">6d</span></div></li>
+        <li><div class="it"><i class="prio p1" title="Low"></i><b>Send the receipt by mail</b><span class="meta">SHOP-37 <u>·</u> Checkout</span><span class="dots"></span><span class="age">8d</span></div></li>
       </ul>
-      <p class="grp"><i class="state progress" aria-hidden="true"></i>In Progress <span>1</span></p>
+      </div>
+      <div role="tabpanel" id="in-progress" aria-labelledby="tab-progress">
       <ul>
         <li><div class="it"><i class="prio p3" title="High"></i><b>Show how much a coupon saves</b><span class="meta">SHOP-9 <u>·</u> Coupons</span><span class="dots" aria-hidden="true"><i class="violet"></i></span><span class="age">3h</span></div></li>
       </ul>
-      <p class="grp"><i class="state ready" aria-hidden="true"></i>Ready <span>2</span></p>
+      </div>
+      <div role="tabpanel" id="in-ready" aria-labelledby="tab-ready">
       <ul>
         <li><div class="it"><i class="prio p2" title="Medium"></i><b>Load the menu before the pictures are there</b><span class="meta">SHOP-17 <u>·</u> Menu</span><span class="dots" aria-hidden="true"><i class="green"></i></span><span class="age">1d</span></div></li>
         <li><div class="it"><i class="prio p1" title="Low"></i><b>Show the wait at the counter</b><span class="meta">SHOP-40 <u>·</u> ‹ Tell guests when their coffee is done</span><span class="dots"></span><span class="age">3d</span></div></li>
       </ul>
-      <p class="grp"><i class="state backlog" aria-hidden="true"></i>Backlog <span>2</span></p>
+      </div>
+      <div role="tabpanel" id="in-backlog" aria-labelledby="tab-backlog">
       <ul>
         <li><div class="it"><i class="prio p1" title="Low"></i><b>Print the bill for a table</b><span class="meta">SHOP-25 <u>·</u> Kitchen</span><span class="dots"></span><span class="age">29d</span></div></li>
         <li><div class="it"><i class="prio none" title="No priority">···</i><b>Remember the last order</b><span class="meta">SHOP-4</span><span class="dots"></span><span class="age">16d</span></div></li>
       </ul>
+      </div>
+      </div>
     </div>
   </div>
 
