@@ -7,7 +7,7 @@ struct MarkdownDocumentTests {
     private func plain(_ inlines: [MarkdownDocument.Inline]) -> String {
         inlines.map {
             switch $0 {
-            case .text(let text, _), .link(let text, _): text
+            case .text(let text, _), .link(let text, _, _): text
             case .lineBreak: "\n"
             }
         }.joined()
@@ -66,6 +66,20 @@ struct MarkdownDocumentTests {
         #expect(MarkdownDocument(markdown: "> q").blocks == [Block(kind: .paragraph, inlines: [.text("q", [])], quoteDepth: 1)])
         #expect(MarkdownDocument(markdown: "[x](https://example.com)").blocks.first?.inlines == [.link("x", url: "https://example.com")])
         #expect(MarkdownDocument(markdown: "a\n\n---\n\nb").blocks.map(\.kind) == [.paragraph, .rule, .paragraph])
+    }
+
+    /// Foundation drops a style inside the brackets.
+    @Test func linksKeepTheStyleAroundThem() {
+        #expect(MarkdownDocument(markdown: "**[x](https://example.com)**").blocks.first?.inlines == [.link("x", url: "https://example.com", style: .strong)])
+    }
+
+    @Test func columnsSayHowTheyAreAligned() {
+        #expect(MarkdownDocument(markdown: "| a | b | c |\n|:--|:-:|--:|\n| 1 | 2 | 3 |").blocks.first?.alignments == [.left, .center, .right])
+        #expect(MarkdownDocument(markdown: "a").blocks.first?.alignments == [])
+    }
+
+    @Test func codeKnowsTheListItIsIn() {
+        #expect(MarkdownDocument(markdown: "1. a\n\n   ```ts\n   b\n   ```\n\n```\nc\n```").blocks.map(\.listDepth) == [0, 1, 0])
     }
 
     @Test func keepsVietnamese() {

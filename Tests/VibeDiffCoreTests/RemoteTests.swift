@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Testing
+import VibeDiffTestSupport
 @testable import VibeDiffCore
 
 struct RemoteTests {
@@ -18,6 +19,19 @@ struct RemoteTests {
         let challenge = await login.challenge(at: now)
         let signature = try key.signature(for: RemoteLogin.text(challenge, host: host)).rawRepresentation
         return await login.logIn(device: id, challenge: challenge, signature: signature, pin: pin, host: host, at: now)
+    }
+
+    @Test func aPictureIsKeptForADay() throws {
+        let folder = try TemporaryFolder(), pictures = RemotePictures(folder: folder.url.appending(path: "p"))
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1])
+        let name = try #require(try pictures.keep(png)), path = try #require(pictures.path(of: name))
+        #expect(try Data(contentsOf: URL(filePath: path)) == png && path.hasSuffix(".png"))
+        #expect(try pictures.keep(Data("<svg>".utf8)) == nil)
+        #expect(try pictures.keep(png + Data(count: 4 << 20)) == nil)
+        #expect(pictures.path(of: "../\(name)") == nil && pictures.path(of: "\(UUID().uuidString).png") == nil)
+        let next = try #require(try pictures.keep(Data([0xFF, 0xD8, 0xFF, 0]), at: .now + 90_000))
+        #expect(pictures.path(of: name) == nil && pictures.path(of: next)?.hasSuffix(".jpg") == true)
+        #expect(RemotePictures.marks(in: "a[Image#1]b[Image#12][Image]") == ["[Image#1]", "[Image#12]"])
     }
 
     @Test func aPhoneIsPairedOnlyWithTheCodeAndTheUsersWord() async throws {

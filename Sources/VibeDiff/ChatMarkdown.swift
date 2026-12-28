@@ -130,7 +130,7 @@ nonisolated enum ChatMarkdown {
                 }
                 text.append(NSAttributedString(string: string, attributes: attributes))
                 if style.contains(.code), !string.isEmpty { text.addAttribute(.kern, value: ChatLayoutFragment.codeMargin, range: (text.string as NSString).rangeOfComposedCharacterSequence(at: text.length - 1)) }
-            case .link(let string, let address):
+            case .link(let string, let address, _):
                 var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
                 if let url = URL(string: address), case .web(let web)? = ChatLink(url) {
                     attributes[.link] = web

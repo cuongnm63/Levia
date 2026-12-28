@@ -11,7 +11,8 @@ public struct MarkdownDocument: Equatable, Sendable {
         public static let code = Style(rawValue: 8)
     }
 
-    public enum Inline: Equatable, Sendable { case text(String, Style), link(String, url: String), lineBreak }
+    public enum Inline: Equatable, Sendable { case text(String, Style), link(String, url: String, style: Style = []), lineBreak }
+    public enum Alignment: String, Equatable, Sendable { case left, center, right }
 
     public enum Kind: Equatable, Sendable {
         /// `marker` is "•" or "3."; empty for a later paragraph of the same item.
@@ -23,6 +24,10 @@ public struct MarkdownDocument: Equatable, Sendable {
         public let kind: Kind
         public let inlines: [Inline]
         public let quoteDepth: Int
+        /// Of a table, by column.
+        public var alignments: [Alignment] = []
+        /// How many list items hold a block that is no item itself.
+        public var listDepth = 0
     }
 
     public let blocks: [Block]
@@ -272,6 +277,7 @@ private struct Builder {
 
     private struct Table {
         var columns: Int
+        var alignments: [MarkdownDocument.Alignment]
         var header: [[Inline]] = []
         var rows: [[[Inline]]] = []
         var rowIdentity: Int?
@@ -294,7 +300,13 @@ private struct Builder {
             key = next
             components = parts
             if let tableIdentity, case .table(let columns) = parts.first(where: { $0.identity == tableIdentity })?.kind {
-                table = Table(columns: columns.count)
+                table = Table(columns: columns.count, alignments: columns.map {
+                    switch $0.alignment {
+                    case .center: .center
+                    case .right: .right
+                    default: .left
+                    }
+                })
             }
         }
         if case .codeBlock = parts.first?.kind {
@@ -317,12 +329,12 @@ private struct Builder {
     private static func inline(_ text: String, inline: InlinePresentationIntent, link: URL?) -> Inline {
         if inline.contains(.lineBreak) { return .lineBreak }
         if inline.contains(.softBreak) { return .text(" ", []) }
-        if let link { return .link(text, url: link.absoluteString) }
         var style: MarkdownDocument.Style = []
         if inline.contains(.emphasized) { style.insert(.emphasis) }
         if inline.contains(.stronglyEmphasized) { style.insert(.strong) }
         if inline.contains(.strikethrough) { style.insert(.strikethrough) }
         if inline.contains(.code) { style.insert(.code) }
+        if let link { return .link(text, url: link.absoluteString, style: style) }
         return .text(text, style)
     }
 
@@ -369,11 +381,12 @@ private struct Builder {
             components = []
         }
         let quoteDepth = components.filter { $0.kind == .blockQuote }.count
+        let listDepth = components.count { if case .listItem = $0.kind { true } else { false } }
         if let table {
             let columns = max(table.columns, table.header.count)
             func filled(_ cells: [[Inline]]) -> [[Inline]] { cells + Array(repeating: [], count: max(0, columns - cells.count)) }
             blocks.append(MarkdownDocument.Block(kind: .table(header: filled(table.header), rows: table.rows.map(filled)),
-                                                 inlines: [], quoteDepth: quoteDepth))
+                                                 inlines: [], quoteDepth: quoteDepth, alignments: table.alignments, listDepth: listDepth))
             return
         }
         guard let innermost = components.first?.kind else {
@@ -389,7 +402,8 @@ private struct Builder {
         case .thematicBreak: kind = .rule
         default: kind = listKind() ?? .paragraph
         }
-        blocks.append(MarkdownDocument.Block(kind: kind, inlines: kind == .rule ? [] : inlines, quoteDepth: quoteDepth))
+        let isItem = if case .listItem = kind { true } else { false }
+        blocks.append(MarkdownDocument.Block(kind: kind, inlines: kind == .rule ? [] : inlines, quoteDepth: quoteDepth, listDepth: isItem ? 0 : listDepth))
     }
 
     /// The nearest list item, its depth among list items, and the marker of its list; nil outside a list.

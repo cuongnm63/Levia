@@ -171,7 +171,8 @@ public struct ChatConversation: Sendable {
         if let command = inside("bash-input") { return [.you("! " + command, images: 0)] }
         if !answer.isEmpty || !problem.isEmpty { return answer + problem }
         if ["<task-notification>", "<local-command", "<bash-"].contains(where: given.hasPrefix) { return [] }
-        let text = given.replacing(/<(system-reminder|ide_[a-z_]+)>[\s\S]*?<\/\1>/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let own = given.replacing(/<(system-reminder|ide_[a-z_]+)>[\s\S]*?<\/\1>/, with: "")
+        let text = (images > 0 ? own.replacing(#/ ?\[Image #\d+\]/#, with: "") : own).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty && images == 0 ? [] : [.you(text, images: images)]
     }
 
@@ -325,7 +326,7 @@ public struct ChatConversation: Sendable {
             .array(all.map { piece in
                 switch piece {
                 case .text(let text, let style): style.isEmpty ? .string(text) : .array([.string(text), .number(Double(style.rawValue))])
-                case .link(let text, let url): .array([.string(text), .number(0), .string(url)])
+                case .link(let text, let url, let style): .array([.string(text), .number(Double(style.rawValue)), .string(url)])
                 case .lineBreak: .string("\n")
                 }
             })
@@ -335,13 +336,49 @@ public struct ChatConversation: Sendable {
             switch block.kind {
             case .paragraph: value = ["is": .string("p"), "text": inline(block.inlines)]
             case .heading(let level): value = ["is": .string("h"), "level": .number(Double(level)), "text": inline(block.inlines)]
-            case .listItem(let depth, let marker): value = ["is": .string("li"), "depth": .number(Double(depth)), "marker": .string(marker), "text": inline(block.inlines)]
-            case .code(_, let text): value = ["is": .string("code"), "text": .string(text)]
+            case .listItem(let depth, let marker):
+                var inlines = block.inlines
+                value = ["is": .string("li"), "depth": .number(Double(depth)), "marker": .string(marker)]
+                if !marker.isEmpty, case .text(let text, let style)? = inlines.first, let box = text.prefixMatch(of: #/\[([ xX])\] /#) {
+                    value["task"] = .bool(box.1 != " ")
+                    let rest = String(text[box.range.upperBound...])
+                    inlines.replaceSubrange(0..<1, with: rest.isEmpty ? [] : [.text(rest, style)])
+                }
+                value["text"] = inline(inlines)
+            case .code(let hint, let text):
+                value = ["is": .string("code"), "text": .array(colored(text, hint: hint ?? ""))]
+                if let language = hint?.split(whereSeparator: \.isWhitespace).first { value["language"] = .string(String(language)) }
             case .table(let header, let rows): value = ["is": .string("table"), "header": .array(header.map(inline)), "rows": .array(rows.map { .array($0.map(inline)) })]
             case .rule: value = ["is": .string("rule")]
             }
+            if !block.alignments.isEmpty { value["align"] = .array(block.alignments.map { .string($0.rawValue) }) }
+            if block.listDepth > 0 { value["in"] = .number(Double(block.listDepth)) }
             if block.quoteDepth > 0 { value["quote"] = .number(Double(block.quoteDepth)) }
             return .object(value)
         }
+    }
+
+    /// Code cut where its color changes: a text alone, or with the kind of the word.
+    private static func colored(_ code: String, hint: String) -> [JSONValue] {
+        let lines = TextLines(code), all = 0..<lines.count
+        guard let found = Language(markdownHint: hint).flatMap({ SyntaxTree(lines, language: $0) })?.spans(in: all)
+            ?? LineColors.Kind(markdownHint: hint).flatMap({ LineColors(lines, kind: $0) })?.spans(in: all) else { return [.string(code)] }
+        let text = Array(code.utf16)
+        var kinds = [UInt8](repeating: 0, count: text.count), start = 0
+        for (index, line) in text.split(separator: 0x0A, omittingEmptySubsequences: false).enumerated() where index < found.count {
+            for span in found[index] where !span.kind.isPlain {
+                for place in span.utf16Range.clamped(to: 0..<line.count) { kinds[start + place] = span.kind.rawValue }
+            }
+            start += line.count + 1
+        }
+        var pieces: [JSONValue] = []
+        start = 0
+        while start < text.count {
+            let end = kinds[start...].firstIndex { $0 != kinds[start] } ?? text.count
+            let part = JSONValue.string(String(decoding: text[start..<end], as: UTF16.self))
+            pieces.append(kinds[start] == 0 ? part : .array([part, .number(Double(kinds[start]))]))
+            start = end
+        }
+        return pieces
     }
 }

@@ -49,6 +49,28 @@ struct ChatConversationTests {
         #expect(other && conversation.page().isEmpty)
     }
 
+    @Test func codeIsColoredByItsLanguage() {
+        let ts = ChatConversation.blocks("```ts\nconst a = 1 // \u{1F600} b\nlet c\n```").first
+        #expect(ts?["language"]?.stringValue == "ts")
+        guard case .array(let pieces)? = ts?["text"] else { Issue.record("no pieces"); return }
+        #expect(pieces.first == .array([.string("const"), .number(Double(TokenKind.keyword.rawValue))]))
+        let whole = pieces.compactMap { piece -> String? in if case .array(let parts) = piece { parts.first?.stringValue } else { piece.stringValue } }.joined()
+        #expect(whole == "const a = 1 // \u{1F600} b\nlet c")
+        let shell = ChatConversation.blocks("```bash\n# x\n```").first
+        #expect(shell?["text"] == .array([.array([.string("# x"), .number(Double(TokenKind.comment.rawValue))])]))
+        let other = ChatConversation.blocks("```\nplain\n```").first
+        #expect(other?["text"] == .array([.string("plain")]) && other?["language"] == nil)
+    }
+
+    @Test func tasksLinksAndColumnsKeepTheirLook() {
+        let tasks = ChatConversation.blocks("- [x] done\n- [ ] **open**\n- [y] none")
+        #expect(tasks.map { $0["task"] } == [.bool(true), .bool(false), nil])
+        #expect(tasks[0]["text"] == .array([.string("done")]) && tasks[2]["text"] == .array([.string("[y] none")]))
+        #expect(ChatConversation.blocks("**[x](https://example.com)**").first?["text"] == .array([.array([.string("x"), .number(2), .string("https://example.com")])]))
+        #expect(ChatConversation.blocks("| a | b |\n|---|--:|\n| 1 | 2 |").first?["align"] == .array([.string("left"), .string("right")]))
+        #expect(ChatConversation.blocks("- a\n\n  ```\n  b\n  ```").last?["in"] == .number(1))
+    }
+
     @Test func callsMadeAtOnceStayTogether() throws {
         var lines = TranscriptLines()
         lines.add("user", "Go", uuid: "u")
@@ -96,6 +118,12 @@ struct ChatConversationTests {
         lines.add("user", "Aside", parent: "4", extra: ["isSidechain": true])
         lines.add("user", "Hidden", uuid: "5", parent: "4", extra: ["isMeta": true])
         #expect(try texts(page(lines)) == ["One", "First", "Three"])
+    }
+
+    @Test func theMarksOfPicturesAreLeftOut() {
+        #expect(ChatConversation.typed("Look here [Image #1] [Image #2]", images: 2) == [.you("Look here", images: 2)])
+        #expect(ChatConversation.typed("[Image #1]", images: 1) == [.you("", images: 1)])
+        #expect(ChatConversation.typed("What is [Image #1]?", images: 0) == [.you("What is [Image #1]?", images: 0)])
     }
 
     @Test func whatClaudeCodePutsAroundATextIsLeftOut() {

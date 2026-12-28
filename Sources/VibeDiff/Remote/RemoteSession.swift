@@ -22,6 +22,7 @@ final class RemoteSession {
     /// What the user was asked about.
     private var plan: PushPlan?
     private var isSending = false
+    private let pictures = RemotePictures()
     /// What Claude Code asks in the shown chat, with a number that an answer has to name.
     private var question: (value: ChatQuestion, number: Int)?
     private var questions = 0
@@ -138,7 +139,24 @@ final class RemoteSession {
         case "answer":
             try answerQuestion(message)
             return .null
-        case "send": return .bool(try await submit(message["text"]?.stringValue ?? ""))
+        case "send":
+            let names: [JSONValue] = if case .array(let list)? = message["pictures"] { list } else { [] }
+            let paths = try names.map { name in
+                guard let path = pictures.path(of: name.stringValue ?? "") else { throw Problem(text: "A picture is not on the Mac any more. Add it again.") }
+                return path
+            }
+            return .bool(try await submit(message["text"]?.stringValue ?? "", pictures: paths))
+        case "picture":
+            guard let data = Data(base64Encoded: message["data"]?.stringValue ?? ""), let name = try pictures.keep(data) else { throw Problem(text: "This picture could not be read.") }
+            return .string(name)
+        case "sendNow":
+            guard !isSending, tab is ClaudeTab, let view = Self.terminal(of: tab) else { throw Problem(text: "It was closed on the Mac.") }
+            let rows = Self.rows(view)
+            guard ChatQuestion(rows: rows) == nil, ChatPanel(rows: rows) == nil else { throw Problem(text: "Answer the question of Claude Code first.") }
+            quietLooks = 0
+            // Claude Code's `chat:sendNow` in the keys that every terminal can send.
+            view.send(txt: "\u{18}\u{13}")
+            return .null
         default:
             if ["run", "stop"].contains(action), !hub.allowsTerminals { throw Problem(text: "Terminals and scripts are turned off in VibeDiff on the Mac.") }
             guard let answer = try await parts?.work(action, message) else { throw Problem(text: project == nil ? "This project is not open on the Mac any more." : "This page is older than VibeDiff. Load it again.") }
@@ -543,12 +561,14 @@ final class RemoteSession {
     }
 
     /// Return follows only when the terminal shows the text: a question of Claude Code would take it for a yes.
-    private func submit(_ given: String) async throws -> Bool {
+    private func submit(_ given: String, pictures: [String]) async throws -> Bool {
         guard !isSending, let view = Self.terminal(of: tab) else { throw Problem(text: "It was closed on the Mac.") }
         var text = Self.withoutControls(given)
         // With a space after it Return takes the command itself, and not another one from the list that opens there.
         if tab is ClaudeTab, text.wholeMatch(of: /\/\S+/) != nil { text += " " }
-        guard text.contains(where: { !$0.isWhitespace }) else { return false }
+        let hasText = text.contains { !$0.isWhitespace }
+        guard hasText || !pictures.isEmpty else { return false }
+        guard pictures.isEmpty || tab is ClaudeTab else { throw Problem(text: "Only a chat takes pictures.") }
         isSending = true
         defer { isSending = false }
         quietLooks = 0
@@ -558,7 +578,7 @@ final class RemoteSession {
         }
         if let asked = ChatQuestion(rows: Self.rows(view)) {
             // Its keys would answer it.
-            guard let free = asked.free, free.number < 10 else { return false }
+            guard pictures.isEmpty, let free = asked.free, free.number < 10 else { return false }
             view.send(txt: String(free.number))
             try await Task.sleep(for: .milliseconds(250))
         }
@@ -567,17 +587,41 @@ final class RemoteSession {
         let last = text.filter { !$0.isWhitespace }.suffix(8), before = Self.screen(view), pasted = "[Pastedtext"
         let counts = (before.ranges(of: last).count, before.ranges(of: pasted).count)
         // A command is typed as a person would, or Claude Code may take it for a pasted text.
-        let isBracketed = view.terminalInputStateSnapshot()?.bracketedPasteMode == true && !(text.hasPrefix("/") && !text.contains("\n"))
+        let takesPaste = view.terminalInputStateSnapshot()?.bracketedPasteMode == true, isBracketed = takesPaste && !(text.hasPrefix("/") && !text.contains("\n"))
+        guard hasText else {
+            guard takesPaste, try await add(pictures, to: view) else { return false }
+            view.send(txt: "\r")
+            return true
+        }
+        guard pictures.isEmpty || takesPaste else { return false }
         view.send(txt: isBracketed ? "\u{1B}[200~" + text + "\u{1B}[201~" : text.replacing("\n", with: " "))
         for _ in 0..<25 {
             try await Task.sleep(for: .milliseconds(50))
             let now = Self.screen(view)
             guard now.ranges(of: last).count > counts.0 || now.ranges(of: pasted).count > counts.1 else { continue }
             try await Task.sleep(for: .milliseconds(80))
+            guard try await add(pictures, to: view) else { return false }
             view.send(txt: "\r")
             return true
         }
         return false
+    }
+
+    /// Each as its path, which Claude Code replaces with a mark once it has read the file.
+    private func add(_ pictures: [String], to view: ProjectTerminalView) async throws -> Bool {
+        for path in pictures {
+            let before = RemotePictures.marks(in: Self.screen(view))
+            view.send(txt: "\u{1B}[200~" + path + "\u{1B}[201~")
+            var isTaken = false
+            for _ in 0..<100 where !isTaken {
+                try await Task.sleep(for: .milliseconds(50))
+                let now = RemotePictures.marks(in: Self.screen(view))
+                isTaken = now.count > before.count || !Set(now).isSubset(of: before)
+            }
+            guard isTaken else { throw Problem(text: "Claude Code did not take the picture. Look at its terminal with +.") }
+        }
+        if !pictures.isEmpty { try await Task.sleep(for: .milliseconds(80)) }
+        return true
     }
 
     private static func withoutControls(_ text: String) -> String {

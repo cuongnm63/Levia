@@ -751,6 +751,9 @@ function showMode() {
   $("question").hidden = !isTalk || !asked
   $("stop").hidden = !isTalk || !isBusy
   $("panel").hidden = !isTalk || !panel
+  $("send-now").hidden = !isBusy || !!asked || !!panel || !sent.some(one => !one.outcome)
+  $("picture").hidden = !isTalk || !!asked || !!panel
+  showPictures()
   showCommands()
   $("text").placeholder = !isChat ? "Type a command" : isTalk && panel ? "Type in this menu" : !isTalk || !asked ? "Message Claude" : asked.isFree ? "Answer in your own words" : "Answer the question first"
 }
@@ -963,8 +966,9 @@ function talk(next) {
 }
 
 function showSent() {
+  $("send-now").hidden = !isBusy || !!asked || !!panel || !sent.some(one => !one.outcome)
   $("pending").replaceChildren(...sent.flatMap(one => {
-    const row = message({ kind: "you", text: one.text })
+    const row = message({ kind: "you", text: one.text, images: one.images })
     row.classList.toggle("done", !!one.outcome)
     return one.outcome ? [row, message({ kind: "note", text: one.outcome })] : [row]
   }))
@@ -995,7 +999,7 @@ $("stop").onclick = () => tell({ do: "key", text: "\x1b" })
 function message(item) {
   const row = make("div", item.kind)
   if (item.kind === "you") {
-    row.append(make("p", "", item.text || " "))
+    row.append(make("p", "", item.text || (item.images ? "" : " ")))
     if (item.images) row.firstChild.append(make("small", "", item.images === 1 ? "1 picture" : `${item.images} pictures`))
   } else if (item.kind === "note") {
     row.classList.toggle("bad", !!item.isProblem)
@@ -1036,35 +1040,76 @@ function inline(pieces) {
   return pieces.map(one => {
     if (typeof one === "string") return one
     const [text, style, address] = one
+    const styled = styles.filter(([bit]) => style & bit).reverse().reduce((inner, [, tag]) => { const outer = make(tag); outer.append(inner); return outer }, text)
     if (address) {
-      if (!/^(https?|mailto):/i.test(address)) return text
-      const link = make("a", "", text)
+      if (!/^(https?|mailto):/i.test(address)) return styled
+      const link = make("a")
+      link.append(styled)
       link.href = address
       link.target = "_blank"
       link.rel = "noopener noreferrer"
       return link
     }
-    return styles.filter(([bit]) => style & bit).reverse().reduce((inner, [, tag]) => { const outer = make(tag); outer.append(inner); return outer }, text)
+    return styled
   })
+}
+
+function codeBlock({ text, language = "" }) {
+  const box = make("div", "block"), bar = make("div", "bar"), copy = make("button", "bare", "Copy"), pre = make("pre")
+  const whole = text.map(run => typeof run === "string" ? run : run[0]).join("")
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(whole) } catch { return note("The browser did not allow copying") }
+    copy.textContent = "Copied"
+    setTimeout(() => copy.textContent = "Copy", 1500)
+  }
+  bar.append(make("span", "", language), copy)
+  pre.append(/^(diff|patch)$/i.test(language) ? changesOf(whole) : codeOf(text))
+  box.append(bar, pre)
+  return box
+}
+
+function changesOf(text) {
+  const code = make("code")
+  text.split("\n").forEach((line, index) => code.append(index ? "\n" : "", make("span", { "+": "plus", "-": "minus", "@": "t4" }[line[0]] ?? "", line)))
+  return code
 }
 
 function block(one) {
   let element
-  if (one.is === "code") { element = make("pre"); element.append(make("code", "", one.text.replace(/\n$/, ""))) }
+  if (one.is === "code") element = codeBlock(one)
   else if (one.is === "rule") element = make("hr")
   else if (one.is === "table") {
     element = make("div", "table")
-    const table = make("table"), line = (cells, tag) => { const row = make("tr"); row.append(...cells.map(cell => { const box = make(tag); box.append(...inline(cell)); return box })); return row }
+    const table = make("table"), line = (cells, tag) => { const row = make("tr"); row.append(...cells.map((cell, index) => { const box = make(tag, one.align?.[index]); box.append(...inline(cell)); return box })); return row }
     table.append(line(one.header, "th"), ...one.rows.map(cells => line(cells, "td")))
     element.append(table)
   } else {
     element = make(one.is === "h" ? "h3" : "p", one.is === "li" ? `item in${Math.min(4, one.depth)}` : "")
-    if (one.is === "li") element.append(make("span", "", one.marker))
+    if (one.is === "h") {
+      element.classList.add(`h${one.level}`)
+      element.setAttribute("aria-level", one.level)
+    }
+    if (one.is === "li") {
+      const marker = make("span", "", "task" in one ? "" : one.marker)
+      if ("task" in one) {
+        const box = make("i", `task ${one.task ? "on" : ""}`)
+        box.setAttribute("role", "img")
+        box.setAttribute("aria-label", one.task ? "Done" : "Not done")
+        marker.append(box)
+      }
+      element.append(marker)
+    }
     const text = make("span")
     text.append(...inline(one.text))
     element.append(text)
   }
+  if (one.in) element.classList.add(`inside${Math.min(4, one.in)}`)
   if (one.quote) element.classList.add("quote")
+  for (let depth = 1; depth < Math.min(4, one.quote ?? 0); depth++) {
+    const outer = make("div", "quote")
+    outer.append(element)
+    element = outer
+  }
   return element
 }
 
@@ -1284,12 +1329,101 @@ async function seeOutcome(one, chat) {
   } catch {}
 }
 
+// Pictures go to the Mac when they are added, so that sending does not wait for them
+
+const picturesOf = new Map(), longestSide = 1568, largestPicture = 2_000_000
+
+function showPictures() {
+  const box = $("pictures"), all = picturesOf.get(tab) ?? []
+  box.hidden = $("picture").hidden || !all.length
+  if (box.shown === all && box.children.length === all.length) return
+  box.shown = all
+  box.replaceChildren(...all.map(one => {
+    const button = make("button", one.name ? "" : "coming"), picture = make("img")
+    button.type = "button"
+    button.setAttribute("aria-label", "Remove the picture")
+    picture.alt = ""
+    picture.src = one.look
+    one.button = button
+    button.append(picture, make("span", "", "×"))
+    button.onclick = () => setPictures(one.chat, picturesOf.get(one.chat).filter(other => other !== one))
+    return button
+  }))
+}
+
+function setPictures(chat, all) {
+  picturesOf.set(chat, all)
+  showPictures()
+}
+
+/// As small as Claude looks at it anyway, and in a format that it takes.
+async function shrink(file) {
+  const picture = await createImageBitmap(file), scale = Math.min(1, longestSide / Math.max(picture.width, picture.height)), canvas = make("canvas")
+  canvas.width = Math.max(1, Math.round(picture.width * scale))
+  canvas.height = Math.max(1, Math.round(picture.height * scale))
+  const pen = canvas.getContext("2d"), draw = () => pen.drawImage(picture, 0, 0, canvas.width, canvas.height)
+  draw()
+  const blob = (type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality))
+  let small = await blob("image/png")
+  if (!small || small.size > largestPicture) {
+    pen.fillStyle = "#fff"
+    pen.fillRect(0, 0, canvas.width, canvas.height)
+    draw()
+    small = await blob("image/jpeg", .85)
+  }
+  picture.close()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(small)
+  })
+}
+
+async function addPictures(files) {
+  const chat = tab
+  for (const file of files) {
+    let look
+    try { look = await shrink(file) } catch { note("This picture could not be read"); continue }
+    const one = { chat, look }
+    one.coming = ask("picture", { data: look.slice(look.indexOf(",") + 1) }).then(name => { one.name = name; one.button?.classList.remove("coming") })
+    one.coming.catch(error => { note(error.message); setPictures(chat, (picturesOf.get(chat) ?? []).filter(other => other !== one)) })
+    setPictures(chat, [...picturesOf.get(chat) ?? [], one])
+  }
+}
+
+async function pastePicture() {
+  try {
+    const files = []
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(one => one.startsWith("image/"))
+      if (type) files.push(await item.getType(type))
+    }
+    if (files.length) addPictures(files); else note("There is no picture to paste")
+  } catch { note("The browser did not allow pasting") }
+}
+
+$("picker").onchange = () => { addPictures([...$("picker").files]); $("picker").value = "" }
+$("picture").onclick = () => {
+  const pick = () => $("picker").click()
+  if (navigator.clipboard?.read) choose([["Paste picture", pastePicture], ["Choose pictures", pick]]); else pick()
+}
+$("text").addEventListener("paste", event => {
+  const files = [...event.clipboardData.files].filter(file => file.type.startsWith("image/"))
+  if (!files.length || $("picture").hidden) return
+  event.preventDefault()
+  addPictures(files)
+})
+
+$("send-now").onclick = () => attempt(ask("sendNow"))
+
 let isSending = false
 $("composer").onsubmit = async event => {
   event.preventDefault()
   const field = $("text"), text = field.value, to = tab
   if (isSending || !to) return
-  if (!text.trim()) return
+  const pictures = isChat && !isRaw && !asked && !panel ? picturesOf.get(to) ?? [] : []
+  if (!text.trim() && !pictures.length) return
   if (isChat && !isRaw && panel) {
     tell({ do: "key", text })
     field.value = ""
@@ -1298,12 +1432,15 @@ $("composer").onsubmit = async event => {
   isSending = true
   isAtEnd = isTalkAtEnd = true
   try {
-    if (await ask("send", { text })) {
+    await Promise.all(pictures.map(one => one.coming))
+    if (tab !== to) { isSending = false; return }
+    if (await ask("send", { text, pictures: pictures.map(one => one.name) })) {
+      if (pictures.length) setPictures(to, (picturesOf.get(to) ?? []).filter(one => !pictures.includes(one)))
       if (tab === to && field.value === text) { field.value = ""; showCommands() }
       drafts.delete(to)
       grow()
       if (isChat && !isRaw && tab === to) {
-        const one = { text }
+        const one = { text, images: pictures.length }
         if (!items.slice(-3).some(item => item.kind === "you" && plain(item.text) === plain(text))) sent.push(one)
         showSent()
         toLatest()
