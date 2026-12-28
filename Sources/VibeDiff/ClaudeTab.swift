@@ -151,7 +151,11 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         let page = ChatStartView(found) { [weak self] id in self?.choose(id.map { .resume($0) } ?? .new) }
         startPage = page
         host.isHidden = true
-        (host.superview as? NSStackView)?.insertArrangedSubview(page, at: 0)
+        if let stack = host.superview as? NSStackView {
+            stack.insertArrangedSubview(page, at: 0)
+            // The empty label in the list would pull the page together: the stack's own alignment is weaker.
+            page.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
         if hadFocus { focus() }
         onChange?()
     }
