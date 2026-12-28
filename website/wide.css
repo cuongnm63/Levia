@@ -46,15 +46,6 @@ h3.say::before { color: var(--faint); }
 /* Its lower edge stays above the opened change */
 .pocket { --pw: calc(var(--ww) * 0.215); left: calc(100vw - var(--pr) - var(--x) - var(--pw)); right: auto; top: calc(var(--ww) * 0.28 - var(--pw) * 2.105); width: var(--pw); }
 .window::before { inset: -70px -40px -40px -60px; opacity: 0.5; }
-.window .change { background: #26282d; color: #dfe1e5; box-shadow: 0 0 0 0.07em #50535e, 0 0.5em 1.6em rgba(0, 0, 0, 0.6); }
-.window .change .head { background: #33353b; }
-.window .change .head span { color: var(--soft); }
-.window .change .head svg { stroke: var(--soft); }
-.window .change .was { background: #472a32; }
-.window .change .now { background: #1f3d2c; }
-.window .change s { color: var(--red); box-shadow: none; }
-.window .change .now s { color: var(--green); }
-.window .change .k { color: #cf8e6d; } .window .change .f { color: #56a8f5; } .window .change .p { color: #c77dbb; } .window .change .n { color: #2aacb8; }
 
 /* Accounts at the left, the memory lower at the right */
 .duo section { margin-top: 0; }

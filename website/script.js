@@ -175,10 +175,6 @@
   pick.classList.add("instant"); choose(0); count35.textContent = 0;
   requestAnimationFrame(() => pick.classList.remove("instant"));
 
-  const dark = new Image();
-  dark.src = "media/window-dark.webp"; dark.alt = "";
-  $(".stage").prepend(dark);
-
   const watch = new IntersectionObserver((entries) => entries.forEach((entry) => {
     const el = entry.target;
     if (entry.isIntersecting) {
