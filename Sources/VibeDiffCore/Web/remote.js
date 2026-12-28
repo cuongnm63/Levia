@@ -803,14 +803,12 @@ function resetTime(seconds) {
   return date.toLocaleString([], isToday ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", hour: "2-digit", minute: "2-digit" })
 }
 
-/// Without the times when little room is left.
-function usageOf(limits, isShort = false) {
+function usageOf(limits) {
   const box = make("span", "usage")
   for (const limit of limits) {
     const bar = make("i", limitLook(limit))
     bar.style.setProperty("--used", `${limit.percent}%`)
-    box.append(make("em", "", isShort ? limitName(limit).replace(" hours", " h").replace(" days", " d") : limitName(limit)), bar, make("em", "", `${limit.percent}%`))
-    if (limit.resetsAt && !isShort) box.append(make("small", "", `Begins again ${resetTime(limit.resetsAt)}`))
+    box.append(make("em", "", limitName(limit).replace(" hours", " h").replace(" days", " d")), bar, make("em", "", `${limit.percent}%`))
   }
   return box
 }
@@ -824,24 +822,54 @@ function showAccount(one) {
   button.setAttribute("aria-label", `Claude account: ${one.account}. ${limits.map(limit => `${limitName(limit)}: ${limit.percent}% used`).join(", ")}`)
 }
 
-$("account").onclick = async () => {
-  const chat = tab, menu = $("menu")
-  let mark = null
-  const show = (all, isLast) => {
-    choose([["Claude account"], ...all.map(one => {
-      const detail = document.createDocumentFragment()
-      detail.append(make("span", "", one.login || (isLast ? "Not known" : "Asking who is logged in…")))
-      if (one.usage.length) detail.append(usageOf(one.usage))
-      return [one.isCurrent ? `✓ ${one.name}` : one.name, () => changeAccount(chat, one), detail]
-    }), ...isLast ? [] : [["Asking how much is used…"]]])
-    mark = menu.querySelector("ul").firstChild
+// The accounts, and the question before another one is used
+
+const sheet = $("accounts")
+const showSheet = (title, note, end, ...parts) => {
+  $("accounts-end").textContent = end
+  sheet.querySelector("strong").textContent = title
+  sheet.querySelector("header span").textContent = note
+  sheet.querySelector(".scroll").replaceChildren(...parts)
+  if (!sheet.open) sheet.showModal()
+}
+sheet.onclick = event => { if (event.target === sheet) sheet.close() }
+$("accounts-end").onclick = () => sheet.close()
+let sheetNumber = 0
+
+/// The name of a limit, how much of it is used, and when it begins again.
+function meter(limit) {
+  const box = make("span", `meter ${limitLook(limit)}`), top = make("span"), bar = make("i")
+  top.append(make("span", "", limitName(limit)), make("b", "", `${limit.percent}%`))
+  bar.style.setProperty("--used", `${limit.percent}%`)
+  box.append(top, bar)
+  if (limit.resetsAt) box.append(make("small", "", `Resets ${resetTime(limit.resetsAt)}`))
+  return box
+}
+
+function accountCard(chat, one, isLast) {
+  const card = make(one.isCurrent ? "div" : "button", `account ${one.isCurrent ? "current" : ""}`), who = make("span", "who"), about = make("span")
+  about.append(make("strong", "", one.name), make("span", "", one.login || (isLast ? "Login not known" : "Asking who is logged in…")))
+  who.append(make("i", "letter", [...one.name][0]?.toUpperCase()), about, make("em", "", one.isCurrent ? "In use" : "Switch"))
+  card.append(who)
+  if (one.usage.length) {
+    const meters = make("span", "meters")
+    meters.append(...one.usage.map(meter))
+    card.append(meters)
   }
+  if (!one.isCurrent) card.onclick = () => changeAccount(chat, one)
+  return card
+}
+
+$("account").onclick = async () => {
+  const chat = tab, number = ++sheetNumber
+  const show = (all, isLast) => showSheet("Claude accounts", isLast ? "For this chat" : "Asking how much is used…", "Done", ...all.toSorted((a, b) => b.isCurrent - a.isCurrent).map(one => accountCard(chat, one, isLast)))
   try {
     show(await ask("accounts", { tab: chat }))
     for (const asks of ["login", "usage"]) {
       const all = await ask("accounts", { tab: chat, asks })
-      // Another menu may be there by now.
-      if (!menu.open || menu.querySelector("ul").firstChild !== mark) return
+      while (isPressing) await new Promise(resolve => setTimeout(resolve, 100))
+      // Closed, or at the question by now.
+      if (!sheet.open || number !== sheetNumber) return
       show(all, asks === "usage")
     }
   } catch (error) { note(error.message) }
@@ -849,13 +877,24 @@ $("account").onclick = async () => {
 
 /// Asks what becomes of the conversation, as the Mac does.
 async function changeAccount(chat, one) {
-  if (one.isCurrent) return
   $("note").classList.remove("on")
-  const use = handsOver => () => attempt(ask("useAccount", { tab: chat, account: one.id, handsOver }).then(id => { if (side === "chats") select(id) }))
+  const number = ++sheetNumber
+  const way = (picture, title, detail, handsOver, look = "") => {
+    const button = make("button", `way ${look}`), what = make("span")
+    what.append(make("strong", "", title), make("span", "", detail))
+    button.append(icon(picture), what)
+    button.onclick = () => {
+      sheet.close()
+      attempt(ask("useAccount", { tab: chat, account: one.id, handsOver }).then(id => { if (side === "chats") select(id) }))
+    }
+    return button
+  }
   try {
     const { title, text, handOver } = await ask("accountChange", { tab: chat, account: one.id })
-    if (!handOver) { if (await question(title, text, "Switch")) use(false)(); return }
-    choose([[title], ["Continue this conversation", use(true), handOver], ["New chat", use(false), `This one stays open with its account. ${text}`], ["Cancel", () => {}]])
+    if (!sheet.open || number !== sheetNumber) return
+    showSheet(title, one.login, "Cancel", ...(handOver
+      ? [way("chat", "Continue this conversation", handOver, true, "first"), way("plus", "New chat", `This one stays open with its account. ${text}`, false)]
+      : [way("check", "Switch", text, false, "first")]))
   } catch (error) { note(error.message) }
 }
 

@@ -991,7 +991,7 @@ function paintUsage(all) {
   box.replaceChildren(make("p", "group", "Plan usage"), ...all.map(one => {
     const row = make("div", "plan"), who = make("div")
     who.append(make("strong", "", one.name), make("span", "", one.login))
-    row.append(who, usageOf(one.usage.filter(limit => !limit.scope), true))
+    row.append(who, usageOf(one.usage.filter(limit => !limit.scope)))
     return row
   }))
 }
