@@ -85,8 +85,6 @@ final class ShortcutsWindowController: NSWindowController {
     @objc private func resetAll(_ sender: Any?) { Shortcuts.shared.resetAll() }
 }
 
-private final class FlippedView: NSView { override var isFlipped: Bool { true } }
-
 /// The name of an action, its shortcut, and an arrow back to the usual one once it is another.
 final class ShortcutRow: NSStackView {
     private let entry: Shortcuts.Entry

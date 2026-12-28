@@ -1,7 +1,7 @@
 import AppKit
 import VibeDiffCore
 
-/// One issue: what it is about, its facts beside it, and what was said, with a box for a comment below.
+/// One issue: what it is about, its facts beside it with the branch for it at their end, and what was said, with a box for a comment below.
 final class IssueViewController: NSViewController {
     let number: String
     /// What the list knows, until the rest is there.
@@ -13,6 +13,7 @@ final class IssueViewController: NSViewController {
 
     let stateBar = NSStackView()
     let branchButton = PillButton("Create Branch\u{2026}"), claudeButton = PillButton("Send to Claude")
+    private(set) lazy var branchStep = NextStep(branchButton)
     private let titleField = TextBlock(NSAttributedString())
     private let author = NSStackView()
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
@@ -22,7 +23,6 @@ final class IssueViewController: NSViewController {
     let parts = NSStackView()
     let body = NSStackView(), activity = NSStackView()
     let composer: ReplyBox
-    private let scroll = NSScrollView()
 
     /// The name of the current branch has its number.
     var isOnBranch: () -> Bool = { false }
@@ -54,6 +54,7 @@ final class IssueViewController: NSViewController {
             button.target = self
             button.action = action
         }
+        branchButton.fill = Theme.fill
         claudeButton.linkSymbol = "bubble.left"
         claudeButton.toolTip = "Put this issue in the input of the open chat"
         let top = NSStackView(views: [Self.outdented(parentBox), titleField, author, messageLabel]), bottom = NSStackView(views: [body, Self.outdented(parts), activity])
@@ -67,13 +68,9 @@ final class IssueViewController: NSViewController {
         body.spacing = 12
         activity.spacing = 12
         parts.spacing = 0
-        let layout = OverviewLayout(top: top, side: facts, bottom: bottom)
+        let layout = OverviewLayout(top: top, side: facts, action: branchStep, bottom: bottom)
         facts.isColumn = layout.isWide == true
         layout.onChange = { [facts] in facts.isColumn = $0 }
-        scroll.documentView = layout
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
 
         composer.canResolve = false
         composer.textView.placeholder = "Leave a comment\u{2026}"
@@ -86,25 +83,22 @@ final class IssueViewController: NSViewController {
         box.cornerRadius = 8
         composer.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(composer)
-        for view in [stateBar, line, scroll, bottomLine, box] as [NSView] {
+        for view in [stateBar, line, layout, bottomLine, box] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(view)
         }
-        layout.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             stateBar.topAnchor.constraint(equalTo: root.topAnchor), stateBar.heightAnchor.constraint(equalToConstant: SidebarListController.headerHeight - 1),
             stateBar.leadingAnchor.constraint(equalTo: root.leadingAnchor), stateBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             line.topAnchor.constraint(equalTo: stateBar.bottomAnchor), line.heightAnchor.constraint(equalToConstant: 1),
             line.leadingAnchor.constraint(equalTo: root.leadingAnchor), line.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: line.bottomAnchor), scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            bottomLine.topAnchor.constraint(equalTo: scroll.bottomAnchor), bottomLine.heightAnchor.constraint(equalToConstant: 1),
+            layout.topAnchor.constraint(equalTo: line.bottomAnchor), layout.leadingAnchor.constraint(equalTo: root.leadingAnchor), layout.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            bottomLine.topAnchor.constraint(equalTo: layout.bottomAnchor), bottomLine.heightAnchor.constraint(equalToConstant: 1),
             bottomLine.leadingAnchor.constraint(equalTo: root.leadingAnchor), bottomLine.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             box.topAnchor.constraint(equalTo: bottomLine.bottomAnchor, constant: 13), box.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -14),
             box.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16), box.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
             composer.topAnchor.constraint(equalTo: box.topAnchor), composer.bottomAnchor.constraint(equalTo: box.bottomAnchor),
             composer.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12), composer.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -8),
-            layout.topAnchor.constraint(equalTo: scroll.contentView.topAnchor), layout.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
-            layout.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
         ])
         view = root
         update()
@@ -195,9 +189,7 @@ final class IssueViewController: NSViewController {
         branchButton.title = state.isOnBranch ? "On Its Branch" : "Create Branch\u{2026}"
         branchButton.toolTip = shown.map { state.isOnBranch ? "The current branch is for this issue" : "Start \($0.branch)" }
         claudeButton.isEnabled = state.details != nil
-        for view in views + [more, branchButton, claudeButton] { stateBar.addArrangedSubview(view) }
-        // Without room for all, this one goes first; the menu has it too.
-        stateBar.setVisibilityPriority(NSStackView.VisibilityPriority(200), for: branchButton)
+        for view in views + [more, claudeButton] { stateBar.addArrangedSubview(view) }
     }
 
     private func showAuthor(_ details: LinearDetails) {
@@ -216,16 +208,16 @@ final class IssueViewController: NSViewController {
     private func showFacts() {
         guard let details else { return }
         let issue = details.issue
-        let state = SideRow(image: IssueLook.icon(issue.state), text: PullRequestLook.text(isChanging ? "Changing\u{2026}" : issue.state.name), trailing: isChanging ? nil : ReviewLook.symbol("chevron.down", .tertiaryLabelColor, size: 9, weight: .semibold),
+        let state = SideRow(image: IssueLook.icon(issue.state), text: PullRequestLook.text(isChanging ? "Changing\u{2026}" : issue.state.name), trailing: isChanging ? nil : ReviewLook.symbol("chevron.down", .secondaryLabelColor, size: 9, weight: .semibold),
                             toolTip: "Change the state", onClick: isChanging ? nil : { [weak self] in self?.showStates() })
         stateRow = state
-        var rows = [state, SideRow(image: IssueLook.priority(issue.priority), text: PullRequestLook.text(issue.priorityName, color: issue.priority == 0 ? .secondaryLabelColor : .labelColor))]
-        rows.append(details.assignee.map { SideRow(image: Avatar.image($0, size: 18), text: PullRequestLook.text($0), toolTip: "It is assigned to them") }
-            ?? SideRow(image: ReviewLook.symbol("person.crop.circle.dashed", .secondaryLabelColor, size: 14), text: PullRequestLook.text("Nobody", color: .secondaryLabelColor)))
+        let priority = SideRow(image: IssueLook.priority(issue.priority), text: PullRequestLook.text(issue.priorityName, color: issue.priority == 0 ? .secondaryLabelColor : .labelColor))
+        let assignee = details.assignee.map { SideRow(image: Avatar.image($0, size: 18), text: PullRequestLook.text($0), toolTip: "It is assigned to them") }
+            ?? SideRow(image: ReviewLook.symbol("person.crop.circle.dashed", .secondaryLabelColor, size: 14), text: PullRequestLook.text("Nobody", color: .secondaryLabelColor))
         func plain(_ symbol: String, _ text: String, _ toolTip: String) -> SideRow { SideRow(image: ReviewLook.symbol(symbol, .secondaryLabelColor, size: 12), text: PullRequestLook.text(text), toolTip: toolTip) }
-        if let due = details.due { rows.append(plain("calendar", "Due \(IssueLook.day(due))", "")) }
-        if let estimate = details.estimate { rows.append(plain("triangle", estimate.formatted(), "Estimate")) }
-        var shown = [PullRequestLook.fact("Status", rows)]
+        var shown = [PullRequestLook.fact("Status", [state]), PullRequestLook.fact("Priority", [priority]), PullRequestLook.fact("Assigned to", [assignee])]
+        if let due = details.due { shown.append(PullRequestLook.fact("Due", [plain("calendar", IssueLook.day(due), "")])) }
+        if let estimate = details.estimate { shown.append(PullRequestLook.fact("Estimate", [plain("triangle", estimate.formatted(), "")])) }
         if !issue.labels.isEmpty { shown.append(PullRequestLook.fact("Labels", issue.labels.map { SideRow(image: IssueLook.dot($0), text: PullRequestLook.text($0.name)) })) }
         shown.append(PullRequestLook.fact(issue.project == nil ? "Team" : "Project", [plain(issue.project == nil ? "person.2" : "square.stack.3d.up", issue.project?.name ?? details.team, "")]))
         if !details.links.isEmpty {

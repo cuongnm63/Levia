@@ -221,7 +221,7 @@ struct ReviewTests {
         defer { window.fixture.tearDown() }
         await window.openPull()
         let review = try #require(window.review)
-        #expect(!review.mergeButton.isEnabled && review.mergeButton.title == "Merge" && review.mergeButton.arrowMenu == nil && texts(review.facts).contains("Conflicts with main"))
+        #expect(!review.mergeButton.isEnabled && review.mergeButton.title == "Merge" && review.mergeButton.arrowMenu == nil && review.mergeStep.reason == "Conflicts with main")
         // Who may not merge has no button.
         try gh.answerDetails(FakeGitHub.details(FakeGitHub.pull(12, "Coupons")), repository: FakeGitHub.merging(permission: "READ"))
         #expect(await waitUntil { review.mergeButton.isHidden })
@@ -405,7 +405,7 @@ struct ReviewTests {
         defer { window.fixture.tearDown() }
         await window.openPull()
         let review = try #require(window.review)
-        #expect(texts(review.facts).contains("Add, Ask more people"))
+        #expect(texts(review.facts).contains("Ask someone, Ask more people"))
         review.pickReviewers()
         let picker = try #require(review.picker?.contentViewController as? ReviewerPicker)
         // Not the author, and not who is asked already.

@@ -2,7 +2,7 @@ import AppKit
 import VibeDiffCore
 
 /// One pull request, laid out as reviews are in Linear: its name at the top, and two pages. Overview has what it is about, who reviews it,
-/// its files and what was said, with the answer below; Diff has the files beside the code.
+/// its files and what was said, with the answer below and merging at the end of the facts; Diff has the files beside the code.
 /// It is drawn again part by part, so that a new comment moves nothing above it.
 final class PullRequestViewController: NSViewController {
     enum Page { case overview, diff }
@@ -28,6 +28,7 @@ final class PullRequestViewController: NSViewController {
     let reviewButton = PillButton("Review"), claudeButton = PillButton("Send to Claude")
     /// What the repository does usually, with what else it allows behind the arrow.
     let mergeButton = PillButton("Merge")
+    private(set) lazy var mergeStep = NextStep(mergeButton)
     private let modeSlot = NSStackView()
     let titleField = TextBlock(NSAttributedString())
     let author = NSStackView()
@@ -38,7 +39,6 @@ final class PullRequestViewController: NSViewController {
     let activity = NSStackView()
     let composer = ReviewComposer()
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
-    private let scroll = NSScrollView()
     private let overview = NSView(), diffArea = NSView()
     private let diffMessage = NSTextField(labelWithString: "")
 
@@ -99,11 +99,11 @@ final class PullRequestViewController: NSViewController {
 
         let space = NSView()
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        let pages = NSStackView(views: [overviewButton, diffButton, space, stateBar, modeSlot, reviewButton, mergeButton, claudeButton])
+        let pages = NSStackView(views: [overviewButton, diffButton, space, stateBar, modeSlot, reviewButton, claudeButton])
         pages.spacing = 8
         pages.setCustomSpacing(24, after: overviewButton)
-        // Without room for all, these go first; the menu has merging too.
-        for (index, view) in [mergeButton, reviewButton, claudeButton].enumerated() {
+        // Without room for all, these go first.
+        for (index, view) in [reviewButton, claudeButton].enumerated() {
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
             pages.setVisibilityPriority(NSStackView.VisibilityPriority(100 + 100 * Float(index)), for: view)
         }
@@ -124,14 +124,12 @@ final class PullRequestViewController: NSViewController {
         }
         top.spacing = 10
         bottom.spacing = 30
-        side.spacing = 26
-        let layout = OverviewLayout(top: top, side: side, bottom: bottom)
-        facts.isColumn = layout.isWide == true
-        layout.onChange = { [facts] in facts.isColumn = $0 }
-        scroll.documentView = layout
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
+        let layout = OverviewLayout(top: top, side: side, action: mergeStep, bottom: bottom)
+        layout.onChange = { [facts, side] isWide in
+            facts.isColumn = isWide
+            side.spacing = isWide ? FlowView.columnGap : 26
+        }
+        layout.onChange(layout.isWide == true)
         composer.onSend = { [weak self] answer in
             guard let self, let details, !composer.isSending else { return }
             onSend(answer, composer.text, details)
@@ -146,9 +144,8 @@ final class PullRequestViewController: NSViewController {
             }
         }
         add([pages, line, content], to: root)
-        add([scroll, composer], to: overview)
+        add([layout, composer], to: overview)
         add([diffMessage], to: diffArea)
-        layout.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             line.topAnchor.constraint(equalTo: pages.bottomAnchor),
             line.leadingAnchor.constraint(equalTo: root.leadingAnchor),
@@ -165,16 +162,13 @@ final class PullRequestViewController: NSViewController {
             newCard.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -24),
             overview.widthAnchor.constraint(equalTo: content.widthAnchor),
             diffArea.widthAnchor.constraint(equalTo: content.widthAnchor),
-            scroll.topAnchor.constraint(equalTo: overview.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: overview.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: overview.trailingAnchor),
-            composer.topAnchor.constraint(equalTo: scroll.bottomAnchor),
+            layout.topAnchor.constraint(equalTo: overview.topAnchor),
+            layout.leadingAnchor.constraint(equalTo: overview.leadingAnchor),
+            layout.trailingAnchor.constraint(equalTo: overview.trailingAnchor),
+            composer.topAnchor.constraint(equalTo: layout.bottomAnchor),
             composer.bottomAnchor.constraint(equalTo: overview.bottomAnchor),
             composer.leadingAnchor.constraint(equalTo: overview.leadingAnchor),
             composer.trailingAnchor.constraint(equalTo: overview.trailingAnchor),
-            layout.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
-            layout.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
-            layout.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
             diffMessage.centerXAnchor.constraint(equalTo: diffArea.centerXAnchor),
             diffMessage.centerYAnchor.constraint(equalTo: diffArea.centerYAnchor),
         ])
@@ -317,6 +311,7 @@ final class PullRequestViewController: NSViewController {
     private func showMerge() {
         let options = details?.merging
         mergeButton.isHidden = options == nil
+        mergeStep.reason = isMerging ? nil : options?.blocker
         guard let options else { return }
         mergeButton.title = isMerging ? "Merging\u{2026}" : options.methods[0].title
         mergeButton.isEnabled = !isMerging && options.blocker == nil
@@ -351,7 +346,7 @@ final class PullRequestViewController: NSViewController {
         for view in views + [more] { stateBar.addArrangedSubview(view) }
     }
 
-    /// Who wants which branch where.
+    /// Who wants it, and how much changes.
     private func showAuthor(_ details: PullRequestDetails?) {
         author.arrangedSubviews.forEach { $0.removeFromSuperview() }
         guard let shown else { return }
@@ -360,10 +355,9 @@ final class PullRequestViewController: NSViewController {
         name.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(490), for: .horizontal)
         var views: [NSView] = [NSImageView(image: Avatar.image(shown.author, size: 18)), name]
         if let details {
-            let branches = PullRequestLook.line(PullRequestLook.code("\(details.headBranch) into \(details.baseBranch) \(id.label)"))
-            branches.toolTip = "Into \(details.baseBranch), from \(details.headBranch)\n\(id.repository) \(id.label)"
-            branches.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            views += [branches, PullRequestLook.line(PullRequestLook.counts(details.additions, details.deletions))]
+            let number = PullRequestLook.line(PullRequestLook.text(" " + id.label, color: .secondaryLabelColor))
+            number.toolTip = "\(id.repository) \(id.label)"
+            views += [number, PullRequestLook.line(PullRequestLook.counts(details.additions, details.deletions))]
         }
         let space = NSView()
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
@@ -421,10 +415,8 @@ final class PullRequestViewController: NSViewController {
     private func showFacts(_ details: PullRequestDetails) {
         let status = details.summary.state == .merged ? details.summary.mergedBy.map { "Merged by \($0)" } ?? "Merged" : details.summary.stateName
         var state = [SideRow(image: ReviewLook.icon(details.summary.state, size: 15), text: PullRequestLook.text(status))]
-        // A draft says so already.
-        if let blocker = details.merging?.blocker, details.summary.state != .draft {
-            state.append(SideRow(image: ReviewLook.symbol("exclamationmark.circle", ReviewLook.running, size: 13), text: PullRequestLook.text(blocker, color: .secondaryLabelColor), toolTip: "Cannot be merged: \(blocker)"))
-        }
+        state.append(SideRow(image: ReviewLook.symbol("arrow.triangle.branch", .secondaryLabelColor, size: 12), text: PullRequestLook.code(details.headBranch, color: .labelColor), toolTip: "From \(details.headBranch)"))
+        state.append(SideRow(image: ReviewLook.symbol("arrow.turn.down.right", .secondaryLabelColor, size: 11), text: PullRequestLook.code("into \(details.baseBranch)")))
         var shown = [PullRequestLook.fact("Status", state)]
         if let issue = issue(details.headBranch) {
             shown.append(PullRequestLook.fact("Issue", [SideRow(image: IssueLook.icon(issue.state, size: 14), text: PullRequestLook.text("\(issue.number)  \(issue.title)"), toolTip: "Show the issue") { [weak self] in self?.onIssue(issue.number) }]))
@@ -441,12 +433,12 @@ final class PullRequestViewController: NSViewController {
                 default: "reviewed"
                 }
                 let image = reviewer.isTeam ? ReviewLook.symbol("person.2.fill", .secondaryLabelColor, size: 11) : Avatar.image(reviewer.name, size: 18)
-                return SideRow(image: image, text: PullRequestLook.text(reviewer.name), trailing: PullRequestLook.symbol(reviewer.state), toolTip: meaning)
+                return SideRow(image: image, text: PullRequestLook.text(reviewer.name), trailing: PullRequestLook.symbol(reviewer.state), note: reviewer.state == nil ? "waiting" : "", toolTip: meaning)
             }
             let hidden = details.reviewers.dropFirst(limit)
             if !hidden.isEmpty { rows.append(SideRow(image: nil, text: PullRequestLook.text("\(hidden.count) more", color: .secondaryLabelColor), toolTip: hidden.map(\.name).joined(separator: ", "))) }
             if canAsk {
-                let add = SideRow(image: ReviewLook.symbol("plus", .secondaryLabelColor, size: 11), text: PullRequestLook.text("Add", color: .secondaryLabelColor), toolTip: "Ask more people") { [weak self] in self?.pickReviewers() }
+                let add = SideRow(image: ReviewLook.symbol("plus", .secondaryLabelColor, size: 11), text: PullRequestLook.text("Ask someone", color: .secondaryLabelColor), toolTip: "Ask more people") { [weak self] in self?.pickReviewers() }
                 rows.append(add)
                 addRow = add
             }
@@ -456,19 +448,20 @@ final class PullRequestViewController: NSViewController {
         facts.show(shown)
     }
 
-    /// How they are together, and by name those that did not pass.
+    /// Each by its name; of many, how they are together and those that did not pass.
     private func checkRows(_ checks: [PullRequestCheck]) -> [NSView] {
+        func named(_ check: PullRequestCheck) -> SideRow {
+            let (symbol, color) = PullRequestLook.symbol(check.state), url = check.url
+            return SideRow(image: ReviewLook.symbol(symbol, color, size: 13), text: PullRequestLook.text(check.name), toolTip: url == nil ? "" : "Open it", onClick: url.map { url in { Self.open(url) } })
+        }
         let all = PullRequestLook.checks(checks), limit = 5
+        guard checks.count > limit else { return checks.map(named) }
         var row: SideRow?
         row = SideRow(image: ReviewLook.symbol(all.symbol, all.color, size: 13), text: PullRequestLook.text(all.text), trailing: PullRequestLook.bar(checks), toolTip: "Show the checks") { [weak self, weak row] in
             if let row { self?.checkMenu(checks).popUp(positioning: nil, at: NSPoint(x: 0, y: row.isFlipped ? row.bounds.maxY + 4 : -4), in: row) }
         }
         let open = [CheckState.failed, .running].flatMap { state in checks.filter { $0.state == state } }
-        return [row!] + open.prefix(limit).map { check in
-            let (symbol, color) = PullRequestLook.symbol(check.state), url = check.url
-            return SideRow(image: ReviewLook.symbol(symbol, color, size: 13), text: PullRequestLook.text(check.name, color: .secondaryLabelColor), toolTip: url == nil ? "" : "Open it",
-                           onClick: url.map { url in { Self.open(url) } })
-        }
+        return [row!] + open.prefix(limit).map(named)
     }
 
     private(set) var picker: NSPopover?

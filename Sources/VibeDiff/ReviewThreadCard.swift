@@ -304,7 +304,7 @@ final class ThreadCard: NSView {
             button.target = self
             button.action = action
         }
-        claude.contentTintColor = Theme.commentMark
+        claude.contentTintColor = Theme.accent
         open.isHidden = thread.isOutdated
         let mark = ReviewLook.symbol(thread.isResolved ? "checkmark.bubble" : "bubble.left", .secondaryLabelColor, size: 13)
         for view in [mark.map { NSImageView(image: $0) }, label, thread.isResolved ? TagView("Resolved") : nil, thread.isOutdated ? TagView("Outdated", color: ReviewLook.running) : nil,

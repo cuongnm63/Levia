@@ -7,6 +7,7 @@ final class FlowView: NSView {
     private(set) var items: [NSView] = []
     private var places: [(x: NSLayoutConstraint, y: NSLayoutConstraint, width: NSLayoutConstraint)] = []
     private var sizes: [NSSize] = []
+    static let columnGap: CGFloat = 16
     /// Each view in a row of its own.
     var isColumn = false { didSet { if isColumn != oldValue { place() } } }
     private var height: CGFloat = 0
@@ -50,7 +51,7 @@ final class FlowView: NSView {
             if bounds.width > 0 { size.width = isColumn ? bounds.width : min(size.width, bounds.width) }
             if x > 0, isColumn || x + size.width > bounds.width {
                 x = 0
-                y += row + gap.height
+                y += row + (isColumn ? Self.columnGap : gap.height)
                 row = 0
             }
             (place.x.constant, place.y.constant, place.width.constant) = (x, y, size.width)
@@ -81,14 +82,14 @@ final class SideRow: NSView {
     private let onClick: (() -> Void)?
     private var isHovered = false { didSet { needsDisplay = true } }
 
-    init(image: NSImage?, text: NSAttributedString, trailing: NSImage? = nil, toolTip: String = "", onClick: (() -> Void)? = nil) {
+    init(image: NSImage?, text: NSAttributedString, trailing: NSImage? = nil, note: String = "", toolTip: String = "", onClick: (() -> Void)? = nil) {
         self.onClick = onClick
         super.init(frame: .zero)
         let label = NSTextField(labelWithAttributedString: text)
         label.lineBreakMode = .byTruncatingTail
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let picture = NSImageView(image: image ?? NSImage())
-        let stack = NSStackView(views: [picture, label, trailing.map { NSImageView(image: $0) }].compactMap(\.self))
+        let stack = NSStackView(views: [picture, label, note.isEmpty ? nil : PullRequestLook.line(PullRequestLook.text(note, color: .tertiaryLabelColor)), trailing.map { NSImageView(image: $0) }].compactMap(\.self))
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
         label.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
@@ -249,55 +250,74 @@ final class SendCircle: QuietButton {
     }
 }
 
-/// What it is about at the left and its facts at the right; where that leaves no room, the facts are in the middle.
+/// What it is about at the left, and beside it a column with its facts and at its end what comes next, which stay while the text scrolls.
+/// Where that leaves no room, both are below the title.
 final class OverviewLayout: NSView {
-    private static let sideWidth: CGFloat = 260, gap: CGFloat = 48, margin: CGFloat = 32, widest: CGFloat = 1080
-    private static let wideFrom: CGFloat = 800
+    private static let railWidth: CGFloat = 236, margin: CGFloat = 28, widest: CGFloat = 820
+    private static let wideFrom: CGFloat = 720
     /// So much further to the left the rows at the side begin than what they show.
     static let rowInset: CGFloat = 6
-    /// As wide as what it is about.
-    let main: NSView
+    private let side: NSView, action: NSView
+    private let scroll = OverviewLayout.scrollView(), railScroll = OverviewLayout.scrollView()
+    private let rail = NSView(), facts = FlippedView(), middle = NSView()
     private var wide: [NSLayoutConstraint] = [], narrow: [NSLayoutConstraint] = []
     private(set) var isWide: Bool?
     var onChange: (_ isWide: Bool) -> Void = { _ in }
 
-    init(top: NSView, side: NSView, bottom: NSView) {
-        main = top
+    init(top: NSView, side: NSView, action: NSView, bottom: NSView) {
+        (self.side, self.action) = (side, action)
         super.init(frame: .zero)
-        let area = NSLayoutGuide()
-        addLayoutGuide(area)
-        for view in [top, side, bottom] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
+        clipsToBounds = true
+        let page = FlippedView(), area = NSLayoutGuide(), line = HairlineView()
+        page.addLayoutGuide(area)
+        func add(_ views: [NSView], to outer: NSView) {
+            for view in views {
+                view.translatesAutoresizingMaskIntoConstraints = false
+                outer.addSubview(view)
+            }
         }
-        let full = area.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * Self.margin)
+        add([top, middle, bottom], to: page)
+        add([scroll, rail], to: self)
+        add([line, railScroll], to: rail)
+        scroll.documentView = page
+        railScroll.documentView = facts
+        for view in [page, facts, side, action] { view.translatesAutoresizingMaskIntoConstraints = false }
+        let full = area.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -2 * Self.margin)
         // Below the holding priority of the panes beside it (260), which it would push together.
         full.priority = NSLayoutConstraint.Priority(255)
         NSLayoutConstraint.activate([
-            full, area.centerXAnchor.constraint(equalTo: centerXAnchor), area.widthAnchor.constraint(lessThanOrEqualToConstant: Self.widest),
-            top.topAnchor.constraint(equalTo: topAnchor, constant: 28), top.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            bottom.leadingAnchor.constraint(equalTo: area.leadingAnchor), side.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            bottom.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -28), side.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -28),
+            scroll.topAnchor.constraint(equalTo: topAnchor), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: rail.leadingAnchor),
+            rail.topAnchor.constraint(equalTo: topAnchor), rail.bottomAnchor.constraint(equalTo: bottomAnchor), rail.widthAnchor.constraint(equalToConstant: Self.railWidth),
+            line.topAnchor.constraint(equalTo: rail.topAnchor), line.bottomAnchor.constraint(equalTo: rail.bottomAnchor),
+            line.leadingAnchor.constraint(equalTo: rail.leadingAnchor), line.widthAnchor.constraint(equalToConstant: 1),
+            railScroll.topAnchor.constraint(equalTo: rail.topAnchor),
+            railScroll.leadingAnchor.constraint(equalTo: line.trailingAnchor), railScroll.trailingAnchor.constraint(equalTo: rail.trailingAnchor),
+            page.topAnchor.constraint(equalTo: scroll.contentView.topAnchor), page.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            page.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            facts.topAnchor.constraint(equalTo: railScroll.contentView.topAnchor), facts.leadingAnchor.constraint(equalTo: railScroll.contentView.leadingAnchor),
+            facts.widthAnchor.constraint(equalTo: railScroll.contentView.widthAnchor),
+            full, area.centerXAnchor.constraint(equalTo: page.centerXAnchor), area.widthAnchor.constraint(lessThanOrEqualToConstant: Self.widest),
+            top.topAnchor.constraint(equalTo: page.topAnchor, constant: 24), bottom.topAnchor.constraint(equalTo: middle.bottomAnchor, constant: 26),
+            bottom.bottomAnchor.constraint(equalTo: page.bottomAnchor, constant: -28),
         ])
-        let end = bottomAnchor.constraint(equalTo: topAnchor)
-        end.priority = NSLayoutConstraint.Priority(1)
-        end.isActive = true
-        wide = [
-            side.widthAnchor.constraint(equalToConstant: Self.sideWidth), side.topAnchor.constraint(equalTo: top.topAnchor, constant: 6),
-            top.trailingAnchor.constraint(equalTo: side.leadingAnchor, constant: -Self.gap), bottom.trailingAnchor.constraint(equalTo: top.trailingAnchor),
-            bottom.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 26),
-        ]
-        narrow = [
-            side.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: -Self.rowInset), side.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 20),
-            top.trailingAnchor.constraint(equalTo: area.trailingAnchor), bottom.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            bottom.topAnchor.constraint(equalTo: side.bottomAnchor, constant: 26),
-        ]
+        for view in [top, middle, bottom] {
+            NSLayoutConstraint.activate([view.leadingAnchor.constraint(equalTo: area.leadingAnchor), view.trailingAnchor.constraint(equalTo: area.trailingAnchor)])
+        }
+        wide = [rail.trailingAnchor.constraint(equalTo: trailingAnchor), middle.topAnchor.constraint(equalTo: top.bottomAnchor), middle.heightAnchor.constraint(equalToConstant: 0)]
+        narrow = [rail.leadingAnchor.constraint(equalTo: trailingAnchor), railScroll.bottomAnchor.constraint(equalTo: rail.bottomAnchor), middle.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 20)]
         choose(false)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override var isFlipped: Bool { true }
+    private static func scrollView() -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        return scroll
+    }
 
     override func setFrameSize(_ size: NSSize) {
         super.setFrameSize(size)
@@ -307,10 +327,62 @@ final class OverviewLayout: NSView {
     private func choose(_ new: Bool) {
         guard new != isWide else { return }
         isWide = new
+        rail.isHidden = !new
         NSLayoutConstraint.deactivate(new ? narrow : wide)
-        NSLayoutConstraint.activate(new ? wide : narrow)
+        // Those to the views they were in go with them.
+        for view in [side, action] { view.removeFromSuperview() }
+        if new {
+            facts.addSubview(side)
+            rail.addSubview(action)
+            NSLayoutConstraint.activate(wide + [
+                side.topAnchor.constraint(equalTo: facts.topAnchor, constant: 24), side.bottomAnchor.constraint(equalTo: facts.bottomAnchor, constant: -16),
+                side.leadingAnchor.constraint(equalTo: facts.leadingAnchor, constant: 16 - Self.rowInset), side.trailingAnchor.constraint(equalTo: facts.trailingAnchor, constant: -8),
+                railScroll.bottomAnchor.constraint(equalTo: action.topAnchor, constant: -12),
+                action.leadingAnchor.constraint(equalTo: rail.leadingAnchor, constant: 16), action.trailingAnchor.constraint(equalTo: rail.trailingAnchor, constant: -16),
+                action.bottomAnchor.constraint(equalTo: rail.bottomAnchor, constant: -16),
+            ])
+        } else {
+            for view in [side, action] { middle.addSubview(view) }
+            NSLayoutConstraint.activate(narrow + [
+                side.topAnchor.constraint(equalTo: middle.topAnchor), side.trailingAnchor.constraint(equalTo: middle.trailingAnchor),
+                side.leadingAnchor.constraint(equalTo: middle.leadingAnchor, constant: -Self.rowInset),
+                action.topAnchor.constraint(equalTo: side.bottomAnchor, constant: 18), action.bottomAnchor.constraint(equalTo: middle.bottomAnchor),
+                action.leadingAnchor.constraint(equalTo: middle.leadingAnchor), action.widthAnchor.constraint(equalToConstant: Self.railWidth - 32),
+            ])
+        }
         onChange(new)
     }
+}
+
+/// What comes next, at the end of the facts: why it cannot be done yet, and the button.
+final class NextStep: NSStackView {
+    private let note = TextBlock(NSAttributedString())
+
+    init(_ button: PillButton) {
+        super.init(frame: .zero)
+        orientation = .vertical
+        alignment = .leading
+        spacing = 10
+        detachesHiddenViews = true
+        button.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        button.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        show([note, button])
+        note.isHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    var reason: String? {
+        didSet {
+            note.attributedStringValue = PullRequestLook.text(reason ?? "", color: .secondaryLabelColor)
+            note.isHidden = reason == nil
+        }
+    }
+}
+
+final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }
 
 /// Text that breaks at the width it gets.
@@ -420,7 +492,7 @@ enum PullRequestLook {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 0
-        stack.setCustomSpacing(6, after: caption)
+        stack.setCustomSpacing(3, after: caption)
         for row in rows { row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
         return stack
     }
@@ -430,9 +502,16 @@ enum PullRequestLook {
     static func inset(_ text: NSAttributedString, by inset: CGFloat = OverviewLayout.rowInset) -> NSView {
         let title = NSMutableAttributedString(attributedString: text), style = NSMutableParagraphStyle()
         style.firstLineHeadIndent = inset
+        style.lineBreakMode = .byTruncatingTail
         title.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: title.length))
         let label = NSTextField(labelWithAttributedString: title)
+        // Above a shorter row it would take a second line.
+        label.usesSingleLineMode = true
         label.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
+        // Its own size leaves out the inset.
+        let whole = label.widthAnchor.constraint(greaterThanOrEqualToConstant: ceil(text.size().width) + inset + 6)
+        whole.priority = .defaultHigh
+        whole.isActive = true
         return label
     }
 

@@ -33,7 +33,12 @@ The look of the Mac app after the one of the phone: the same colors, the same pl
 - The message of a commit is always below the list of changes.
 - The changes are one list at first; the tree is a click away, and the choice is kept.
 - The list of scripts stays below the files, and Scripts in the bar at the bottom shows or hides it. (call)
-- In the header of a pull request, the link and the browser are in the menu "…". In a narrow window the merge button goes there first, then Review, then Send to Claude. (call)
+- In the header of a pull request, the link and the browser are in the menu "…". In a narrow window Review goes first, then Send to Claude. (call)
+- A pull request and an issue have two columns, chosen from three drawings: what it is about and what was said in the middle, and at the right, 236 points wide, the facts, which stay while the text scrolls. The other two were a card with what is left to do above the text, which pushes the text down, and the code of all files on one page with the issues as a board, which hides the list.
+- What comes next stands at the end of the facts: Merge, with the reason above it when it cannot be done yet, or Create Branch. The menu "…" has both too, as the Diff page has no facts.
+- The changed files are below the facts: the Diff page has them as well, but one click from the overview was there before. (call)
+- Up to five checks are shown by name; of more, how they are together and those that did not pass. (call)
+- With less than 720 points for the page, facts and button are below the title. (call)
 - The drawing had a magnifier above the pull requests. They have no search, so Refresh stays there. (call)
 
 ## Colors
