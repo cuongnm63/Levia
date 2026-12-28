@@ -128,7 +128,10 @@ $("menu").onclick = event => { if (event.target === $("menu")) $("menu").close()
 
 // Pages
 
-let path = sessionStorage.getItem("path"), project = null
+const openedWith = new URLSearchParams(location.search)
+let path = openedWith.get("at") || sessionStorage.getItem("path"), project = null
+/// The chat of a notification, until its project is there.
+let wantedChat = openedWith.get("chat")
 
 function page(id) {
   for (const name of ["gate", "projects", "project"]) $(name).hidden = name !== id
@@ -271,11 +274,61 @@ $("pin-form").onsubmit = event => {
 const unpair = async () => {
   if (!await question("Unpair this phone?", "It needs a new code from the Mac to come back.", "Unpair")) return
   isWanted = false
+  if (canPush) navigator.serviceWorker.ready.then(worker => worker.pushManager.getSubscription()).then(one => one?.unsubscribe()).catch(() => {})
   try { await fetch("/api/unpair", { method: "POST" }) } catch {}
   await forget("")
 }
 
-$("projects-more").onclick = () => choose([...(installer ? [["Install VibeDiff", install]] : []), ["Unpair this phone", unpair, "Its key is thrown away"]])
+// Notifications while the page is closed
+
+const canPush = "Notification" in window && "PushManager" in window && "serviceWorker" in navigator
+const fromBase64 = text => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), one => one.charCodeAt(0))
+
+async function turnOnPush() {
+  // First of all: Safari only asks right after a tap.
+  if (await Notification.requestPermission() !== "granted") return note("Notifications are not allowed. Allow them for VibeDiff in the settings of this phone.")
+  const key = await ask("pushKey"), worker = await navigator.serviceWorker.ready
+  // It may belong to an earlier key of the Mac.
+  await (await worker.pushManager.getSubscription())?.unsubscribe()
+  const { endpoint, keys } = (await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64(key) })).toJSON()
+  await ask("push", { endpoint, key: keys.p256dh, auth: keys.auth })
+  note("This phone tells you when Claude asks or is done")
+}
+
+async function turnOffPush() {
+  await ask("push", { isOff: true })
+  await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe()
+  note("Notifications are off")
+}
+
+function goToChat({ path: place, chat }) {
+  if (!place || !me || me.isWaiting) return
+  wantedChat = chat
+  if (place !== path) { if (socket) enter(place); else path = place } else if (project) showWantedChat()
+}
+
+function showWantedChat() {
+  const id = wantedChat
+  wantedChat = null
+  if (!id || !project.chats.some(one => one.id === id)) return
+  goTo("chat")
+  setSide("chats")
+  select(id)
+  showTabs()
+  render()
+}
+navigator.serviceWorker?.addEventListener("message", event => goToChat(event.data))
+const tellVisible = () => tell({ do: "visible", is: !document.hidden })
+document.addEventListener("visibilitychange", tellVisible)
+
+$("projects-more").onclick = async () => {
+  let push = []
+  if (canPush) {
+    const isOn = Notification.permission === "granted" && await ask("push").catch(() => false)
+    push = [isOn ? ["Turn off notifications", () => attempt(turnOffPush())] : ["Turn on notifications", () => attempt(turnOnPush()), "When Claude asks or is done, also while this is closed"]]
+  }
+  choose([...push, ...(installer ? [["Install VibeDiff", install]] : []), ["Unpair this phone", unpair, "Its key is thrown away"]])
+}
 let installer = null
 addEventListener("beforeinstallprompt", event => {
   event.preventDefault()
@@ -291,6 +344,7 @@ function start() {
 
 function connected() {
   look.told = null
+  tellVisible()
   if (path) enter(path); else { page("projects"); loadProjects() }
 }
 
@@ -470,6 +524,7 @@ function showProject(next) {
   enable()
   showTabs()
   showDoing()
+  if (wantedChat) showWantedChat()
 }
 
 function badge(name, count) {

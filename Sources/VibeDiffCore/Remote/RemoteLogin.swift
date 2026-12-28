@@ -53,6 +53,8 @@ public struct RemoteDevice: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var seen: Date
     /// The public half of its key, uncompressed; the other half cannot leave the browser.
     let key: Data
+    /// Set when it wants to hear of Claude while its page is closed.
+    public internal(set) var push: PushSubscription?
 }
 
 /// What has to outlive the app; none of it lets anybody in.
@@ -247,6 +249,13 @@ public actor RemoteLogin {
         sessions = [:]
         save(state)
         onEnd(Set(state.devices.map(\.id)))
+    }
+
+    /// What a phone asks for itself; nil for no more messages.
+    public func setPush(_ push: PushSubscription?, of id: String) {
+        guard let index = state.devices.firstIndex(where: { $0.id == id }), state.devices[index].push != push else { return }
+        state.devices[index].push = push
+        save(state)
     }
 
     public func remove(_ id: String) {

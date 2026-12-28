@@ -1,7 +1,7 @@
 import AppKit
 import VibeDiffCore
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var controllers: [String: ProjectWindowController] = [:]
     private let recentMenu = NSMenu(title: "Open Recent")
     private static let recentMenuLength = 10
@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Shortcuts.shared.storage = storage
         NSApp.activate()
         remote.startIfOn()
+        notices.start()
         Task.detached { ChatRecord.clean() }
         // An open event from Finder or `open -a` arrives around launch; wait for it before showing anything else.
         DispatchQueue.main.async { [self] in Task { await openAgain() } }
@@ -84,6 +85,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         remoteWindow = shown
         shown.showWindow(nil)
         shown.window?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Notifications
+
+    private(set) lazy var notices: ChatNotices = {
+        let notices = ChatNotices(storage: storage)
+        notices.windows = { [weak self] in self?.controllers ?? [:] }
+        notices.onNotice = { [weak self] notice, path, name, chat in
+            guard let self else { return }
+            Task { await self.remote.tell(ChatNotices.text(notice), project: name, path: path, chat: chat) }
+        }
+        notices.onOpen = { [weak self] path, chat in self?.showChat(chat, of: path) }
+        return notices
+    }()
+
+    /// The project alone when the chat was closed.
+    func showChat(_ id: String, of path: String) {
+        NSApp.activate()
+        open(URL(fileURLWithPath: path, isDirectory: true))
+        guard let controller = controllers[path], let chat = controller.rightPane.chats.first(where: { RemoteSession.id($0) == id }) else { return }
+        controller.rightPane.show(chat)
+        controller.showSidePane(nil)
+    }
+
+    @objc func toggleNotices(_ sender: Any?) {
+        notices.isOn.toggle()
+        guard notices.isOn else { return }
+        Task {
+            guard await !notices.isAllowed() else { return }
+            let alert = NSAlert()
+            alert.messageText = "Notifications are off for VibeDiff"
+            alert.informativeText = "Allow them in System Settings, under Notifications."
+            alert.addButton(withTitle: "Open System Settings")
+            alert.addButton(withTitle: "Cancel")
+            if alert.runModal() == .alertFirstButtonReturn, let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
+        }
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleNotices(_:)) { item.state = notices.isOn ? .on : .off }
+        return true
     }
 
     // MARK: Tutorial and shortcuts

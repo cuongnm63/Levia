@@ -15,6 +15,26 @@ addEventListener("fetch", event => {
   event.respondWith(answer(event.request, pathname))
 })
 
+// What Claude does while the page is closed. A browser takes the permission back from who shows nothing.
+addEventListener("push", event => {
+  let given = {}
+  try { given = event.data.json() } catch {}
+  const { title = "VibeDiff", body = "Claude needs you", path = "", chat = "" } = given
+  event.waitUntil(registration.showNotification(title, { body, tag: chat, renotify: !!chat, icon: "/remote.png", data: { path, chat } }))
+})
+
+addEventListener("notificationclick", event => {
+  event.notification.close()
+  event.waitUntil(show(event.notification.data ?? {}))
+})
+
+async function show({ path, chat }) {
+  const [page] = await clients.matchAll({ type: "window", includeUncontrolled: true })
+  if (!page) return clients.openWindow(path ? `/?at=${encodeURIComponent(path)}&chat=${encodeURIComponent(chat)}` : "/")
+  page.postMessage({ path, chat })
+  return page.focus()
+}
+
 async function answer(request, path) {
   const cache = await caches.open("shell")
   try {

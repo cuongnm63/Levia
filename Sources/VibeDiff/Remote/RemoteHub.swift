@@ -11,6 +11,7 @@ final class RemoteHub {
     private let tunnelToken: KeychainToken
     let login: RemoteLogin
     let tunnel: RemoteTunnel
+    let push: PushSender
     private var server: WebServer?
     private(set) var webPort: UInt16 = 0
     private var sessions: [ObjectIdentifier: RemoteSession] = [:]
@@ -29,9 +30,10 @@ final class RemoteHub {
     var onRequest: (RemoteLogin.Request) -> Void = { _ in }
 
     init(storage: KeyValueStorage, tunnel: RemoteTunnel = RemoteTunnel(folder: .applicationSupportDirectory.appending(path: "VibeDiff/remote")),
-         tunnelToken: KeychainToken = KeychainToken(name: "VibeDiff Cloudflare Tunnel")) {
+         tunnelToken: KeychainToken = KeychainToken(name: "VibeDiff Cloudflare Tunnel"), push: PushSender = PushSender()) {
         self.storage = storage
         self.tunnelToken = tunnelToken
+        self.push = push
         let state = (storage.read(Self.loginKey) as? Data).flatMap { try? PropertyListDecoder().decode(RemoteLoginState.self, from: $0) } ?? RemoteLoginState()
         hasPIN = state.hasPIN
         let keeper = Keeper(storage)
@@ -207,6 +209,18 @@ final class RemoteHub {
     private func end(_ devices: Set<String>) {
         for session in sessions.values where devices.contains(session.device.id) { session.end() }
         onChange()
+    }
+
+    // MARK: Notifications
+
+    /// To the phones that want them and do not show this chat. The push service only learns when: the rest is encrypted, and names no more than the project.
+    func tell(_ text: String, project: String, path: String, chat: ClaudeTab) async {
+        guard server != nil else { return }
+        let message = JSONValue.object(["title": .string(project), "body": .string(text), "path": .string(path), "chat": .string(RemoteSession.id(chat))])
+        for device in await login.devices() {
+            guard let subscription = device.push, !sessions.values.contains(where: { $0.device.id == device.id && $0.isSeeing(chat) }) else { continue }
+            Task { [push, login] in if await push.send(message, to: subscription) == .gone { await login.setPush(nil, of: device.id) } }
+        }
     }
 
     // MARK: Requests

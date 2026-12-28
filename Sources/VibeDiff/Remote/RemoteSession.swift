@@ -22,6 +22,7 @@ final class RemoteSession {
     /// What the user was asked about.
     private var plan: PushPlan?
     private var isSending = false
+    private var isVisible = true, heard = Date.now
     private let pictures = RemotePictures()
     /// What Claude Code asks in the shown chat, with a number that an answer has to name.
     private var question: (value: ChatQuestion, number: Int)?
@@ -36,9 +37,11 @@ final class RemoteSession {
     func run() async {
         while let data = await socket.receive() {
             guard let message = try? JSONDecoder().decode(JSONValue.self, from: data), let action = message["do"]?.stringValue else { break }
+            heard = .now
             // In the order they were typed; the rest may take its time.
             switch action {
             case "key": key(message)
+            case "visible": isVisible = message["is"] == .bool(true)
             case "size": if let (cols, rows) = size(message) { resize(cols, rows) }
             case "ping":
                 guard await isAllowed() else { return end() }
@@ -48,6 +51,9 @@ final class RemoteSession {
         }
         end()
     }
+
+    /// A phone that was put away says nothing any more, not even that.
+    func isSeeing(_ chat: ClaudeTab) -> Bool { tab === chat && isVisible && Date.now.timeIntervalSince(heard) < 25 }
 
     func end() {
         projectTask?.cancel()
@@ -77,6 +83,14 @@ final class RemoteSession {
         switch action {
         case "projects": return await projects()
         case "usage": return await usage(message)
+        case "push":
+            // Without a key of its own it only asks how things are.
+            if let endpoint = message["endpoint"]?.stringValue {
+                guard let push = PushSubscription(endpoint: endpoint, key: message["key"]?.stringValue ?? "", auth: message["auth"]?.stringValue ?? "") else { throw Problem(text: "This browser uses a push service that VibeDiff does not know.") }
+                await hub.login.setPush(push, of: device.id)
+            } else if message["isOff"] == .bool(true) { await hub.login.setPush(nil, of: device.id) }
+            return .bool(await hub.login.devices().first { $0.id == device.id }?.push != nil)
+        case "pushKey": return .string(try await hub.push.publicKey())
         case "group":
             try hub.setGroup(message["group"]?.stringValue, of: message["path"]?.stringValue ?? "")
             return await projects()
