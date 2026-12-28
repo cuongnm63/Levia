@@ -1,17 +1,23 @@
 import Foundation
 import VibeDiffCore
 
-/// What Claude Code last said about each account: who is logged in. Shared by all windows.
+/// What Claude Code last said about each account: who is logged in, and how much of the plan is used. Shared by all windows.
 final class AccountMonitor {
     static let changed = Notification.Name("VibeDiff.AccountMonitor.changed")
 
     struct Status: Equatable {
         var login: ClaudeLogin?
+        var usage: PlanUsage?
     }
+
+    /// Each answer takes a Claude Code of its own for a moment, and the server limits how often it may be asked.
+    static let pause: Duration = .seconds(300)
 
     /// Asks by itself while chats are used.
     let isAutomatic: Bool
     private var statuses: [String: Status] = [:]
+    private var asked: [String: ContinuousClock.Instant] = [:]
+    private var asking: [String: Task<Void, Never>] = [:]
 
     init(isAutomatic: Bool = false) { self.isAutomatic = isAutomatic }
 
@@ -28,6 +34,20 @@ final class AccountMonitor {
         let login = await launch.using(account).login()
         if let login { set(account) { $0.login = login } }
         return login
+    }
+
+    /// Not again within `pause`, also after no answer.
+    func readUsage(of account: ClaudeAccount?, pause: Duration = AccountMonitor.pause, with launcher: @escaping ClaudeLaunch.Launcher) async {
+        let id = Self.id(account)
+        if let task = asking[id] { return await task.value }
+        guard asked[id].map({ ContinuousClock.now - $0 >= pause }) ?? true else { return }
+        asked[id] = .now
+        let task = Task {
+            if case .success(let launch) = await launcher(.new), let usage = await launch.using(account).usage() { set(account) { $0.usage = usage } }
+            asking[id] = nil
+        }
+        asking[id] = task
+        await task.value
     }
 
     func observe(_ work: @escaping @MainActor @Sendable () -> Void) -> NSObjectProtocol {

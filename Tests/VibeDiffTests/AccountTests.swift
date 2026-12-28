@@ -122,14 +122,13 @@ struct AccountTests {
         try Data("{\"type\":\"mode\"}\n".utf8).write(to: file)
         #expect(controller.chat.conversation == nil && controller.change(of: controller.chat, to: work).handOver == nil)
         try Data("{\"type\":\"user\"}\n".utf8).write(to: file)
-        let old = controller.chat, phone = controller.rightPane.addPhoneChat()
+        let old = controller.chat
         #expect(old.conversation?.path == file.path && controller.change(of: old, to: work).handOver?.contains("Default") == true)
 
         let next = controller.switchAccount(of: old, to: work, handsOver: true)
         #expect(controller.rightPane.chats.count == 1 && controller.chat === next && next.account == work && !old.isRunning)
         #expect(next.session == .copy(of: URL(fileURLWithPath: file.path)) && controller.project.account == work.id)
-        // The original stays, and a chat that has not started just takes the account.
-        #expect(FileManager.default.fileExists(atPath: file.path) && phone.account == work && controller.rightPane.phoneChats.count == 1)
+        #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(await waitUntil { FakeClaude.arguments(in: fakes.url)?.prefix(3) == ["--resume", file.path, "--fork-session"] })
         #expect(FakeClaude.configFolder(in: fakes.url) == work.folder)
     }

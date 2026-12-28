@@ -387,7 +387,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         // Changes never lists files that git does not know.
         model.showsUnversioned = false
         self.accounts = accounts
-        rightPane = RightPaneViewController { given, isForPhone in ClaudeTab(account: given ?? accounts.chosen(for: project), isForPhone: isForPhone, launcher: launcher) }
+        rightPane = RightPaneViewController { given in ClaudeTab(account: given ?? accounts.chosen(for: project), launcher: launcher) }
         searchPanel = SearchPanel { [weak model] text, options, limit in try await model?.search(text, options: options, limit: limit) ?? [] }
         finder = FileFinder { [weak model] in
             guard let model else { throw CancellationError() }

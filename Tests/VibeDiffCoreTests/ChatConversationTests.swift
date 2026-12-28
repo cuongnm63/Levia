@@ -84,6 +84,26 @@ struct ChatConversationTests {
         #expect(ChatConversation.typed("<task-notification>x</task-notification>", images: 0).isEmpty)
     }
 
+    @Test func whatACommandSaidIsShown() throws {
+        var lines = TranscriptLines()
+        lines.add("system", "", uuid: "1", extra: ["subtype": "local_command", "content": "<command-name>/model</command-name><command-args></command-args>"])
+        lines.add("system", "", uuid: "2", parent: "1", extra: ["subtype": "local_command", "content": "<local-command-stdout>Set model</local-command-stdout>"])
+        #expect(try texts(page(lines)) == ["/model", "Set model"])
+        #expect(ChatConversation.typed("<local-command-stdout>(no content)</local-command-stdout>", images: 0).isEmpty)
+        #expect(ChatConversation.typed("<local-command-stderr>No</local-command-stderr>", images: 0) == [.note("No", isProblem: true)])
+    }
+
+    @Test func aMenuOfACommandIsFoundOnTheScreen() throws {
+        let rule = String(repeating: "\u{2500}", count: 40), field = [rule, "❯ ", rule, "  ? for shortcuts"]
+        let panel = try #require(ChatPanel(rows: ["❯ /config", rule, "", "  Settings  Config", " ❯ Theme   Dark", "", "  Esc to cancel", ""]))
+        #expect(panel.rows == ["  Settings  Config", " ❯ Theme   Dark", "", "  Esc to cancel"])
+        #expect(ChatPanel(rows: ["Esc to cancel"] + field) == nil && ChatPanel(rows: ["Loading"]) == nil && ChatPanel(rows: [rule, " esc to interrupt"]) == nil)
+        #expect(ChatPanel.hasField(field) && !ChatPanel.hasField(["❯ /config", rule]))
+        let said = ["❯ /cost", "  ⎿  Total cost: $1", "     Total duration: 2s", ""] + field
+        #expect(ChatPanel.outcome(of: "/cost ", in: said) == "Total cost: $1\nTotal duration: 2s")
+        #expect(ChatPanel.outcome(of: "/usage", in: said) == nil && ChatPanel.outcome(of: "/cost", in: [rule, "❯ /cost", rule]) == nil)
+    }
+
     @Test func anInterruptionEndsTheWork() throws {
         var lines = TranscriptLines()
         lines.add("user", "Go")

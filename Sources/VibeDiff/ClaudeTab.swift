@@ -9,8 +9,6 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     var account: ClaudeAccount?
     private(set) var session: ClaudeLaunch.Session
     private let launcher: ClaudeLaunch.Launcher
-    /// Only on the page of a phone, which gives it its size.
-    let isForPhone: Bool
     /// The chat whose place it took, which a page may still show.
     var predecessor: ObjectIdentifier?
     private(set) var terminalView: LocalProcessTerminalView?
@@ -26,7 +24,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     private var isShutDown = false
     /// What was put in before Claude Code could take it.
     private var waiting: [String] = []
-    private(set) var isReady = false
+    private var isReady = false
     private(set) var isRunning = false
     private(set) var problem: String?
     /// What its hooks say, for the page of a phone.
@@ -34,10 +32,9 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     /// What Claude Code calls the conversation, in the terminal's title.
     private(set) var conversationTitle = ""
 
-    init(account: ClaudeAccount?, session: ClaudeLaunch.Session = .new, isForPhone: Bool = false, launcher: @escaping ClaudeLaunch.Launcher) {
+    init(account: ClaudeAccount?, session: ClaudeLaunch.Session = .new, launcher: @escaping ClaudeLaunch.Launcher) {
         self.account = account
         self.session = session
-        self.isForPhone = isForPhone
         self.launcher = launcher
         super.init(nibName: nil, bundle: nil)
     }
@@ -216,8 +213,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         terminalView?.removeFromSuperview()
         terminalView = nil
         installTerminalView()
-        // The conversation it had goes on. The last one of the folder can be one on the Mac, though.
-        if case .copy = session, conversation == nil {} else { session = isForPhone ? .new : .continueLast }
+        // The conversation it had goes on.
+        if case .copy = session, conversation == nil {} else { session = .continueLast }
         start()
     }
 

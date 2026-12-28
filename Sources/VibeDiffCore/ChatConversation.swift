@@ -98,6 +98,8 @@ public struct ChatConversation: Sendable {
             parts = Self.typed(given["prompt"] as? String ?? blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"), images: blocks.count { $0["type"] as? String == "image" })
         case "system":
             if value["subtype"] as? String == "compact_boundary" { parts = [.note("The conversation was compacted", isProblem: false)] }
+            // What a command said.
+            if value["subtype"] as? String == "local_command", !isHidden, let text = value["content"] as? String { parts = Self.typed(text, images: 0) }
         default: break
         }
         let answer = type == "assistant" ? message?["id"] as? String : nil
@@ -127,14 +129,17 @@ public struct ChatConversation: Sendable {
             guard let open = given.range(of: "<\(name)>"), let close = given.range(of: "</\(name)>", range: open.upperBound..<given.endIndex) else { return nil }
             return given[open.upperBound..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        func said(_ output: String, isProblem: Bool) -> [Part] {
+            let clean = output.replacing(/\u{1B}\[[0-9;]*m/, with: "")
+            return clean.isEmpty || clean == "(no content)" ? [] : [.note(String(clean.prefix(8_000)), isProblem: isProblem)]
+        }
+        let answer = (inside("local-command-stdout") ?? inside("bash-stdout")).map { said($0, isProblem: false) } ?? []
+        let problem = (inside("local-command-stderr") ?? inside("bash-stderr")).map { said($0, isProblem: true) } ?? []
         if let name = inside("command-name") {
-            return [.you([name.hasPrefix("/") ? name : "/" + name, inside("command-args") ?? ""].filter { !$0.isEmpty }.joined(separator: " "), images: 0)]
+            return [.you([name.hasPrefix("/") ? name : "/" + name, inside("command-args") ?? ""].filter { !$0.isEmpty }.joined(separator: " "), images: 0)] + answer + problem
         }
         if let command = inside("bash-input") { return [.you("! " + command, images: 0)] }
-        if let output = inside("local-command-stdout") ?? inside("bash-stdout") {
-            let clean = output.replacing(/\u{1B}\[[0-9;]*m/, with: "")
-            return clean.isEmpty ? [] : [.note(String(clean.prefix(2_000)), isProblem: false)]
-        }
+        if !answer.isEmpty || !problem.isEmpty { return answer + problem }
         if ["<task-notification>", "<local-command", "<bash-"].contains(where: given.hasPrefix) { return [] }
         let text = given.replacing(/<(system-reminder|ide_[a-z_]+)>[\s\S]*?<\/\1>/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty && images == 0 ? [] : [.you(text, images: images)]

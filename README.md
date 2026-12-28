@@ -89,7 +89,9 @@ The connection is encrypted between the phone and the Mac, also where Tailscale 
 
 At the bottom are four tabs. Code has the folders and files, with Find File, which also finds folders, and Find in Files, in the whole project or one folder. An open file or diff has its own search. Changes has what is not committed. Chat has Claude Code. More has pull requests, Linear if the project shows it, scripts, terminals and the git log. The name at the top left changes to another project. The branch at the top right opens the list of branches, to switch, make, merge, rebase, rename or delete one, and to pull, push, fetch and stash. What would lose something for good, such as a forced push, stays on the Mac.
 
-The first tab of Chat is a Claude Code that only the phone has: its real terminal, as wide as the phone, with every slash command, and no tab on the Mac. It goes on working while the phone is away; `/resume` in it finds the conversations of the Mac. The chats of the Mac are beside it, shown as messages with Claude's questions as buttons, and keep the width of their terminal there. When a command such as `/config` opens a menu, their terminal is shown.
+A chat is shown as messages, with Claude's questions as buttons, and leaves the terminal on the Mac as wide as it is. A slash, typed or tapped beside the message field, lists the commands of Claude Code with your own skills, commands and plugins. What a command says is shown among the messages, and a menu such as that of `/config` opens above the field with the keys it needs. For everything else, choose Show Claude Code's Terminal with +.
+
+Beside the tabs is the account of the chat with how much of its plan is used, for 5 hours and for 7 days. A tap lists all accounts with their limits, and when these begin again. The numbers need a Claude subscription, and can be up to 5 minutes old.
 
 A paired phone can do almost as much as somebody at the Mac. Terminals and scripts can be turned off by themselves, but Claude Code can still run what you allow it to.
 

@@ -65,7 +65,7 @@ extension ClaudeLaunch {
         return ClaudeLogin(isLoggedIn: status == 0, email: answer["email"]?.stringValue)
     }
 
-    private func answer(to arguments: [String], in folder: URL, timeout: Duration) async -> (output: Data, status: Int32)? {
+    func answer(to arguments: [String], in folder: URL, timeout: Duration) async -> (output: Data, status: Int32)? {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments

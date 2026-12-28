@@ -140,11 +140,11 @@ extension ProjectWindowController {
         let file = chat.conversation
         project.account = account?.id ?? ProjectStore.defaultAccount
         rightPane.updateAccounts(accounts.all, project: account)
-        guard chat.account?.id != account?.id, (rightPane.chats + rightPane.phoneChats).contains(where: { $0 === chat }) else { return chat }
+        guard chat.account?.id != account?.id, rightPane.chats.contains(where: { $0 === chat }) else { return chat }
         if handsOver, let file { return rightPane.replace(chat, continuing: file) }
         // Nothing was said in it.
         if chat.record != nil, file == nil { return rightPane.replace(chat, continuing: nil) }
-        return chat.isForPhone ? rightPane.addPhoneChat() : rightPane.addChat(continuingLast: false)
+        return rightPane.addChat(continuingLast: false)
     }
 
     /// Opens a terminal with Claude Code's own login, which continues in the browser.

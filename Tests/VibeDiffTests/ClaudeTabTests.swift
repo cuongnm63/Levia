@@ -136,22 +136,6 @@ struct ClaudeTabTests {
         ProcessTeardown.finishLater(teardowns)
         #expect(await waitUntil { kill(pid, 0) != 0 })
     }
-
-    @Test func aChatOfThePhoneIsInNoTabAndEndsWithTheWindow() async throws {
-        let probe = try ClaudeProbe(hidesPane: true)
-        defer { probe.tearDown() }
-        let pane = probe.controller.rightPane, chat = pane.addPhoneChat()
-        #expect(chat.isForPhone && pane.phoneChats.count == 1 && pane.chats.count == 1 && pane.current !== chat)
-        chat.view.setFrameSize(NSSize(width: 800, height: 600))
-        chat.startUnseen()
-        #expect(await waitUntil { probe.arguments != nil && chat.isRunning && chat.isReady })
-        #expect(!pane.chats[0].hasStarted)
-        let pid = try #require(chat.terminalView?.process?.shellPid)
-        let teardowns = pane.shutdown()
-        #expect(teardowns.map(\.shell) == [pid])
-        ProcessTeardown.finishLater(teardowns)
-        #expect(await waitUntil { kill(pid, 0) != 0 })
-    }
 }
 
 /// The first view of that type below `view` that `matches`.

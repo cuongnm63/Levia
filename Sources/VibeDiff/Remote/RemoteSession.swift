@@ -104,18 +104,27 @@ final class RemoteSession {
         case "newChat":
             let chat = try shown().rightPane.addChat(continuingLast: message["continues"] == .bool(true))
             return .string(Self.id(chat))
-        case "newPhoneChat": return .string(Self.id(try shown().rightPane.addPhoneChat()))
         case "accounts": return try await accounts(message)
         case "accountChange":
             let (window, chat, account) = try chosen(message), change = window.change(of: chat, to: account)
             return .object(["title": .string(change.title), "text": .string(change.text), "handOver": change.handOver.map(JSONValue.string) ?? .null])
         case "useAccount": return try await useAccount(message)
+        case "accounts": return try await accounts(message)
+        case "accountChange":
+            let (window, chat, account) = try chosen(message), change = window.change(of: chat, to: account)
+            return .object(["title": .string(change.title), "text": .string(change.text), "handOver": change.handOver.map(JSONValue.string) ?? .null])
+        case "useAccount": return try await useAccount(message)
+        case "commands": return try await commands(message)
+        case "outcome":
+            guard let view = Self.terminal(of: try chat(message)) else { return .null }
+            let rows = Self.rows(view)
+            return .object(["text": .text(ChatPanel.outcome(of: message["text"]?.stringValue ?? "", in: rows)), "hasField": .bool(ChatPanel.hasField(rows))])
         case "newTerminal":
             guard hub.allowsTerminals else { throw Problem(text: "Terminals are turned off in VibeDiff on the Mac.") }
             return .string(Self.id(try shown().panel.addTerminal()))
         case "attach":
             guard let tab = try find(message) else { throw Problem(text: "It was closed on the Mac.") }
-            if let chat = tab as? ClaudeTab, !chat.isForPhone {
+            if let chat = tab as? ClaudeTab {
                 attach(chat, asTerminal: message["terminal"] == .bool(true))
             } else {
                 guard let size = size(message) else { throw Problem(text: "It was closed on the Mac.") }
@@ -128,7 +137,6 @@ final class RemoteSession {
         case "again":
             (try find(message) as? ClaudeTab)?.startAgain()
             (try find(message) as? TerminalViewController)?.startAgain()
-            lend()
             return .null
         case "close": return try close(message)
         case "answer":
@@ -154,7 +162,7 @@ final class RemoteSession {
         func group(_ path: String) -> JSONValue { groups[path].map(JSONValue.string) ?? .null }
         let first = open.sorted { $0.value.folder.lastPathComponent.localizedStandardCompare($1.value.folder.lastPathComponent) == .orderedAscending }.map { path, window -> JSONValue in
             .object(["path": .string(path), "name": .string(window.folder.lastPathComponent), "group": group(path), "place": .string((path as NSString).abbreviatingWithTildeInPath), "branch": .string(window.model.head?.title ?? ""),
-                     "changes": .number(Double(window.model.files.count)), "chats": .number(Double((window.rightPane.chats + window.rightPane.phoneChats).filter(\.isRunning).count))])
+                     "changes": .number(Double(window.model.files.count)), "chats": .number(Double(window.rightPane.chats.filter(\.isRunning).count))])
         }
         let others = (hub.recent()?.entries ?? []).filter { open[$0.path] == nil }.map { JSONValue.object(["path": .string($0.path), "name": .string($0.name), "group": group($0.path), "place": .string($0.shownPath)]) }
         return .object(["open": .array(first), "recent": .array(others), "groups": .array(Set(groups.values).sorted(by: BranchFolder.isBefore).map(JSONValue.string))])
@@ -166,7 +174,6 @@ final class RemoteSession {
             parts = RemoteProject(window) { [weak self] name, value in await self?.send(["event": .string("look"), "at": .string(name), "value": value]) ?? false }
         }
         project = window
-        if window.rightPane.phoneChats.isEmpty { _ = window.rightPane.addPhoneChat() }
         plan = nil
         projectTask?.cancel()
         projectTask = Task { [weak self, weak window] in
@@ -174,6 +181,7 @@ final class RemoteSession {
             while !Task.isCancelled {
                 guard let self, let window, hub.windows().values.contains(where: { $0 === window }) else { break }
                 let state = Self.state(of: window, withTerminals: hub.allowsTerminals)
+                if window.monitor.isAutomatic, let chat = tab as? ClaudeTab, chat.isRunning { Task { await window.monitor.readUsage(of: chat.account, with: window.launcher) } }
                 if state != last, await !send(["event": .string("project"), "value": state]) { return }
                 last = state
                 try? await Task.sleep(for: .milliseconds(600))
@@ -203,10 +211,9 @@ final class RemoteSession {
             "requests": .string(window.reviews.service.requests), "waiting": .count(window.reviews.inbox?[.waiting].count ?? 0), "hasIssues": .bool(window.showsIssues),
             "hasScripts": .bool(withTerminals && model.hasScripts), "running": .count(window.runner.runningCount),
             "files": .array(model.files.map(value)), "others": .array(model.unversioned.filter { file in !model.files.contains { $0.path == file.path } }.prefix(500).map(value)),
-            "chats": .array((window.rightPane.phoneChats + window.rightPane.chats).map { chat in
-                .object(["id": .string(id(chat)), "isPhone": .bool(chat.isForPhone), "was": chat.predecessor.map { .string(id($0)) } ?? .null, "title": .string(window.rightPane.title(chat)), "account": chat.account.map { .string($0.name) } ?? .null, "problem": chat.problem.map(JSONValue.string) ?? .null])
+            "chats": .array(window.rightPane.chats.map { chat in
+                .object(["id": .string(id(chat)), "was": chat.predecessor.map { .string(id($0)) } ?? .null, "title": .string(window.rightPane.title(chat)), "account": .string(chat.account?.name ?? ClaudeAccounts.defaultName), "usage": usage(of: chat.account, in: window), "problem": chat.problem.map(JSONValue.string) ?? .null])
             }),
-            "hasAccounts": .bool(!window.accounts.all.isEmpty),
             "terminals": withTerminals ? .array(window.panel.terminals.map { terminal in
                 .object(["id": .string(id(terminal)), "title": .string(terminal.title ?? "Terminal"), "isBusy": .bool(terminal.hasRunningCommand),
                          "problem": terminal.isReopenBarVisible ? .string("The shell has ended.") : .null])
@@ -221,17 +228,37 @@ final class RemoteSession {
         return chat
     }
 
-    /// With `asks` Claude Code says who is logged in, which takes a moment.
+    private static func usage(of account: ClaudeAccount?, in window: ProjectWindowController) -> JSONValue {
+        .list(window.monitor[account].usage?.limits ?? []) { limit in
+            .object(["kind": .string(limit.kind), "group": .string(limit.group), "scope": .text(limit.scope), "percent": .number(limit.percent(at: .now).rounded()),
+                     "resetsAt": limit.resetsAt.map(JSONValue.date) ?? .null, "severity": .string(limit.severity)])
+        }
+    }
+
+    private func commands(_ message: JSONValue) async throws -> JSONValue {
+        let window = try shown(), chat = try chat(message)
+        guard case .success(let launch) = await window.launcher(.new) else { return .array([]) }
+        return .list(await Self.commands(launch.folder, launch.using(chat.account).configDirectory)) { .array([.string($0.name), .string($0.hint), .string($0.detail)]) }
+    }
+
+    @concurrent private static func commands(_ root: URL, _ configFolder: URL) async -> [SlashCommand] { SlashCommand.all(root: root, configFolder: configFolder) }
+
+    /// With `asks` Claude Code says who is logged in and how much of the plan is used, which takes a moment.
     private func accounts(_ message: JSONValue) async throws -> JSONValue {
         let window = try shown(), chat = try chat(message), choices = window.accountChoices(for: chat)
-        if message["asks"] == .bool(true) {
-            await withTaskGroup(of: Void.self) { group in
-                for account in choices { group.addTask { _ = await window.askLogin(of: account) } }
+        await withTaskGroup(of: Void.self) { group in
+            for account in choices {
+                switch message["asks"]?.stringValue {
+                case "login": group.addTask { _ = await window.askLogin(of: account) }
+                // Only somebody who is logged in has a plan.
+                case "usage" where window.monitor[account].login?.isLoggedIn != false: group.addTask { await window.monitor.readUsage(of: account, pause: .seconds(30), with: window.launcher) }
+                default: break
+                }
             }
         }
         return .list(choices) { account in
             .object(["id": .string(account?.id ?? ProjectStore.defaultAccount), "name": .string(account?.name ?? ClaudeAccounts.defaultName),
-                     "login": .string(window.login(of: account)), "isCurrent": .bool(account?.id == chat.account?.id)])
+                     "login": .string(window.login(of: account)), "usage": Self.usage(of: account, in: window), "isCurrent": .bool(account?.id == chat.account?.id)])
         }
     }
 
@@ -303,7 +330,7 @@ final class RemoteSession {
 
     private func find(_ message: JSONValue) throws -> NSViewController? {
         let window = try shown()
-        let tabs: [NSViewController] = window.rightPane.chats + window.rightPane.phoneChats + (hub.allowsTerminals ? window.panel.terminals + window.runner.runs : [])
+        let tabs: [NSViewController] = window.rightPane.chats + (hub.allowsTerminals ? window.panel.terminals + window.runner.runs : [])
         return tabs.first { Self.id($0) == message["tab"]?.stringValue }
     }
 
@@ -316,17 +343,15 @@ final class RemoteSession {
         return (Int(cols), Int(rows))
     }
 
-    /// It keeps the size it has there.
-    private static func isChatOfMac(_ tab: NSViewController?) -> Bool { (tab as? ClaudeTab)?.isForPhone == false }
-
     private func lend() {
-        guard !Self.isChatOfMac(tab), let view = Self.terminal(of: tab) else { return }
+        // A chat keeps the size it has on the Mac.
+        guard !(tab is ClaudeTab), let view = Self.terminal(of: tab) else { return }
         view.lend(to: ObjectIdentifier(self), cols: size.cols, rows: size.rows)
         lent = view
     }
 
     private func resize(_ cols: Int, _ rows: Int) {
-        guard let tab, !Self.isChatOfMac(tab), size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
+        guard let tab, !(tab is ClaudeTab), size != (cols, rows) || lent?.lender != ObjectIdentifier(self) else { return }
         size = (cols, rows)
         lend()
         quietLooks = 0
@@ -344,7 +369,6 @@ final class RemoteSession {
         size = (cols, rows)
         lend()
         (tab as? TerminalViewController)?.startUnseen()
-        (tab as? ClaudeTab)?.startUnseen()
         followScreen(of: tab)
     }
 
@@ -369,9 +393,11 @@ final class RemoteSession {
                     questions += 1
                     question = asked.map { ($0, questions) }
                 }
-                let isWorking = chat.isRunning && asked == nil && !next.isInterrupted && (record?.isWorking == true || screen.contains { $0.contains("esc to interrupt") })
+                let panel = asked == nil ? ChatPanel(rows: screen) : nil
+                let isWorking = chat.isRunning && asked == nil && panel == nil && !next.isInterrupted && (record?.isWorking == true || screen.contains { $0.contains("esc to interrupt") })
                 var state: [String: JSONValue] = ["isWorking": .bool(isWorking), "isStarting": .bool(!chat.isRunning && chat.problem == nil)]
                 if let question { state["question"] = Self.value(question.value, question.number) }
+                if let panel { state["panel"] = .string(panel.rows.joined(separator: "\n")) }
                 if isNew || last != .object(state) {
                     last = .object(state)
                     if isNew || sent.isEmpty {
@@ -451,8 +477,7 @@ final class RemoteSession {
     private func leaveTab() {
         screenTask?.cancel()
         screenTask = nil
-        // Claude Code would draw everything again for a size that nobody sees.
-        if (tab as? ClaudeTab)?.isForPhone != true { lent?.takeBack(from: ObjectIdentifier(self)) }
+        lent?.takeBack(from: ObjectIdentifier(self))
         lent = nil
         tab = nil
         question = nil
@@ -472,11 +497,6 @@ final class RemoteSession {
     private func key(_ message: JSONValue) {
         guard !isSending, let view = Self.terminal(of: tab) else { return }
         quietLooks = 0
-        // It has no input yet: what is meant for it waits, and a key could answer its first question unseen.
-        if let chat = tab as? ClaudeTab, chat.isForPhone, !chat.isReady {
-            if let text = message["text"]?.stringValue, text.utf8.count <= 100_000, Self.withoutControls(text) == text { chat.paste(text) }
-            return
-        }
         switch message["key"]?.stringValue {
         case "up": view.sendKeyUp()
         case "down": view.sendKeyDown()
@@ -495,7 +515,9 @@ final class RemoteSession {
     /// Return follows only when the terminal shows the text: a question of Claude Code would take it for a yes.
     private func submit(_ given: String) async throws -> Bool {
         guard !isSending, let view = Self.terminal(of: tab) else { throw Problem(text: "It was closed on the Mac.") }
-        let text = Self.withoutControls(given)
+        var text = Self.withoutControls(given)
+        // With a space after it Return takes the command itself, and not another one from the list that opens there.
+        if tab is ClaudeTab, text.wholeMatch(of: /\/\S+/) != nil { text += " " }
         guard text.contains(where: { !$0.isWhitespace }) else { return false }
         isSending = true
         defer { isSending = false }
@@ -510,9 +532,12 @@ final class RemoteSession {
             view.send(txt: String(free.number))
             try await Task.sleep(for: .milliseconds(250))
         }
+        // Return would choose something in it.
+        guard ChatPanel(rows: Self.rows(view)) == nil else { return false }
         let last = text.filter { !$0.isWhitespace }.suffix(8), before = Self.screen(view), pasted = "[Pastedtext"
         let counts = (before.ranges(of: last).count, before.ranges(of: pasted).count)
-        let isBracketed = view.terminalInputStateSnapshot()?.bracketedPasteMode == true
+        // A command is typed as a person would, or Claude Code may take it for a pasted text.
+        let isBracketed = view.terminalInputStateSnapshot()?.bracketedPasteMode == true && !(text.hasPrefix("/") && !text.contains("\n"))
         view.send(txt: isBracketed ? "\u{1B}[200~" + text + "\u{1B}[201~" : text.replacing("\n", with: " "))
         for _ in 0..<25 {
             try await Task.sleep(for: .milliseconds(50))

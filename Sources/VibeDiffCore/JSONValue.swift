@@ -37,6 +37,11 @@ public enum JSONValue: Codable, Equatable, Sendable {
         return members[key]
     }
 
+    public var arrayValue: [JSONValue]? {
+        guard case .array(let value) = self else { return nil }
+        return value
+    }
+
     public var stringValue: String? {
         guard case .string(let value) = self else { return nil }
         return value
