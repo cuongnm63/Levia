@@ -111,7 +111,11 @@ struct RemoteHubTests {
     @Test func aTerminalComesBackToItsSize() {
         let view = ProjectTerminalView(frame: NSRect(x: 0, y: 0, width: 600, height: 300), font: .monospacedSystemFont(ofSize: 12, weight: .regular), options: .default)
         let host = NSView(frame: view.frame)
+        view.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(view)
+        view.paneEdges = [view.trailingAnchor.constraint(equalTo: host.trailingAnchor), view.bottomAnchor.constraint(equalTo: host.bottomAnchor)]
+        NSLayoutConstraint.activate([view.topAnchor.constraint(equalTo: host.topAnchor), view.leadingAnchor.constraint(equalTo: host.leadingAnchor)] + view.paneEdges)
+        host.layoutSubtreeIfNeeded()
         let before = view.terminalDimensions, one = NSObject(), other = NSObject()
         view.lend(to: ObjectIdentifier(one), cols: 40, rows: 30)
         #expect(view.terminalDimensions.cols == 40 && view.terminalDimensions.rows == 30)

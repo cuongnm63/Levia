@@ -34,12 +34,13 @@ struct ChatConversationTests {
     @Test func aFileIsReadAsItGrows() throws {
         var lines = TranscriptLines()
         lines.add("user", "Hello")
-        try (lines.data + Data("\n{\"type\":\"assis".utf8)).write(to: file)
+        let hello = lines.data
+        lines.add("assistant", "Hi **you**")
+        try lines.data.prefix(hello.count + 16).write(to: file)
         var conversation = ChatConversation(root: URL(filePath: "/shop"))
         let first = conversation.read(file), again = conversation.read(file)
         #expect(first && !again)
         #expect(texts(conversation.page()) == ["Hello"])
-        lines.add("assistant", "Hi **you**")
         try (lines.data + Data("\n".utf8)).write(to: file)
         let more = conversation.read(file)
         #expect(more)
