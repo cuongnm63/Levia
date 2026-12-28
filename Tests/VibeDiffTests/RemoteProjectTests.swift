@@ -71,6 +71,8 @@ struct RemoteProjectTests {
         await #expect(throws: RemoteProblem.self) { _ = try await project.work("commitFiles", object(["commit": .string("HEAD")])) }
         let log = try #require(try await project.work("log", object(["skip": .number(0)]))), commit = try #require(list(log["commits"]).first?["id"])
         #expect(log["hasMore"] == .bool(false))
+        // The first commit of a branch: in the first lane, with nothing beside or above it.
+        #expect(list(list(log["commits"]).first?["lanes"]).prefix(3) == [.number(0), .array([]), .array([])])
         let files = try #require(try await project.work("commitFiles", object(["commit": commit])))
         #expect(list(files["files"]).contains(.array([.string("a.ts"), .string("A")])))
         let diff = try #require(try await project.work("commitDiff", object(["commit": commit, "path": .string("a.ts")])))

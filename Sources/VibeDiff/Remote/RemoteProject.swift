@@ -21,6 +21,8 @@ final class RemoteProject {
     /// Asked for a moment ago, while Files on the Mac does not keep them.
     private var tree: (files: FileTree, date: ContinuousClock.Instant)?
     private var commits: [String: Commit] = [:]
+    /// The lines of the log as they are after so many commits, for whoever asks for the next ones.
+    private var graphs: [String: CommitGraph] = [:]
     private var commitFiles: [String: [ChangedFile]] = [:]
     private(set) var lines: [String: (added: Int, removed: Int)] = [:]
     private(set) var unpushed: [Commit] = []
@@ -236,12 +238,20 @@ final class RemoteProject {
 
     private func log(_ message: JSONValue) async throws -> JSONValue {
         guard case .number(let skip)? = message["skip"], (0...100_000).contains(skip) else { return .null }
-        let limit = 50, isAll = message["all"] == .bool(true)
-        let found = try await model.read { try await $0.history(isAll ? .all : .branch("HEAD"), skip: Int(skip), limit: limit) }
-        for commit in found { commits[commit.id] = commit }
+        let limit = 50, isAll = message["all"] == .bool(true), scope = isAll ? HistoryScope.all : .branch("HEAD"), start = Int(skip)
+        let known = start == 0 ? CommitGraph() : graphs["\(isAll) \(start)"]
+        // A page that was connected again goes on where another session was.
+        let earlier = known == nil ? try await model.read { try await $0.history(scope, limit: start) } : []
+        let found = try await model.read { try await $0.history(scope, skip: start, limit: limit) }
+        for commit in earlier + found { commits[commit.id] = commit }
+        var graph = known ?? CommitGraph()
+        for commit in earlier { _ = graph.add(commit.id, parents: commit.parents) }
+        let lanes = Dictionary(found.map { ($0.id, graph.add($0.id, parents: $0.parents)) }, uniquingKeysWith: { first, _ in first })
+        graphs["\(isAll) \(start + found.count)"] = graph
         return .object(["hasMore": .bool(found.count == limit), "commits": .list(found) { commit in
             .object(["id": .string(commit.id), "short": .string(commit.shortID), "subject": .string(commit.subject), "author": .string(commit.author), "date": .date(commit.date),
-                     "names": .list(commit.references.filter { $0.kind != .head }.prefix(4)) { .string($0.name) }])
+                     "names": .list(commit.references.filter { $0.kind != .head }.prefix(8)) { .array([.string($0.name), .string($0.kind == .tag ? "tag" : $0.kind == .remote ? "remote" : "branch")]) },
+                     "lanes": lanes[commit.id].map { row in .array([.number(Double(row.lane))] + [row.passing, row.above, row.below].map { .list($0) { .number(Double($0)) } }) } ?? .null])
         }])
     }
 

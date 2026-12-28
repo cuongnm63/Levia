@@ -396,7 +396,7 @@ function showMore() {
 // The log
 
 const commits = []
-let showsAll = false, logNumber = 0
+let showsAll = true, logNumber = 0
 
 function openLog() {
   open({ view: "log" }, "more")
@@ -408,16 +408,44 @@ async function loadLog(isMore = false) {
   try {
     const found = await ask("log", { skip: commits.length, all: showsAll })
     if (number !== logNumber) return
+    // Something was committed in the meantime, and the lines would not meet.
+    if (found.commits.some(({ id }) => commits.some(one => one.id === id))) return loadLog()
     commits.push(...found.commits)
     $("commits").replaceChildren(...commits.map(one => {
-      const names = make("span", "names")
-      names.append(...one.names.map(name => make("em", "", name)))
-      return line(one.subject, [`${one.author}, ${ago(one.date)}`, ...(one.names.length ? [names] : [])], null, () => openCommit(one))
+      const about = make("span", "about", `${one.author}, ${ago(one.date)}`)
+      about.append(...namesOf(one))
+      const row = line(one.subject, [about], null, () => openCommit(one), lanesOf(one.lanes))
+      row.title = [one.subject, ...one.names.map(([name]) => name)].join("\n")
+      return row
     }), ...(commits.length ? [] : [make("li", "empty", "No commits yet")]))
     $("log-more").hidden = !found.hasMore
   } catch (error) { note(error.message) }
 }
 $("log-more").onclick = () => loadLog(true)
+
+const nameKinds = ["branch", "tag", "remote"]
+const namesOf = one => (one.names ?? []).toSorted((a, b) => nameKinds.indexOf(a[1]) - nameKinds.indexOf(b[1])).map(([name, kind]) => make("em", kind, name))
+
+const svg = (name, values) => {
+  const part = document.createElementNS("http://www.w3.org/2000/svg", name)
+  for (const [key, value] of Object.entries(values)) part.setAttribute(key, value)
+  return part
+}
+
+/// The lines beside a commit, as the Mac draws them. They meet those of the next row, so every row has this height.
+function lanesOf([lane, passing, above, below]) {
+  const height = 54, step = 13, most = 7, middle = height / 2, x = lane => 7 + Math.min(lane, most - 1) * step, color = lane => `lane-${lane % 6}`
+  const width = (Math.min(Math.max(lane, ...passing, ...above, ...below), most - 1) + 1) * step + 1
+  const picture = svg("svg", { class: "lanes", width, height, viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" })
+  const stroke = (lane, d) => picture.append(svg("path", { class: color(lane), d }))
+  for (const one of passing) stroke(one, `M${x(one)} 0V${height}`)
+  for (const [some, edge] of [[above, 0], [below, height]]) for (const one of some) {
+    const half = (middle + edge) / 2
+    stroke(one, `M${x(one)} ${edge}C${x(one)} ${half} ${x(lane)} ${half} ${x(lane)} ${middle}`)
+  }
+  picture.append(svg("circle", { class: color(lane), cx: x(lane), cy: middle, r: 4.5 }))
+  return picture
+}
 $("log-all").onclick = () => {
   showsAll = !showsAll
   $("log-all").setAttribute("aria-pressed", showsAll)
@@ -436,7 +464,9 @@ function openCommit(one) {
       const { text, files } = await ask("commitFiles", { commit: one.id }), paths = () => files.map(([file]) => file), rows = make("ul", "list")
       if (filled["commit-page"] !== place.key) return
       rows.append(...files.map(([file, mark]) => fileLine(file, markOf(mark), () => open(changePlace(file, `commit ${one.id}`, "commitDiff", { commit: one.id }, paths), "commit-page"))))
-      box.replaceChildren(...(text && text !== one.subject ? [make("pre", "said", text)] : []), rows)
+      const names = make("p", "names")
+      names.append(...namesOf(one))
+      box.replaceChildren(...(one.names?.length ? [names] : []), ...(text && text !== one.subject ? [make("pre", "said", text)] : []), rows)
     } catch (error) { box.replaceChildren(make("p", "empty", error.message)) }
   }
   open(place, "log")
