@@ -103,7 +103,11 @@ final class PullRequestViewController: NSViewController {
         pages.spacing = 8
         pages.setCustomSpacing(24, after: overviewButton)
         // Without room for all, these go first; the menu has merging too.
-        for (index, view) in [mergeButton, reviewButton, claudeButton].enumerated() { pages.setVisibilityPriority(NSStackView.VisibilityPriority(100 + 100 * Float(index)), for: view) }
+        for (index, view) in [mergeButton, reviewButton, claudeButton].enumerated() {
+            view.setContentCompressionResistancePriority(.required, for: .horizontal)
+            pages.setVisibilityPriority(NSStackView.VisibilityPriority(100 + 100 * Float(index)), for: view)
+        }
+        pages.setClippingResistancePriority(.defaultLow, for: .horizontal)
         pages.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 8)
         pages.detachesHiddenViews = true
         let newCard = CardView(newCommits), content = NSStackView(views: [newCard, overview, diffArea])

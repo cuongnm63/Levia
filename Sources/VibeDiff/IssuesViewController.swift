@@ -125,7 +125,7 @@ final class IssuesViewController: NSViewController, SidebarList {
 
     private func showTabs() {
         let titles = groups.map { [$0.state.name, String($0.issues.count)] }
-        frame.tabs.isHidden = groups.isEmpty
+        frame.showsTabs = !groups.isEmpty
         if titles != tabTitles {
             tabTitles = titles
             frame.tabs.show(titles.enumerated().map { index, title in

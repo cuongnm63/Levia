@@ -11,6 +11,13 @@ final class ListFrame: NSView {
     let messageLabel = NSTextField(wrappingLabelWithString: "")
     /// Below the title, if the list has any.
     let tabs = FlowView(gap: NSSize(width: 2, height: 4))
+    var showsTabs = false {
+        didSet {
+            tabs.isHidden = !showsTabs
+            content.edgeInsets.bottom = showsTabs ? 8 : 0
+        }
+    }
+    private let content = NSStackView()
     /// Above the list, while an older one can still be shown.
     let noteLabel = NSTextField(wrappingLabelWithString: "")
     let actionButton = NSButton(title: "", target: nil, action: nil)
@@ -47,13 +54,12 @@ final class ListFrame: NSView {
         buttons.addArrangedSubview(refreshButton)
         let top = NSStackView(views: [titleLabel, NSView(), buttons]), line = HairlineView()
         tabs.isHidden = true
-        let content = NSStackView(views: [tabs, noteLabel])
+        for view in [tabs, noteLabel] as [NSView] { content.addArrangedSubview(view) }
         content.orientation = .vertical
         content.alignment = .leading
         content.spacing = 4
         content.edgeInsets = NSEdgeInsets(top: 8, left: 14, bottom: 0, right: 10)
         content.detachesHiddenViews = true
-        content.setCustomSpacing(8, after: tabs)
         for view in [top, line, content, scroll, message] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -68,7 +74,7 @@ final class ListFrame: NSView {
             content.trailingAnchor.constraint(equalTo: trailingAnchor),
             tabs.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -24),
             noteLabel.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, constant: -22),
-            scroll.topAnchor.constraint(equalTo: content.bottomAnchor, constant: 8),
+            scroll.topAnchor.constraint(equalTo: content.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),

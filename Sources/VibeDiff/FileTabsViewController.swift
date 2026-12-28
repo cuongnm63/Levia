@@ -72,7 +72,6 @@ final class FileTabsViewController: NSViewController {
             for other in tabs where other !== tab { close(other) }
         }
         placeLabel.font = ChatTheme.code(13)
-        placeLabel.textColor = Theme.soft
         placeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         code.onTyped = { [weak self] in self?.update() }
         model.onChoose = { [weak self] in if let self, !isFollowing { onChoose() } }
