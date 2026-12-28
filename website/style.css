@@ -405,7 +405,7 @@ h3.say { font-size: clamp(19px, 2.08vw, 30px); line-height: 1.15; }
 
 @media (max-width: 999px) {
   .facts { column-gap: clamp(20px, 3.6vw, 36px); }
-  .blocker { white-space: normal; max-width: 9.5em; line-height: 1.2; }
+  .fact .blocker { white-space: normal; max-width: 9.5em; line-height: 1.2; }
   .cbar { width: 2.2em; }
   .it { grid-template-columns: 1.3em minmax(0, 1fr) auto; padding: 0.45em 0; }
   .it b { white-space: normal; }

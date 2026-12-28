@@ -125,12 +125,14 @@
     phone: () => [[0, "s1"], [900, "s2"], [1500, "s3"], [2400, "s4"]],
     end: (el) => [[200, (i) => type($("h2", el), 450, i)]],
   };
+  // On a wide window several scenes come into view together: these wait for the one beside them
+  const waits = matchMedia("(min-width: 1000px)").matches ? { window: 700, light: 400, glance: 500, decide: 600, send: 900, issue: 700, issues: 1500 } : {};
   function apply(el, step, instant) {
     if (typeof step[1] === "string") el.classList.add(step[1]); else step[1](instant);
   }
   function play(el, instant) {
     if (el.done || (el.started && !instant)) return;
-    el.steps = el.steps || scenes[el.dataset.scene](el);
+    el.steps = el.steps || scenes[el.dataset.scene](el).map((step) => [step[0] + (waits[el.dataset.scene] || 0), step[1]]);
     el.at = el.at || 0;
     if (instant) {
       (el.timers || []).forEach(clearTimeout);

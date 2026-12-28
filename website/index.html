@@ -18,6 +18,7 @@
 <link rel="icon" href="media/icon.png">
 <link rel="apple-touch-icon" href="media/icon.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="wide.css" media="(min-width: 1000px)">
 <script>
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
   document.documentElement.classList.add("anim");
@@ -49,6 +50,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
 </header>
 
 <main>
+<div class="opening">
 <section class="hero" data-scene="hero">
   <h1 class="say" data-type>See every change<br>Claude makes.<i class="cur"></i></h1>
   <p class="sub">A small Mac app beside Claude Code’s own terminal.</p>
@@ -63,7 +65,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
 <figure class="window" data-scene="window">
   <div class="frame">
     <div class="stage">
-      <img class="light" src="media/window-light.webp" width="2160" height="1320" decoding="async" alt="The VibeDiff window: the changed files at the left, cart.ts in the middle with its changed lines marked and one change opened below them, and Claude Code at the right, saying what it changed.">
+      <picture><source srcset="media/window-dark.webp" media="(min-width: 1000px)"><img class="light" src="media/window-light.webp" width="2160" height="1320" decoding="async" alt="The VibeDiff window: the changed files at the left, cart.ts in the middle with its changed lines marked and one change opened below them, and Claude Code at the right, saying what it changed."></picture>
       <div class="change" aria-hidden="true">
         <div class="head"><b>Changed lines 11–12</b><span>2 of 3</span>
           <svg viewBox="0 0 16 16"><path d="M3 10.5 8 5.5l5 5"/></svg>
@@ -81,7 +83,9 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
     </div>
   </div>
 </figure>
+</div>
 
+<div class="duo">
 <section id="accounts" data-scene="accounts">
   <h2 class="say">A Claude account for each project.</h2>
   <div class="where"><i class="cs" aria-hidden="true">cs</i>coffee-shop<span class="acct" aria-live="polite"><i class="badge s" aria-hidden="true">S</i><b>Studio</b></span></div>
@@ -105,8 +109,10 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
     <p class="cap"><b>128 MB</b>in a repository of 100,000 files</p>
   </div>
 </section>
+</div>
 
 <section id="pull-requests" class="chapter">
+  <div class="overview">
   <h2 class="say">Pull requests, easy to review.</h2>
   <p class="sub strong">GitHub, GitLab or Bitbucket: the project’s git remote says which.</p>
 
@@ -133,6 +139,9 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
     </figure>
   </div>
 
+  </div>
+
+  <div class="work">
   <div class="beat b-diff" data-scene="diff">
     <h3 class="say">Before and after.</h3>
     <div class="diff" tabindex="0" role="group" aria-label="src/cart.ts before and after the pull request">
@@ -224,6 +233,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
       <button type="button" class="send">Send to Claude</button>
       <div class="input"><p class="line" data-type>Review pull request #128 “Keep the coupon when an item is free” (fix/free-item into main), https://github.com/coffee/shop/pull/128<i class="cur"></i></p><p class="hint" aria-hidden="true">? for shortcuts</p></div>
     </div>
+  </div>
   </div>
 </section>
 
