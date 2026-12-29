@@ -82,6 +82,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         hub.windows = { [weak self] in self?.controllers ?? [:] }
         hub.recent = { [weak self] in self?.recent }
         hub.open = { [weak self] in self?.open(URL(fileURLWithPath: $0, isDirectory: true), isQuiet: true) }
+        hub.onStatus = { [weak self, weak hub] in
+            guard let self, let hub else { return }
+            for controller in controllers.values { controller.showRemote(isOn: hub.isOn, hub.status) }
+        }
         return hub
     }()
     private var remoteWindow: RemoteWindowController?
@@ -328,6 +332,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         controller.recent = recent
         controller.onOpenProject = { [weak self] in self?.open($0) }
         controller.onHelp = { [weak self] in self?.showTutorial(nil) }
+        controller.onRemote = { [weak self] in self?.showRemote(nil) }
+        controller.showRemote(isOn: remote.isOn, remote.status)
         controller.onOpenFolder = { [weak self] in self?.showOpenPanel() }
         controllers[key] = controller
         let others = controllers.values.compactMap(\.window).filter { $0 !== controller.window && $0.isVisible }

@@ -336,6 +336,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     private(set) lazy var helpButton = ActionButton("questionmark.circle", "Tutorial", target: self, action: #selector(helpClicked(_:)))
     var onHelp: () -> Void = {}
     @objc private func helpClicked(_ sender: Any?) { onHelp() }
+    static let remoteItem = NSToolbarItem.Identifier("VibeDiff.remote")
+    /// Pink while Remote Access is on; a click opens its window.
+    private(set) lazy var remoteButton = ActionButton(ActionButton.phone, "Remote Access", target: self, action: #selector(remoteClicked(_:)))
+    var onRemote: () -> Void = {}
+    @objc private func remoteClicked(_ sender: Any?) { onRemote() }
+    func showRemote(isOn: Bool, _ status: String) {
+        remoteButton.show(ActionButton.phone, status, color: isOn ? Theme.accent : .tertiaryLabelColor)
+        Shortcuts.shared.tip(remoteButton, status, #selector(AppDelegate.showRemote(_:)))
+    }
     static let settingsItem = NSToolbarItem.Identifier("VibeDiff.settings")
     private(set) lazy var settingsButton = ActionButton("slider.horizontal.3", "Project Settings", target: self, action: #selector(showProjectSettings(_:)))
     static let stopItem = NSToolbarItem.Identifier("VibeDiff.stop")
@@ -598,7 +607,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         [Self.projectItem, Self.branchItem, .flexibleSpace, Self.navigationItem, .flexibleSpace,
-         Self.scriptItem, Self.runItem, Self.stopItem, Self.searchItem, Self.settingsItem]
+         Self.scriptItem, Self.runItem, Self.stopItem, Self.searchItem, Self.settingsItem, Self.remoteItem]
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
@@ -633,6 +642,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         case Self.settingsItem:
             item.label = "Project Settings"
             item.view = settingsButton
+        case Self.remoteItem:
+            item.label = "Remote Access"
+            item.view = remoteButton
         case Self.stopItem:
             item.label = "Stop"
             item.view = stopButton
@@ -773,7 +785,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         projectButton.widestName = HeaderButton.usualName
         // At the left the buttons of the window and the project, at the right the script and what is beside it.
         var left: CGFloat { 96 + projectButton.fittingSize.width }
-        let right = 150 + scriptButton.fittingSize.width, least = min(64, branchButton.wholeWidth)
+        let right = 186 + scriptButton.fittingSize.width, least = min(64, branchButton.wholeWidth)
         let tabs = navigation.fit(width, beside: max(left + 190, right))
         var room: CGFloat { (width - tabs) / 2 - left - 62 }
         // The branch is cut first. Then a long name of the project gives way, or the toolbar squeezes the branch.

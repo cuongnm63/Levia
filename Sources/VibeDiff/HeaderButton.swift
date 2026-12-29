@@ -57,7 +57,7 @@ final class IconButton: QuietButton {
 final class ActionButton: QuietButton {
     static let size: CGFloat = 28
     private(set) var symbol = ""
-    private var color = NSColor.labelColor
+    private(set) var color = NSColor.labelColor
 
     init(_ symbol: String = "", _ title: String = "", target: AnyObject? = nil, action: Selector? = nil) {
         super.init(frame: .zero)
@@ -83,9 +83,22 @@ final class ActionButton: QuietButton {
 
     override var isEnabled: Bool { didSet { needsDisplay = true } }
 
+    /// The system's symbol is a filled block in one color.
+    static let phone = "phone.outline"
+    private func drawPhone(_ color: NSColor) {
+        let body = NSRect(x: bounds.midX - 5, y: bounds.midY - 8, width: 10, height: 16), outline = NSBezierPath(roundedRect: body.insetBy(dx: 0.65, dy: 0.65), xRadius: 2.4, yRadius: 2.4)
+        outline.lineWidth = 1.3
+        color.setStroke()
+        outline.stroke()
+        color.setFill()
+        NSBezierPath(roundedRect: NSRect(x: bounds.midX - 1.75, y: isFlipped ? body.maxY - 4 : body.minY + 2.8, width: 3.5, height: 1.2), xRadius: 0.6, yRadius: 0.6).fill()
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         drawBackground()
-        guard let image = Self.symbol(symbol, 13, isEnabled ? color : .quaternaryLabelColor) else { return }
+        let color = isEnabled ? color : .quaternaryLabelColor
+        if symbol == Self.phone { return drawPhone(color) }
+        guard let image = Self.symbol(symbol, 13, color) else { return }
         let size = image.size
         image.draw(in: NSRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)

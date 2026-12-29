@@ -271,6 +271,24 @@ struct HeaderTests {
 }
 
 @Suite(.serialized) @MainActor
+struct RemoteButtonTests {
+    @Test func theCornerSaysWhetherRemoteAccessIsOn() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        let controller = fixture.open(command: nil), button = controller.remoteButton
+        #expect(controller.window?.toolbar?.items.last?.view === button)
+        var clicks = 0
+        controller.onRemote = { clicks += 1 }
+        click(button)
+        #expect(clicks == 1)
+        controller.showRemote(isOn: true, "Remote Access is on")
+        #expect(button.color == Theme.accent && button.toolTip == "Remote Access is on")
+        controller.showRemote(isOn: false, "Remote Access is off")
+        #expect(button.color == .tertiaryLabelColor && button.accessibilityLabel() == "Remote Access is off")
+    }
+}
+
+@Suite(.serialized) @MainActor
 struct OlderToolbarTests {
     @Test func itemsLeaveAndComeBackInTheirPlace() async throws {
         let fixture = WindowFixture()

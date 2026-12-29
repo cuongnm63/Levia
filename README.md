@@ -96,6 +96,8 @@ In a project are four tabs at the bottom. Code has the folders and files, with F
 
 A chat is shown as messages: what Claude did as a line for each step, with what came of it, and its questions as buttons. When it is done, Review leads to the changes. The chat leaves the terminal on the Mac as wide as it is. A slash, typed or tapped beside the message field, lists the commands of Claude Code with your own skills, commands and plugins. What a command says is shown among the messages, and a menu such as that of `/config` opens above the field with the keys it needs. For everything else, choose Show Claude Code's terminal with +.
 
+In each window of the Mac, the small phone at the top right is pink while Remote Access is on, and opens its settings.
+
 At the top right of a chat is its account with how much of its plan is used, for 5 hours and for 7 days. A tap lists all accounts with their limits, and when these begin again. The numbers need a Claude subscription, and can be up to 5 minutes old.
 
 A paired phone can do almost as much as somebody at the Mac. Terminals and scripts can be turned off by themselves, but Claude Code can still run what you allow it to.

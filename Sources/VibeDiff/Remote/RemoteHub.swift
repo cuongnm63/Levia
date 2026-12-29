@@ -20,6 +20,23 @@ final class RemoteHub {
     private(set) var problem: String?
     /// For the window that shows it.
     var onChange: () -> Void = {}
+    /// For the buttons in the windows of the projects.
+    var onStatus: () -> Void = {}
+    private func tell() {
+        onStatus()
+        onChange()
+    }
+
+    /// "Remote Access is on", and what is in the way if something is.
+    var status: String {
+        guard isOn else { return "Remote Access is off" }
+        if let problem { return "Remote Access is on, but: \(problem)" }
+        return switch tunnel.state {
+        case .failed(let reason): "Remote Access is on, but: \(reason)"
+        case .connecting: "Remote Access is connecting"
+        default: "Remote Access is on"
+        }
+    }
 
     /// Those of the app; by path.
     var windows: () -> [String: ProjectWindowController] = { [:] }
@@ -42,7 +59,7 @@ final class RemoteHub {
             DispatchQueue.main.async { MainActor.assumeIsolated { keeper.save(state) } }
         }
         self.tunnel = tunnel
-        tunnel.onChange = { [weak self] in self?.onChange() }
+        tunnel.onChange = { [weak self] in self?.tell() }
         tunnel.cloudflareToken = { await tunnelToken.read() }
         Task { [weak self, login] in
             await login.observe(request: { request in Task { @MainActor in self?.onRequest(request) } }, end: { ids in Task { @MainActor in self?.end(ids) } })
@@ -99,7 +116,7 @@ final class RemoteHub {
         guard let token = RemoteTunnel.tunnelToken(in: text) else { throw GitError(message: "This is no token of a tunnel. It is long and begins with eyJ.") }
         do { try await tunnelToken.write(token) } catch { throw GitError(message: "The token could not be saved in the keychain.") }
         await lookForToken()
-        onChange()
+        tell()
     }
 
     /// What is chosen in the window, when nothing is missing.
@@ -134,7 +151,7 @@ final class RemoteHub {
     func setPIN(_ digits: String?) async {
         await login.setPIN(digits)
         hasPIN = digits != nil
-        onChange()
+        tell()
     }
 
     /// Whether a phone could reach the page to be paired.
@@ -159,13 +176,13 @@ final class RemoteHub {
         guard let way = chosenWay else {
             storage.write(false, Self.onKey)
             problem = "Fill in the address first."
-            return onChange()
+            return tell()
         }
         do {
             try await listen()
             tunnel.start(way, webPort: webPort)
         } catch { problem = "The page could not be started. \(error.localizedDescription)" }
-        onChange()
+        tell()
     }
 
     /// On this Mac only.
@@ -197,7 +214,7 @@ final class RemoteHub {
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         wakeObserver = nil
         problem = nil
-        onChange()
+        tell()
     }
 
     /// macOS would also slow down an app that nobody sees.
@@ -208,7 +225,7 @@ final class RemoteHub {
 
     private func end(_ devices: Set<String>) {
         for session in sessions.values where devices.contains(session.device.id) { session.end() }
-        onChange()
+        tell()
     }
 
     // MARK: Notifications
@@ -280,7 +297,7 @@ final class RemoteHub {
         guard let sent = Self.fields(request), let id = sent["id"], let challenge = sent["challenge"], let signature = sent["signature"].flatMap({ Data(base64Encoded: $0) }) else { return WebResponse(400) }
         switch await login.logIn(device: id, challenge: challenge, signature: signature, pin: sent["pin"], host: host) {
         case .accepted(let session):
-            onChange()
+            tell()
             return WebResponse(204, headers: [("Set-Cookie", Self.cookie(session, seconds: 86400))])
         case .unknown: return WebResponse(404)
         case .refused: return WebResponse(403)
@@ -303,9 +320,9 @@ final class RemoteHub {
     private func serve(_ socket: WebSocket, _ device: RemoteDevice, _ token: String?) async {
         let session = RemoteSession(socket, device, hub: self) { [login] in await login.device(session: token) != nil }
         sessions[ObjectIdentifier(session)] = session
-        onChange()
+        tell()
         await session.run()
         sessions[ObjectIdentifier(session)] = nil
-        onChange()
+        tell()
     }
 }
