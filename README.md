@@ -285,4 +285,4 @@ VibeDiff is free and open source. If it saves you time, you can [buy me a coffee
 
 ## License
 
-VibeDiff is under the [MIT license](LICENSE).
+VibeDiff is under the [MIT license](LICENSE). The cup on the website's coffee button is Ko-fi's, from its creator kit, and stays theirs.
