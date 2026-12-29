@@ -279,6 +279,10 @@ A link in a pull request, an issue, the chat or a terminal opens in your browser
 
 The license texts are in [LICENSES](LICENSES) and inside the app, under `Contents/Resources`.
 
+## Support the work
+
+VibeDiff is free and open source. If it saves you time, you can [buy me a coffee](https://ko-fi.com/cuongnm63).
+
 ## License
 
 VibeDiff is under the [MIT license](LICENSE).

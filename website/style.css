@@ -218,7 +218,12 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .phones figcaption { font-size: 15px; color: var(--soft); margin-top: 12px; text-align: center; }
 
 /* Getting it */
-.get { margin-top: 26px; }
+.get { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+/* A thank-you to the one who makes it */
+.btn.coffee { background: none; box-shadow: inset 0 0 0 1px var(--line2); }
+.btn.coffee:hover { background: var(--raised); box-shadow: inset 0 0 0 1px #5a5c6c; }
+.coffee .i { color: var(--asks); transform-origin: 50% 90%; transition: transform 0.35s var(--ease); }
+.coffee:hover .i { transform: rotate(-16deg); }
 .get + .note { margin-top: 14px; }
 .file h3 { font: 650 19px var(--sans); margin-top: 36px; }
 .file h3 + p { color: var(--soft); margin-top: 8px; max-width: 34em; }
@@ -292,6 +297,7 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .status { padding: 22px 20px calc(26px + env(safe-area-inset-bottom)); font-size: 14.5px; color: var(--soft); display: grid; gap: 16px; }
 .status nav { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .status a { transition: color 0.15s; }
+.status .coffee { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .status a:hover { color: var(--text); }
 .readn { display: none; }
 .vers { color: var(--dim); }
