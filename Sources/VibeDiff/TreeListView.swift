@@ -39,7 +39,7 @@ struct TreeRow: Equatable {
     static func folderPath(_ id: String) -> String { String(id.dropLast()) }
 
     /// Everything in the list of changes changed, so only what is unusual has a color there.
-    var color: NSColor? { isIgnored ? Theme.gutterText : isFlat && mark != .conflicted && mark != .deleted ? nil : mark?.color }
+    var color: NSColor? { isIgnored ? Theme.gutterText : isFlat && mark?.isUnusual != true ? nil : mark?.color }
 }
 
 final class TreeListView: NSView {
@@ -317,6 +317,9 @@ extension TreeListView: NSTableViewDataSource, NSTableViewDelegate {
 /// What git says about a file, in WebStorm's colors.
 enum FileMark: Equatable {
     case modified, added, untracked, deleted, renamed, conflicted
+
+    /// Has a color also where everything is a change.
+    var isUnusual: Bool { self == .conflicted || self == .deleted || self == .renamed }
 
     init?(_ file: ChangedFile) {
         if file.isConflicted { self = .conflicted; return }

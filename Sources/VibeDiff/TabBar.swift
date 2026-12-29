@@ -193,8 +193,7 @@ final class TabView: NSView {
         label.stringValue = item.title
         let font = look == .files ? ChatTheme.code(13) : NSFont.systemFont(ofSize: 13, weight: isShown ? .semibold : .regular)
         label.font = item.isPassing ? NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) : font
-        let isUnusual = item.mark == .conflicted || item.mark == .deleted
-        label.textColor = isUnusual ? item.mark?.color : isShown ? .labelColor : Theme.soft
+        label.textColor = item.mark?.isUnusual == true ? item.mark?.color : isShown ? .labelColor : Theme.soft
         dot.isHidden = item.status == .none
         icon.image = item.icon
         icon.isHidden = item.icon == nil
