@@ -13,7 +13,6 @@ A macOS app that shows the changes Claude Code makes in a git repository: files,
 | `make install`, `make dmg` | copy to /Applications, and make a disk image |
 | `make identity` | once on each Mac: a certificate of its own for signing, so macOS keeps the permissions after a new build |
 | `make icon` | draw `Resources/AppIcon.icns` and the icons in `Sources/VibeDiffCore/Web` again after a change to `Resources/make-icon.swift` |
-| `make phone` | copy the page of a phone into `website/phone/`, where the website runs it beside a Mac that is only played |
 
 Run `make test` before every commit. `Tests/VibeDiffTests/RealRepoChecks.swift` holds measurements on a real repository; they run only with `VIBEDIFF_CHECK_REPO=<path>`, best in release (`swift test -c release`, with the flags from the Makefile).
 
