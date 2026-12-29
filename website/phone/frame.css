@@ -1,0 +1,4 @@
+/* The page of a phone inside the website: at the end of a list the website moves on, where the real page has nothing behind it. */
+html, body, .scroll, #talk, #screen, #commands, #panel pre { overscroll-behavior: auto; }
+/* Narrower than the names at its top need, it leaves the name of the account out. */
+@media (max-width: 371px) { #account > span:first-child { display: none; } }

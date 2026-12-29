@@ -17,7 +17,7 @@ OLD_COPY := $(INSTALL_DIR)/.VibeDiff-old.app
 VERSION := $(shell plutil -extract CFBundleShortVersionString raw Info.plist)
 DMG := build/VibeDiff-$(VERSION).dmg
 
-.PHONY: build test app run install dmg icon identity clean
+.PHONY: build test app run install dmg icon identity phone clean
 
 build:
 	swift build
@@ -85,6 +85,15 @@ icon:
 	iconutil -c icns -o Resources/AppIcon.icns build/AppIcon.iconset
 
 # Once on each Mac. macOS remembers permissions by the signature, and an ad hoc one is new with every build.
+# The page of a phone as the website runs it, beside a Mac that is only played (website/phone/mac.js).
+phone:
+	cp Sources/VibeDiffCore/Web/remote.css Sources/VibeDiffCore/Web/remote.js Sources/VibeDiffCore/Web/project.js Sources/VibeDiffCore/Web/remote.png website/phone/
+	sed -e '/rel="icon"/d' -e '/apple-touch-icon/d' -e '/rel="manifest"/d' \
+		-e 's|href="/remote.css">|href="remote.css"><link rel="stylesheet" href="frame.css">|' \
+		-e 's|<script src="/remote.js" defer>|<script src="mac.js" defer></script><script src="remote.js" defer>|' \
+		-e 's|src="/project.js"|src="project.js"|' -e 's|src="/remote.png"|src="remote.png"|' \
+		Sources/VibeDiffCore/Web/remote.html > website/phone/index.html
+
 identity:
 	sh Resources/make-signing-identity.sh "$(SIGNER)"
 
