@@ -361,7 +361,8 @@ function showProjects() {
 
 async function enter(next) {
   $("switcher").close()
-  if (path !== next) {
+  // A reload or a notification sets the path before the project was entered.
+  if (path !== next || !project) {
     project = null
     unchecked.clear()
     tab = null
