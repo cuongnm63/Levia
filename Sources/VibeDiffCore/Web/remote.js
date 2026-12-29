@@ -850,7 +850,8 @@ $("add").onclick = () => {
 
 // The limits of a plan
 
-const limitName = limit => (limit.kind === "session" ? "5 hours" : limit.group === "weekly" ? "7 days" : limit.kind.replaceAll("_", " ")) + (limit.scope ? `, ${limit.scope}` : "")
+// The Mac names them; an older one does not.
+const limitName = limit => limit.name ?? (limit.kind === "session" ? "5 hours" : limit.group === "weekly" ? "7 days" : limit.kind.replaceAll("_", " ")) + (limit.scope ? `, ${limit.scope}` : "")
 const limitLook = limit => limit.severity === "normal" ? "" : limit.severity === "warning" ? "warning" : "critical"
 
 function resetTime(seconds) {

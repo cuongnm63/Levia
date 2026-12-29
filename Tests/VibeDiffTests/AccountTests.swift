@@ -259,11 +259,12 @@ struct AccountTests {
         #expect(monitor.mayReadUsage(of: nil, pause: .zero))
         await monitor.readUsage(of: nil, pause: .seconds(10), with: launcher)
         #expect(launches == 1)
-        // Claude Code knows no plan of Codex.
+        // Every account has its own time.
         let codex = ClaudeAccount(id: "c", name: "Codex", folder: "/h/.codex", tool: .codex)
-        await monitor.readUsage(of: codex, pause: .zero, with: launcher)
-        #expect(launches == 1)
-        #expect(!monitor.mayReadUsage(of: codex, pause: .zero))
+        #expect(monitor.mayReadUsage(of: codex, pause: .seconds(10)))
+        await monitor.readUsage(of: codex, pause: .seconds(10), with: launcher)
+        #expect(launches == 2)
+        #expect(!monitor.mayReadUsage(of: codex, pause: .seconds(10)))
     }
 
     @Test func limitsAreNamedAndColoredAsOnThePhone() {

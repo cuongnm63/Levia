@@ -66,7 +66,8 @@ extension ClaudeLaunch {
     /// nil when the tool does not answer.
     public func login(timeout: Duration = .seconds(15)) async -> ClaudeLogin? {
         if tool == .codex {
-            // Its status says nothing but yes or no: 0 with a login.
+            if let login = await codexStatus(asksUsage: false, timeout: timeout)?.login { return login }
+            // An older Codex has no such server. Its status says nothing but yes or no: 0 with a login.
             guard let (_, status) = await answer(to: ["login", "status"], in: folder, timeout: timeout) else { return nil }
             return ClaudeLogin(isLoggedIn: status == 0, email: nil)
         }

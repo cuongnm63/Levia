@@ -3,10 +3,7 @@ import VibeDiffCore
 
 /// How the limits of a plan are named and colored, as on the page of a phone.
 enum UsageLook {
-    static func name(_ limit: PlanUsage.Limit) -> String {
-        let name = limit.kind == "session" ? "5 hours" : limit.group == "weekly" ? "7 days" : limit.kind.replacingOccurrences(of: "_", with: " ")
-        return limit.scope.map { "\(name), \($0)" } ?? name
-    }
+    static func name(_ limit: PlanUsage.Limit) -> String { limit.name }
 
     static func color(_ limit: PlanUsage.Limit) -> NSColor { limit.severity == "normal" ? Theme.accent : limit.severity == "warning" ? Theme.asks : Theme.removedCount }
     static func percent(_ limit: PlanUsage.Limit) -> Int { Int(limit.percent(at: .now).rounded()) }

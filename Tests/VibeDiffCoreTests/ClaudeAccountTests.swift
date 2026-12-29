@@ -58,6 +58,53 @@ struct ClaudeAccountTests {
         }
     }
 
+    /// A stand-in for `codex app-server`: a line for each request, with one that nobody asked for in between.
+    @Test func codexSaysWhoIsLoggedInAndHowMuchIsUsed() async throws {
+        let codex = ClaudeAccount(id: "2", name: "Codex", folder: "/h/.codex-work", tool: .codex)
+        let folder = try TemporaryFolder(), file = try folder.executable("codex")
+        let script = """
+        #!/bin/sh
+        [ "$1" = "app-server" ] || exit 9
+        while IFS= read -r line; do
+          case "$line" in
+            *'"id":0'*) echo '{"id":0,"result":{"userAgent":"stand-in"}}';;
+            *account/read*) echo '{"method":"account/updated","params":{}}'; echo '{"id":1,"result":{"account":{"type":"chatgpt","email":"'"$CODEX_HOME"'","planType":"plus"},"requiresOpenaiAuth":true}}';;
+            *account/rateLimits/read*) echo '{"id":2,"result":{"rateLimits":{"limitId":"codex","limitName":null,"primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":1730947200},"secondary":{"usedPercent":91.5,"windowDurationMins":10080,"resetsAt":1731000000}}}}';;
+          esac
+        done
+        """
+        try script.write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        let launch = ClaudeLaunch(executable: file, folder: folder.url, environment: [:], session: .new, tool: .codex).using(codex)
+        #expect(await launch.login() == ClaudeLogin(isLoggedIn: true, email: "/h/.codex-work"))
+        let usage = try #require(await launch.usage())
+        #expect(usage.limits.map(\.name) == ["5 hours", "7 days"])
+        #expect(usage.limits.map(\.percent) == [25, 91.5])
+        #expect(usage.limits.map(\.severity) == ["normal", "critical"])
+        #expect(usage.fiveHours?.resetsAt == Date(timeIntervalSince1970: 1_730_947_200) && usage.sevenDays?.minutes == 10080)
+    }
+
+    @Test func theAnswersOfCodexAreReadLineByLine() throws {
+        var reading = CodexStatus.Reading()
+        let begun = #"{"id":0,"result":{}}"# + "\n" + #"{"method":"account/updated","params":{}}"# + "\n" + #"{"id":1,"result":{"account":null,"requiresOpenaiAuth":true}}"#
+        // The line of the account has not ended yet.
+        let afterGreeting = reading.take(Data(begun.utf8), wanted: [1, 2])
+        #expect(afterGreeting && reading.status.login == nil)
+        let afterAccount = reading.take(Data("\n".utf8), wanted: [1, 2])
+        #expect(afterAccount && reading.status.login == ClaudeLogin(isLoggedIn: false, email: nil))
+        // An error is an answer too: there is nothing more to wait for.
+        let afterLimits = reading.take(Data((#"{"id":2,"error":{"code":-32600,"message":"no"}}"# + "\n").utf8), wanted: [1, 2])
+        #expect(!afterLimits && reading.status.usage == nil && reading.answered == [0, 1, 2])
+
+        let odd = try JSONDecoder().decode(JSONValue.self, from: Data(#"{"rateLimits":{"primary":{"usedPercent":120,"windowDurationMins":15,"resetsAt":1730947200},"secondary":null}}"#.utf8))
+        let usage = try #require(PlanUsage(codex: odd))
+        #expect(usage.limits.map(\.name) == ["15 minutes"])
+        #expect(usage.limits[0].percent == 100 && usage.limits[0].kind == "session")
+        #expect(PlanUsage.Limit(kind: "x", group: "", percent: 1, minutes: 60).name == "1 hour")
+        #expect(PlanUsage.Limit(kind: "weekly_scoped", group: "weekly", percent: 1, scope: "Opus").name == "7 days, Opus")
+        #expect(PlanUsage.Limit(kind: "session", group: "session", percent: 1).name == "5 hours")
+    }
+
     @Test func asksWhoIsLoggedIn() async throws {
         #expect(try await login(#"echo '{"authMethod":"claude.ai","email":"'"$CLAUDE_CONFIG_DIR"'"}'"#) == ClaudeLogin(isLoggedIn: true, email: "/h/.claude-work"))
         #expect(try await login(#"echo '{"authMethod":"none"}'; exit 1"#) == ClaudeLogin(isLoggedIn: false, email: nil))

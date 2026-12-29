@@ -4,7 +4,7 @@ import VibeDiffCore
 // MARK: How much of a plan is used
 
 extension ProjectWindowController {
-    /// After an answer the numbers are new, so they may be asked for again soon; while Claude works, once a minute.
+    /// After an answer the numbers are new, so they may be asked for again soon; while Claude works, or Codex is looked at, once a minute.
     private static let pauseAfterAnswer: Duration = .seconds(10), pauseAtWork: Duration = .seconds(60)
 
     /// Every 10 seconds, a look at two files of each chat, which costs nothing. Claude Code itself is asked only when a chat has answered since the last look, or still works.
@@ -31,12 +31,14 @@ extension ProjectWindowController {
             }
         }
         answered = answered.filter { id, _ in rightPane.chats.contains { ObjectIdentifier($0) == id } }
+        // Codex has no hooks that say when it has answered: its numbers are asked for while its chat is looked at.
+        if chat.tool == .codex, chat.isRunning, NSApp.isActive, window?.isKeyWindow == true { askUsage(of: chat.account, pause: Self.pauseAtWork) }
     }
 
-    /// Not more often than `pause`, whoever asks; only Claude Code knows a plan, and only of somebody who is logged in.
+    /// Not more often than `pause`, whoever asks, and only of somebody who is logged in: nobody else has a plan.
     func askUsage(of account: ClaudeAccount?, pause: Duration) {
-        guard account?.tool != .codex, monitor[account].login?.isLoggedIn == true else { return }
-        Task { [monitor, launcher] in await monitor.readUsage(of: account, pause: pause, with: launcher) }
+        guard monitor[account].login?.isLoggedIn == true else { return }
+        Task { [monitor, launcher = launcher(for: account)] in await monitor.readUsage(of: account, pause: pause, with: launcher) }
     }
 
     /// The two limits of the shown chat's account, beside its name.

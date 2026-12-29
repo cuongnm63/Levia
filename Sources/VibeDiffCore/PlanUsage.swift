@@ -12,14 +12,29 @@ public struct PlanUsage: Equatable, Sendable {
         public let scope: String?
         /// Such as `normal`, `warning` or `critical`.
         public let severity: String
+        /// How long its window is, where the tool says so: Codex does, Claude Code names the window instead.
+        public let minutes: Int?
 
-        public init(kind: String, group: String, percent: Double, resetsAt: Date? = nil, scope: String? = nil, severity: String = "normal") {
+        public init(kind: String, group: String, percent: Double, resetsAt: Date? = nil, scope: String? = nil, severity: String = "normal", minutes: Int? = nil) {
             self.kind = kind
             self.group = group
             self.percent = percent
             self.resetsAt = resetsAt
             self.scope = scope
             self.severity = severity
+            self.minutes = minutes
+        }
+
+        /// "5 hours", "7 days": the window by its length, or by its name without one.
+        public var name: String {
+            let span: String
+            if let minutes {
+                func count(_ number: Int, _ unit: String) -> String { "\(number) \(unit)\(number == 1 ? "" : "s")" }
+                span = minutes % 1440 == 0 ? count(minutes / 1440, "day") : minutes % 60 == 0 ? count(minutes / 60, "hour") : count(minutes, "minute")
+            } else {
+                span = kind == "session" ? "5 hours" : group == "weekly" ? "7 days" : kind.replacingOccurrences(of: "_", with: " ")
+            }
+            return scope.map { "\(span), \($0)" } ?? span
         }
 
         /// Nothing is used once the window has begun again.
@@ -53,8 +68,9 @@ extension ClaudeLaunch {
     static let usageArguments = ["-p", "/usage", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
                                  "--strict-mcp-config", "--settings", #"{"disableAllHooks":true}"#]
 
-    /// Asks a Claude Code of its own, outside the project and the conversation. nil when there is no answer.
+    /// Asks a Claude Code of its own, outside the project and the conversation, or a Codex. nil when there is no answer.
     public func usage(timeout: Duration = .seconds(30)) async -> PlanUsage? {
+        if tool == .codex { return await codexStatus(asksUsage: true, timeout: timeout)?.usage }
         let output = await answer(to: Self.usageArguments, in: FileManager.default.temporaryDirectory, timeout: timeout)?.output ?? Data()
         for line in output.split(separator: UInt8(ascii: "\n")) {
             if let value = try? JSONDecoder().decode(JSONValue.self, from: Data(line)), let usage = PlanUsage(value) { return usage }

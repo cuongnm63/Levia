@@ -16,7 +16,7 @@ Some projects are worked on with Codex and some with Claude Code. The window is 
 
 ## Not goals
 
-- No messages of Codex on the page of a phone, no notices when it asks or is done, no usage of its plan, no list of its earlier conversations: all of these come from the hooks and files of Claude Code, which Codex does not have in that form.
+- No messages of Codex on the page of a phone, no notices when it asks or is done, no list of its earlier conversations: all of these come from the hooks and files of Claude Code, which Codex does not have in that form.
 - (Changed the same day, on the user's word: the buttons that put something in the chat, such as Ask Claude and Send to Claude, and the two menu items name what runs in the shown chat.)
 
 ## Approaches
@@ -43,7 +43,7 @@ Asked for the same day: usage on the Mac as on the phone, with the list of accou
 
 - The button of the shown chat's account has two small bars, for 5 hours and for 7 days, and the number of the one that is nearest to its end. The list is a card for each account: its letter, its name with the sign of the tool, who is logged in, In use or Switch, and every limit with its bar and when it begins again. The colors are those of the page.
 - Every question is a Claude Code of its own for a moment (`claude -p /usage`), so not every 10 seconds: a window looks every 10 seconds at the two files that the hooks of a chat write, which costs nothing, and asks Claude Code only when a chat has answered since the last look, once a minute while one works, once when a chat begins, and for the open list.
-- Codex has no usage that Claude Code could tell; its card has none.
+- Codex tells its own, asked for the same day: `codex app-server` answers `account/read` with who is logged in and `account/rateLimits/read` with two windows, each with the percent that is used, its length in minutes and when it begins again. The app starts one for a moment, writes the requests as lines of JSON and ends it when the answers are there. The windows are named by their length, and from 75 percent on they are yellow, from 90 red, because Codex names no severity. Without hooks nothing says when Codex has answered, so its numbers are asked for once a minute while its chat is shown in the window in front, when a chat begins, and for the open list.
 
 ## Left to the builder
 

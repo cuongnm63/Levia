@@ -204,7 +204,7 @@ final class RemoteSession {
             let asking = window.allAccounts.map { account in
                 Task {
                     if window.monitor[account].login == nil { _ = await window.askLogin(of: account) }
-                    if window.monitor[account].login?.isLoggedIn == true { await window.monitor.readUsage(of: account, with: window.launcher) }
+                    if window.monitor[account].login?.isLoggedIn == true { await window.monitor.readUsage(of: account, with: window.launcher(for: account)) }
                 }
             }
             for one in asking { await one.value }
@@ -249,7 +249,7 @@ final class RemoteSession {
                 guard let self, let window, hub.windows().values.contains(where: { $0 === window }) else { break }
                 let state = await state(of: window, withTerminals: hub.allowsTerminals)
                 guard !Task.isCancelled else { return }
-                if window.monitor.isAutomatic, let chat = tab as? ClaudeTab, chat.isRunning { Task { await window.monitor.readUsage(of: chat.account, with: window.launcher) } }
+                if window.monitor.isAutomatic, let chat = tab as? ClaudeTab, chat.isRunning { Task { await window.monitor.readUsage(of: chat.account, with: window.launcher(for: chat.account)) } }
                 if state != last, await !send(["event": .string("project"), "value": state]) { return }
                 last = state
                 try? await Task.sleep(for: .milliseconds(600))
@@ -304,7 +304,7 @@ final class RemoteSession {
 
     private static func usage(of account: ClaudeAccount?, in window: ProjectWindowController) -> JSONValue {
         .list(window.monitor[account].usage?.limits ?? []) { limit in
-            .object(["kind": .string(limit.kind), "group": .string(limit.group), "scope": .text(limit.scope), "percent": .number(limit.percent(at: .now).rounded()),
+            .object(["kind": .string(limit.kind), "group": .string(limit.group), "name": .string(limit.name), "scope": .text(limit.scope), "percent": .number(limit.percent(at: .now).rounded()),
                      "resetsAt": limit.resetsAt.map(JSONValue.date) ?? .null, "severity": .string(limit.severity)])
         }
     }
@@ -326,7 +326,7 @@ final class RemoteSession {
                 switch message["asks"]?.stringValue {
                 case "login": group.addTask { _ = await window.askLogin(of: account) }
                 // Only somebody who is logged in has a plan.
-                case "usage" where window.monitor[account].login?.isLoggedIn != false: group.addTask { await window.monitor.readUsage(of: account, pause: .seconds(30), with: window.launcher) }
+                case "usage" where window.monitor[account].login?.isLoggedIn != false: group.addTask { await window.monitor.readUsage(of: account, pause: .seconds(30), with: window.launcher(for: account)) }
                 default: break
                 }
             }
