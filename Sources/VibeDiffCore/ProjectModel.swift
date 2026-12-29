@@ -58,6 +58,8 @@ public final class ProjectModel {
 
     /// All files, only while `showsAllFiles`.
     public private(set) var fileTree: FileTree?
+    /// What git ignores beside them.
+    public private(set) var ignored = IgnoredPaths()
     public private(set) var packages: [ScriptPackage] = []
     /// The paths of the shell scripts.
     public private(set) var shellScripts: [String] = []
@@ -68,7 +70,7 @@ public final class ProjectModel {
     public var showsAllFiles = false {
         didSet {
             guard showsAllFiles != oldValue else { return }
-            if showsAllFiles { start() } else { fileTree = nil }
+            if showsAllFiles { start() } else { (fileTree, ignored) = (nil, IgnoredPaths()) }
         }
     }
     /// False until git has answered once: until then an empty list says nothing.
@@ -718,9 +720,13 @@ public final class ProjectModel {
         }
         hasReadPackages = true
         if showsAllFiles, let tree = try? await client.fileTree(), showsAllFiles {
+            let ignored = (try? await client.ignoredPaths()) ?? IgnoredPaths()
+            guard showsAllFiles else { return flush() }
+            set(\.ignored, ignored)
             set(\.fileTree, tree)
-            // It stayed on screen as one of all files, and is not one of them any more.
-            if let file = currentSelection, file.status == .unchanged, lineRequest == nil, !tree.contains(file.path) { clearSelection() }
+            // It stayed on screen as one of all files, and is not one of them any more. An ignored one is on no list of git.
+            if let file = currentSelection, file.status == .unchanged, lineRequest == nil, !tree.contains(file.path),
+               !(ignored.contains(file.path) && root.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent(file.path).path) } == true) { clearSelection() }
         }
         if !stopped { flush() }
     }

@@ -56,6 +56,26 @@ import Testing
     }
 }
 
+@Suite struct IgnoredPathsTests {
+    @Test func ignoredFilesStandAmongTheOthers() async throws {
+        let repo = try TemporaryRepo()
+        try repo.write(".gitignore", "node_modules\n.env\n*.log\n.DS_Store\n")
+        try repo.write("src/a.ts")
+        try repo.commitAll()
+        for path in [".env", ".DS_Store", "src/debug.log", "node_modules/left/index.js", "node_modules/.bin/run", "logs/one.log"] { try repo.write(path) }
+        try FileManager.default.createSymbolicLink(at: repo.url("node_modules/link"), withDestinationURL: repo.url("node_modules/left"))
+        let client = try await GitClient.open(repo.root), tree = try await client.fileTree(), ignored = try await client.ignoredPaths()
+        func shown(_ folder: String) -> [String] { tree.entries(in: folder, with: ignored, root: repo.root).map { ($0.isIgnored ? "-" : "") + $0.name + ($0.isFolder ? "/" : "") } }
+        #expect(shown("").filter { !$0.hasSuffix("logs/") } == ["-node_modules/", "src/", "-.env", ".gitignore"])
+        #expect(shown("src") == ["a.ts", "-debug.log"] && shown("logs") == ["-one.log"])
+        // From the disk, and a link to a folder is one.
+        #expect(shown("node_modules") == ["-.bin/", "-left/", "-link/"] && shown("node_modules/left") == ["-index.js"])
+        #expect(ignored.contains(".env") && ignored.contains("node_modules/left/index.js") && !ignored.contains("src/a.ts") && !ignored.contains("src"))
+        // The search and Go to File go on without them.
+        #expect(!tree.contains(".env") && tree.count == 2)
+    }
+}
+
 @Suite struct ChangeTreeTests {
     private func file(_ path: String) -> ChangedFile { ChangedFile(path: path, status: .modified) }
 

@@ -1,13 +1,14 @@
 import AppKit
 import VibeDiffCore
 
-/// All files of the project as a tree below its top folder; folders are read from the compact list when they are opened.
+/// All files of the project as a tree below its top folder, also those that git ignores; folders are read from the compact list when they are opened, ignored ones from the disk.
 final class FilesViewController: SidebarListController {
     private let model: ProjectModel
     private let store: ProjectStore
     private var openFolders: Set<String>
     private var isRootOpen: Bool { didSet { store.isRootClosed = !isRootOpen } }
     private var shownTree: FileTree? { didSet { entries = [:] } }
+    private var shownIgnored = IgnoredPaths()
     /// Of the folders that were open: looked up and sorted once.
     private var entries: [String: [FileTree.Entry]] = [:]
     private var shownFiles: [ChangedFile] = []
@@ -40,6 +41,8 @@ final class FilesViewController: SidebarListController {
                 isRootOpen.toggle()
             } else {
                 if openFolders.remove(path) == nil { openFolders.insert(path) }
+                // Nobody says when something changes in there.
+                entries = entries.filter { [shownIgnored] in !shownIgnored.contains($0.key) }
                 store.openFolders = openFolders
             }
             showRows()
@@ -61,7 +64,12 @@ final class FilesViewController: SidebarListController {
 
     private func revealWanted() {
         guard let (path, until) = wanted, let tree = shownTree else { return }
-        let isFolder = !tree.contains(path), isThere = !isFolder || !tree.entries(in: path).isEmpty
+        var isFolder = !tree.contains(path), isThere = !isFolder || !tree.entries(in: path).isEmpty
+        if !isThere, shownIgnored.contains(path), let root = model.root {
+            var isDirectory: ObjCBool = false
+            isThere = FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path, isDirectory: &isDirectory)
+            isFolder = isDirectory.boolValue
+        }
         if isThere || until < Date() { wanted = nil }
         guard isThere else { return }
         if !isRootOpen { isRootOpen = true }
@@ -78,7 +86,8 @@ final class FilesViewController: SidebarListController {
     override func update() {
         guard isViewLoaded else { return }
         defer { revealWanted() }
-        if let tree = model.fileTree, tree != shownTree || model.allChanges != shownFiles {
+        if let tree = model.fileTree, tree != shownTree || model.ignored != shownIgnored || model.allChanges != shownFiles {
+            shownIgnored = model.ignored
             shownTree = tree
             shownFiles = model.allChanges
             changed = Dictionary(shownFiles.map { ($0.path, $0) }, uniquingKeysWith: { $1 })
@@ -91,6 +100,7 @@ final class FilesViewController: SidebarListController {
         } else if model.fileTree == nil, shownTree != nil {
             // The paths are dropped while the list is not shown; its few rows stay, with the scrolling and the selection.
             shownTree = nil
+            shownIgnored = IgnoredPaths()
             shownFiles = []
             changed = [:]
             changedFolders = []
@@ -110,17 +120,17 @@ final class FilesViewController: SidebarListController {
         var rows = [TreeRow(id: TreeRow.rootID, name: root.lastPathComponent, kind: .folder(isOpen: isRootOpen), icon: .folder(root.lastPathComponent, isOpen: isRootOpen),
                             toolTip: (root.path as NSString).abbreviatingWithTildeInPath, isMarked: !changed.isEmpty)]
         func add(_ folder: String, depth: Int) {
-            let inner = entries[folder] ?? tree.entries(in: folder)
+            let inner = entries[folder] ?? tree.entries(in: folder, with: shownIgnored, root: root)
             entries[folder] = inner
             for entry in inner where !(entry.isFolder && ProjectModel.editorFolders.contains(entry.name)) {
                 let path = folder.isEmpty ? entry.name : folder + "/" + entry.name
                 if entry.isFolder {
                     let isOpen = openFolders.contains(path)
                     rows.append(TreeRow(id: TreeRow.folderID(path), name: entry.name, depth: depth, kind: .folder(isOpen: isOpen), icon: .folder(path, isOpen: isOpen),
-                                        toolTip: path, isMarked: changedFolders.contains(path)))
+                                        toolTip: path, isMarked: changedFolders.contains(path), isIgnored: entry.isIgnored))
                     if isOpen { add(path, depth: depth + 1) }
                 } else {
-                    rows.append(TreeRow(id: path, name: entry.name, depth: depth, icon: .file(path), mark: changed[path].flatMap { FileMark($0) }, toolTip: path))
+                    rows.append(TreeRow(id: path, name: entry.name, depth: depth, icon: .file(path), mark: changed[path].flatMap { FileMark($0) }, toolTip: path, isIgnored: entry.isIgnored))
                 }
             }
         }

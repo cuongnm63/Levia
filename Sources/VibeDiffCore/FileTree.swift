@@ -5,6 +5,8 @@ public struct FileTree: Equatable, Sendable {
     public struct Entry: Equatable, Sendable {
         public let name: String
         public let isFolder: Bool
+        /// Git ignores it.
+        public var isIgnored = false
     }
 
     private let bytes: [UInt8]

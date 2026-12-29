@@ -19,7 +19,7 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 ## What it does
 
 - Has its places as tabs at the top: **Code**, the whole project as a folder tree with the changed files marked; **Changes**; **Pull requests**; and **Issues**. The bar at the bottom has the terminal, the scripts that run, with the address they serve, the list of all scripts, and the history.
-- Lists modified, added, deleted and renamed files as a folder tree, and new files that git does not know yet. Files in `.gitignore` are left out. Names have WebStorm's colors: blue for changed, green for added, red for new files that were not added to git yet, gray for deleted.
+- Lists modified, added, deleted and renamed files as a folder tree, and new files that git does not know yet. Files in `.gitignore` are left out there; in Code, the tree of all files, they stand in gray among the others. Names have WebStorm's colors: blue for changed, green for added, red for new files that were not added to git yet, gray for deleted.
 - Shows the project's own folder at the top of the tree, with everything else inside it. ⌘C and ⌘V copy files and folders there, also from and to Finder, and ⌘X and ⌘V move them: into the selected folder or beside the selected file, never over something with the same name. Tabs follow a moved file, and git sees its new place.
 - Opens a file of the tree with a double click; one click selects it, and with ⌘ or ⇧ several. Folders of editors, `.idea` and `.vscode`, are left out there.
 - Keeps every file you click in Changes, or open, in a tab above the code. Walking through the files with the keyboard uses one passing tab, in italics; a double click keeps it. A tab stays when its file is committed, and remembers where you were in it.

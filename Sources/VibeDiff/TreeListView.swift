@@ -17,6 +17,8 @@ struct TreeRow: Equatable {
     var toolTip = ""
     /// A folder with changes inside, or a script that runs.
     var isMarked = false
+    /// Git ignores it.
+    var isIgnored = false
     /// Room for the mark, so that names line up.
     var hasDot = false
     /// nil: no box to check.
@@ -37,7 +39,7 @@ struct TreeRow: Equatable {
     static func folderPath(_ id: String) -> String { String(id.dropLast()) }
 
     /// Everything in the list of changes changed, so only what is unusual has a color there.
-    var color: NSColor? { isFlat && mark != .conflicted && mark != .deleted ? nil : mark?.color }
+    var color: NSColor? { isIgnored ? Theme.gutterText : isFlat && mark != .conflicted && mark != .deleted ? nil : mark?.color }
 }
 
 final class TreeListView: NSView {
