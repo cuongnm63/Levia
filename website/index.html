@@ -334,12 +334,12 @@
     <div class="page">
       <h2 class="big">Answer Claude from your phone.</h2>
       <p class="lead">Your Mac does the work, also while it is locked.</p>
-      <p class="story" id="story" role="group" aria-label="What the phone shows" hidden><i class="ind" aria-hidden="true"></i><button type="button" class="on" aria-pressed="true" data-step="asks">It asks.</button><button type="button" aria-pressed="false" data-step="works">It works.</button><button type="button" aria-pressed="false" data-step="review">You review.</button></p>
-      <div class="handset" id="handset">
-        <div class="phones">
-          <figure><a class="zoom" href="media/phone-ask.webp"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A chat on the phone: Claude edited three files and asks to run npm test, with Yes and two other answers as buttons."></a><figcaption>It asks.</figcaption></figure>
-          <figure><a class="zoom" href="media/phone-done.webp"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The same chat a moment later: the tests passed, 3 files changed, and Review leads to them."></a><figcaption>It works.</figcaption></figure>
-          <figure><a class="zoom" href="media/phone-diff.webp"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green, with a button for the next file."></a><figcaption>You review.</figcaption></figure>
+      <div class="pop">
+        <div class="pops" id="pops">
+          <div class="ph" aria-hidden="true"><div class="screen"><p class="sbar"><b>9:41</b><i></i><svg viewBox="0 0 26 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="currentColor"/><path d="M23.5 4.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></p><div class="shots"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""></div></div></div>
+          <a class="piece p-asks" href="media/phone-ask.webp"><b>It asks.</b><span class="cut"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A question on the phone: run npm test? The first answer is Yes."></span></a>
+          <a class="piece p-works" href="media/phone-done.webp"><b>It works.</b><span class="cut"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="What Claude did: it read cart.ts, edited two files, wrote a test and ran npm test."></span></a>
+          <a class="piece p-review" href="media/phone-diff.webp"><b>You review.</b><span class="cut"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green."></span></a>
         </div>
       </div>
       <p class="note">A PWA for your Home Screen, no app store needed. It connects through Tailscale or your own Cloudflare Tunnel.</p>

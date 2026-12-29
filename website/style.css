@@ -248,7 +248,7 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .wtabs button { display: flex; align-items: center; gap: 7px; font: 500 14.5px var(--sans); color: var(--soft); transition: color 0.18s; }
 .wtabs button:hover, .wtabs .on { color: var(--text); }
 .wtabs b { font-weight: 500; color: var(--dim); }
-.wtabs .ind, .story .ind { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; border-radius: 1px; background: var(--accent); opacity: 0; transition: transform 0.38s var(--ease), width 0.38s var(--ease), opacity 0.2s; }
+.wtabs .ind { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; border-radius: 1px; background: var(--accent); opacity: 0; transition: transform 0.38s var(--ease), width 0.38s var(--ease), opacity 0.2s; }
 .wpage.swap, .irows.swap { animation: swap 0.32s var(--ease); }
 .cols, .sides { display: grid; grid-template-columns: minmax(0, 1fr); }
 .told { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 22px 16px 24px; }
@@ -411,20 +411,47 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
   .sides { grid-template-columns: 236px minmax(0, 1fr); min-height: 420px; }
   .flist { border-bottom: 0; border-right: 1px solid var(--line); }
 }
-/* Pictures of the page of a phone */
-.zoom { display: block; cursor: zoom-in; }
-.zoom img { width: 100%; height: auto; transition: transform 0.3s var(--ease), box-shadow 0.3s, filter 0.3s; }
-.phones { margin-top: 32px; display: flex; gap: 14px; }
-.phones figure { flex: 1; min-width: 0; }
-.phones img { border-radius: 16px; box-shadow: 0 0 0 1px var(--line2); }
-.phones .zoom:hover img { transform: translateY(-4px); filter: brightness(1.08); }
-.phones figcaption { font-size: 15px; color: var(--soft); margin-top: 12px; text-align: center; }
-.story { position: relative; display: flex; gap: 22px; width: min(100%, 390px); margin: 30px auto 0; border-bottom: 1px solid var(--line); }
-.story button { height: 40px; font: 500 15px var(--sans); color: var(--soft); transition: color 0.18s; }
-.story button:hover, .story .on { color: var(--text); }
-/* With JavaScript a frame with the page of a phone stands in place of the pictures */
-.handset.live { width: min(100% + 12px, 390px); height: 720px; margin: 18px max(-6px, (100% - 390px) / 2) 0; border-radius: 22px; overflow: hidden; background: var(--back); box-shadow: 0 0 0 1px var(--line2), 0 34px 60px -34px #000; }
-.handset iframe { display: block; width: 100%; height: 100%; border: 0; }
+/* Pictures of the page of a phone: pieces stand out of a phone, each cut from the picture of a whole screen.
+   Lengths are hundredths of the width. --t is where a piece begins in its picture, --h how much of it is shown, both in widths of the picture. */
+.pop { container: pop / inline-size; margin: 32px -8px 0; }
+.pops { position: relative; height: 108cqw; --pw: 47.2; --px: 26.4; --py: 1; --sw: calc(var(--pw) * 0.948); --sx: calc(var(--px) + var(--pw) * 0.026); --sy: calc(var(--py) + var(--pw) * 0.156); }
+.ph { position: absolute; left: calc(var(--px) * 1cqw); top: calc(var(--py) * 1cqw); width: calc(var(--pw) * 1cqw); padding: calc(var(--pw) * 0.026cqw); border-radius: calc(var(--pw) * 0.155cqw); background: #050506; box-shadow: 0 0 0 1.5px #55586a, 0 30px 60px -24px #000; cursor: pointer; }
+.screen { overflow: hidden; border-radius: calc(var(--pw) * 0.13cqw); background: var(--back); }
+.sbar { position: relative; display: flex; align-items: center; justify-content: space-between; height: calc(var(--pw) * 0.13cqw); padding: 0 calc(var(--pw) * 0.085cqw); font-size: calc(var(--pw) * 0.045cqw); }
+.sbar b { font-weight: 600; }
+.sbar i { position: absolute; left: 36.5%; top: 26%; width: 27%; height: 54%; border-radius: 99px; background: #000; }
+.sbar svg { width: calc(var(--pw) * 0.075cqw); }
+.shots { display: grid; }
+.shots img { grid-area: 1 / 1; width: 100%; height: auto; opacity: 0; transition: opacity 0.4s; }
+.shots img:first-child { opacity: 0.2; }
+.one .shots img { opacity: 0; }
+.one .shots .on { opacity: 1; }
+.piece { position: absolute; left: calc(var(--x) * 1cqw); top: calc(var(--y) * 1cqw); width: calc(var(--w) * 1cqw); --home: translate(calc((var(--sx) - var(--x)) * 1cqw), calc((var(--sy) + var(--t) * var(--sw) - var(--y)) * 1cqw)) scale(calc(var(--sw) / var(--w))) rotate(0deg); }
+.p-asks { --x: 0.8; --y: 14; --w: 54.8; --t: 0.9641; --h: 0.6385; --r: -2deg; }
+.p-works { --x: 42.8; --y: 51; --w: 56.1; --t: 0.6923; --h: 0.359; --r: 1.6deg; }
+.p-review { --x: 3.4; --y: 77.6; --w: 53.4; --t: 1.141; --h: 0.4103; --r: -1.2deg; }
+.piece b { position: absolute; bottom: calc(100% + 16px); left: 6px; font: 650 22px/1.2 var(--sans); letter-spacing: -0.01em; white-space: nowrap; transition: color 0.2s, opacity 0.3s; }
+.p-works b { left: auto; right: 6px; }
+.cut { display: block; overflow: hidden; aspect-ratio: 1 / var(--h); border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 1.5px var(--line2), 0 26px 50px -18px #000; transform-origin: 0 0; transform: translate(0, 0) scale(1) rotate(var(--r)); transition: transform 0.55s var(--ease), opacity 0.3s, box-shadow 0.3s; }
+.p-asks .cut { box-shadow: 0 0 0 2px var(--accent), 0 30px 60px -18px #000; }
+.cut img { width: 100%; height: auto; margin-top: calc(var(--t) * -100%); }
+.piece:focus-visible { outline: none; }
+.piece:focus-visible b { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+.piece:hover b, .piece.on b { color: var(--accent); }
+.pops:not(.one) .piece:hover .cut { transform: translate(0, -6px) scale(1.015) rotate(0deg); box-shadow: 0 0 0 2px var(--accent), 0 34px 60px -18px #000; }
+.one .piece:not(.on) b:not(:hover) { color: var(--soft); }
+.one .piece { pointer-events: none; }
+.one .piece b, .one .on .cut { pointer-events: auto; }
+.one .cut { opacity: 0; }
+.one .on .cut { opacity: 1; transform: var(--home); box-shadow: 0 0 0 2.5px var(--accent); }
+@container pop (max-width: 559.98px) {
+  .pops { height: 156cqw; --pw: 62; --px: 19; --py: 3; }
+  .p-asks { --x: 0; --y: 19; --w: 80; }
+  .p-works { --x: 19; --y: 83; --w: 81; }
+  .p-review { --x: 2; --y: 122; --w: 78; }
+  .piece b { bottom: calc(100% + 9px); left: 0; padding: 3px 10px; border-radius: 8px; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); font-size: 15px; }
+  .p-works b { left: auto; right: 0; }
+}
 
 /* Getting it */
 .get { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
@@ -521,7 +548,6 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
 .readn { display: none; }
 .vers { color: var(--dim); }
 
-/* A picture, larger */
 @keyframes fade { from { opacity: 0; } }
 @keyframes grow { from { transform: scale(0.94); opacity: 0; } }
 
@@ -579,9 +605,11 @@ html:has(.sheet[open]) { overflow: hidden; }
 /* Its sides are a shadow: a box that wide could be scrolled to on a phone */
 .anim .file.seen .big::before { content: ""; position: absolute; inset: -10px 0; z-index: -1; background: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); clip-path: inset(0 -100vmax); opacity: 0; animation: wash 1.4s var(--ease) both; pointer-events: none; }
 .anim .file:not(.seen) .stat i, .anim .file:not(.seen) .lim i::before { transform: scaleX(0); }
-.anim .story, .anim .handset { transition: opacity 0.5s var(--ease), transform 0.7s var(--ease); }
-.anim .file:not(.seen) :is(.story, .handset) { opacity: 0; transform: translateY(26px); }
-.anim .file.seen .handset { transition-delay: 0.16s; }
+.anim .file:not(.seen) .cut { opacity: 0; }
+.anim .file.seen .cut { animation: out 0.75s 0.5s var(--ease) backwards; }
+.anim .file.seen .p-works .cut { animation-delay: 0.68s; }
+.anim .file.seen .p-review .cut { animation-delay: 0.86s; }
+@keyframes out { from { opacity: 0; transform: var(--home); } 25% { opacity: 1; } }
 [data-in] { transition: opacity 0.4s var(--ease), transform 0.5s var(--ease); }
 .intro [data-in]:not(.in) { opacity: 0; transform: translateY(10px); }
 .intro .files li[data-in]:not(.in) { transform: translateX(-12px); }
@@ -631,6 +659,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 }
 @media (min-width: 620px) and (max-width: 999.98px) {
   .page { padding: 56px 28px 64px; }
+  .pop { margin: 40px -16px 0; }
   .pane { max-width: 720px; margin-left: auto; margin-right: auto; padding: 0 28px; }
   .chat { padding: 0 calc(50% - 360px); }
   .chat > * { margin-left: 28px; margin-right: 28px; }

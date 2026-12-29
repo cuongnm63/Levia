@@ -14,7 +14,7 @@
   const chat = $("#chat"), term = $("#term"), ask = $("#ask"), form = $("#say"), input = $("#input"), ghost = $("#ghost"), chips = $("#chips");
   const next = $("#next"), asksButton = $("#asks"), acct = $("#acct"), diff = $("#diff");
   const count = $("#count"), badge = $("#badge");
-  const story = $("#story"), handset = $("#handset");
+  const pops = $("#pops"), pieces = $$(".piece", pops);
   const download = $("[data-dl]").href, first = term.innerHTML, firstChips = chips.innerHTML;
   let current = -1, told = new Set([0]), token = 0, playing = false, allRead = false, dwell = 0;
 
@@ -32,7 +32,6 @@
     slide(strip, fileTabs[current]);
     slide(tabBar, tabs.find((tab) => tab.classList.contains("on")));
     $$(".wtabs").forEach((bar) => slide(bar, $(".on", bar)));
-    if (story) slide(story, $(".on", story));
   }
 
   function show(i) {
@@ -270,6 +269,7 @@
     if (e.key !== "Escape" || sheet.open) return;
     if (note.classList.contains("open")) return keep(false);
     if (!istates.hidden) return pickState(false);
+    if (pops.classList.contains("one")) return putBack(null);
     if ($(".ver").open) { $(".ver").open = false; return; }
     if (!ask.hidden) { asking(false); if (wide.matches) input.focus({ preventScroll: true }); }
   });
@@ -635,29 +635,29 @@
 
   $("#new").addEventListener("click", replay);
 
-  // The phone: the real page of a phone in a frame, beside a Mac that is only played (phone/mac.js). The three words above it follow, and lead there.
+  // The phone: a piece goes back to its place on it, and the whole screen lights up behind.
 
-  if (handset) {
-    const frame = document.createElement("iframe");
-    frame.title = "The page of a phone with an invented project: it can be used";
-    frame.loading = "lazy";
-    frame.src = "phone/index.html";
-    handset.replaceChildren(frame);
-    handset.classList.add("live");
-    story.hidden = false;
-    addEventListener("message", (e) => {
-      if (e.source !== frame.contentWindow || !e.data || e.data.vibediff !== "phone") return;
-      $$("button", story).forEach((button) => {
-        button.classList.toggle("on", button.dataset.step === e.data.step);
-        button.setAttribute("aria-pressed", button.dataset.step === e.data.step);
-      });
-      slide(story, $(".on", story));
+  function putBack(piece) {
+    const wanted = piece && !piece.classList.contains("on") ? piece : null;
+    pops.classList.toggle("one", !!wanted);
+    pieces.forEach((other) => {
+      other.classList.toggle("on", other === wanted);
+      other.setAttribute("aria-pressed", other === wanted);
     });
-    story.addEventListener("click", (e) => {
-      const pressed = e.target.closest("button");
-      if (pressed) frame.contentWindow.postMessage({ vibediff: "phone", go: pressed.dataset.step }, "*");
-    });
+    $$(".shots img", pops).forEach((shot) => shot.classList.toggle("on", !!wanted && shot.getAttribute("src") === wanted.getAttribute("href")));
   }
+
+  pieces.forEach((piece) => { piece.setAttribute("role", "button"); piece.setAttribute("aria-pressed", false); });
+  pops.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const piece = e.target.closest(".piece");
+    if (piece) { e.preventDefault(); return putBack(piece); }
+    if (e.target.closest(".ph")) putBack(pieces[pieces.findIndex((other) => other.classList.contains("on")) + 1]);
+  });
+  pops.addEventListener("keydown", (e) => {
+    const piece = e.key === " " && e.target.closest(".piece");
+    if (piece) { e.preventDefault(); putBack(piece); }
+  });
 
   // Watching what is on screen
 
