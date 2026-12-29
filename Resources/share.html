@@ -7,7 +7,7 @@
 <style>
 :root {
   --back: #0f1012; --raised: #17181b; --pressed: #212228; --line: #25262c; --text: #e8e8ec; --soft: #9294a0;
-  --fill: #d6377c; --asks: #ecc04f; --done: #5fbf8a; --add: #6fcf97; --del: #ff7a6b; --addword: #1e5a3b;
+  --fill: #d6377c; --asks: #ecc04f; --done: #5fbf8a; --add: #6fcf97; --del: #ff7a6b; --accent: #ff8abb;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --sans: system-ui, -apple-system, "Helvetica Neue", sans-serif;
 }
@@ -19,9 +19,8 @@ i { font-style: normal; }
 .says { padding: 52px 0 0 60px; }
 .brand { display: flex; align-items: center; gap: 14px; font: 700 33px var(--sans); letter-spacing: -0.02em; }
 .brand img { width: 46px; height: 46px; }
-h1 { position: relative; isolation: isolate; margin-top: 92px; font: 700 76px/1.04 var(--sans); letter-spacing: -0.04em; white-space: nowrap; }
-.mark { position: relative; }
-.mark::before { content: ""; position: absolute; inset: 0.1em -0.14em 0.03em; z-index: -1; border-radius: 0.12em; background: var(--addword); }
+h1 { margin-top: 92px; font: 700 76px/1.04 var(--sans); letter-spacing: -0.04em; white-space: nowrap; }
+.mark { color: var(--accent); }
 .lead { margin-top: 24px; font-size: 26px; color: #c5c6cf; }
 
 .chat { display: flex; flex-direction: column; background: #0c0d0f; border-left: 1px solid var(--line); }
