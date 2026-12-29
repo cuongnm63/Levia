@@ -147,11 +147,12 @@ struct HeaderTests {
     }
 
     @Test func aLongBranchIsNamedInFullAsSoonAsTheWindowOpens() async {
-        let fixture = WindowFixture(), branch = "feature/checkout/show-the-price-of-every-item-in-the-cart"
+        // Longer than a button shows before it knows its window, shorter than the room beside the tabs.
+        let fixture = WindowFixture(), branch = "feature/checkout/show-prices"
         defer { fixture.tearDown() }
-        fixture.makeRepo(changing: ["a.txt": []])
+        fixture.makeRepo(changing: ["shop/a.txt": []])
         fixture.git(["switch", "-q", "-c", branch])
-        let controller = fixture.open(command: nil)
+        let controller = fixture.open(command: nil, subfolder: "shop")
         #expect(await waitUntil { controller.model.head == .branch(branch) })
         #expect(await waitUntil { controller.branchButton.title == branch })
     }
@@ -187,18 +188,37 @@ struct HeaderTests {
     @Test func aBranchIsNamedInFull() async {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }
-        let controller = opened(fixture), long = "feature/" + String(repeating: "long-", count: 14)
+        let controller = opened(fixture), long = "feature/" + String(repeating: "long-", count: 5)
         #expect(await waitUntil { controller.model.head != nil })
-        controller.window?.setContentSize(NSSize(width: 1300, height: 500))
-        controller.projectButton.show(String(repeating: "long-project-", count: 8))
+        func isWhole(_ button: HeaderButton) -> Bool { button.window != nil && button.frame.width >= button.fittingSize.width }
+        controller.window?.setContentSize(NSSize(width: 1700, height: 500))
+        controller.projectButton.show("shop")
         controller.branchButton.show(long)
+        controller.fitBranch()
         controller.window?.layoutIfNeeded()
-        #expect(controller.branchButton.title == long && controller.branchButton.frame.width > 220 && controller.projectButton.frame.width <= 220)
-        // Only where it would push the other buttons out.
+        #expect(controller.branchButton.title == long && isWhole(controller.branchButton))
+        // Beside the tabs a narrow window has less room than the name needs.
         controller.window?.setContentSize(NSSize(width: 900, height: 500))
         controller.window?.layoutIfNeeded()
-        #expect(controller.branchButton.title.hasPrefix("feature/") && controller.branchButton.title.contains("\u{2026}"))
-        #expect(controller.branchButton.window != nil && controller.projectButton.window != nil)
+        #expect(controller.branchButton.title.hasPrefix("feat") && controller.branchButton.title.contains("\u{2026}") && controller.projectButton.title == "shop")
+        #expect(isWhole(controller.branchButton) && isWhole(controller.projectButton))
+        // There a long name of the project gives way, so that the toolbar squeezes neither.
+        controller.projectButton.show(String(repeating: "long-project-", count: 8))
+        controller.fitBranch()
+        controller.window?.layoutIfNeeded()
+        #expect(controller.projectButton.title.contains("\u{2026}") && controller.branchButton.title.contains("\u{2026}"))
+        #expect(isWhole(controller.branchButton) && isWhole(controller.projectButton))
+        // A short branch asks for less of it.
+        let cut = controller.projectButton.widestName
+        controller.branchButton.show("main")
+        controller.fitBranch()
+        controller.window?.layoutIfNeeded()
+        #expect(controller.projectButton.widestName > cut && controller.branchButton.title == "main" && isWhole(controller.branchButton))
+        controller.branchButton.show(long)
+        // With room again it has its usual width.
+        controller.window?.setContentSize(NSSize(width: 1700, height: 500))
+        controller.window?.layoutIfNeeded()
+        #expect(controller.branchButton.title == long && controller.projectButton.widestName == HeaderButton.usualName)
     }
 
     @Test func thePointerCountsAlsoWithATooltip() {

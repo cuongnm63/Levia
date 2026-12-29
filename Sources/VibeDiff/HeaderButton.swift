@@ -97,10 +97,14 @@ final class HeaderButton: QuietButton {
     enum Icon: Equatable { case none, symbol(String), file(String), letters }
 
     private static let height: CGFloat = 28
+    static let usualName: CGFloat = 150
     /// A longer name is cut in the middle.
-    var widestName: CGFloat = 150 {
+    var widestName = HeaderButton.usualName {
         didSet { if widestName != oldValue { showTitle() } }
     }
+    /// Of the name as it is shown, and in full.
+    var shownWidth: CGFloat { (title as NSString).size(withAttributes: [.font: textFont]).width }
+    var wholeWidth: CGFloat { ((prefix + name) as NSString).size(withAttributes: [.font: textFont]).width }
     private let textFont: NSFont
     private let icon: Icon
     private let inset: CGFloat

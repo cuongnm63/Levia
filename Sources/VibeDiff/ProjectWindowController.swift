@@ -758,13 +758,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         saveFrame()
     }
 
-    /// The branch is named in full, unless the other buttons would leave the window for it.
+    /// The branch is named in full where there is room beside the tabs.
     func fitBranch() {
         guard let width = window?.frame.width else { return }
+        projectButton.widestName = HeaderButton.usualName
         // At the left the buttons of the window and the project, at the right the script and what is beside it.
-        let left = 96 + projectButton.fittingSize.width + (branchIssue == nil ? 0 : issueButton.fittingSize.width + 8), right = 150 + scriptButton.fittingSize.width
+        var left: CGFloat { 96 + projectButton.fittingSize.width + (branchIssue == nil ? 0 : issueButton.fittingSize.width + 8) }
+        let right = 150 + scriptButton.fittingSize.width, least = min(64, branchButton.wholeWidth)
         let tabs = navigation.fit(width, beside: max(left + 190, right))
-        branchButton.widestName = max(90, (width - tabs) / 2 - left - 62)
+        var room: CGFloat { (width - tabs) / 2 - left - 62 }
+        // The branch is cut first. Then a long name of the project gives way, or the toolbar squeezes the branch.
+        if room < least { projectButton.widestName = max(60, projectButton.shownWidth - (least - room)) }
+        branchButton.widestName = max(least, room)
     }
     func windowDidMove(_ notification: Notification) { saveFrame() }
 
