@@ -18,6 +18,7 @@
   --add: #6fcf97;
   --del: #ff7a6b;
   --addrow: #14291f;
+  --addword: #1e5a3b;
   --delrow: #341c22;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -122,7 +123,15 @@ html:not(.js) .js-only { display: none !important; }
 .fh b { color: var(--text); font-weight: 500; }
 .fh .cnt { margin-left: auto; }
 .page { position: relative; max-width: 720px; margin: 0 auto; padding: 40px 20px 52px; }
-.big { font: 700 clamp(38px, 10vw, 58px)/1.04 var(--sans); letter-spacing: -0.04em; text-wrap: balance; }
+.big { position: relative; isolation: isolate; font: 700 clamp(34px, 9.6vw, 58px)/1.04 var(--sans); letter-spacing: -0.04em; text-wrap: balance; }
+/* The words that fall into the headline, marked as a changed word is */
+.falls { white-space: nowrap; }
+.word { position: relative; display: inline-block; }
+.word::before { content: ""; position: absolute; inset: 0.1em -0.11em 0.03em; z-index: -1; background: var(--addword); }
+.word:first-child::before { left: -0.14em; border-radius: 0.12em 0 0 0.12em; }
+.word:last-child::before { right: -0.14em; border-radius: 0 0.12em 0.12em 0; }
+.word:nth-child(2) { --k: 1; }
+.word:nth-child(3) { --k: 2; }
 .lead { font-size: 19px; line-height: 1.45; color: #c5c6cf; margin-top: 18px; max-width: 32em; }
 .note { font-size: 16px; color: var(--soft); margin-top: 28px; max-width: 34em; }
 .note a { color: var(--accent); white-space: nowrap; }
@@ -333,6 +342,16 @@ html:has(.sheet[open]) { overflow: hidden; }
 
 /* What a new line looks like for a moment */
 @keyframes land { 0%, 30% { background-color: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); } 100% { background-color: transparent; box-shadow: 0 0 0 100vmax transparent; } }
+@keyframes wash { 0%, 30% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes drop {
+  0% { transform: translateY(-340px) rotate(-190deg); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  8% { opacity: 1; }
+  52% { transform: translateY(0) rotate(9deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  68% { transform: translateY(-26px) rotate(-5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
+  82% { transform: translateY(0) rotate(3deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  91% { transform: translateY(-7px) rotate(0deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
 @keyframes rowin { from { opacity: 0; transform: translateX(-10px); } }
 @keyframes bump { 40% { transform: scale(1.35); background: var(--fill); } }
 .bump { animation: bump 0.3s var(--ease); }
@@ -345,7 +364,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 .anim .file.seen .page > :nth-child(4) { transition-delay: 0.21s; }
 .anim .file.seen .page > :nth-child(5) { transition-delay: 0.28s; }
 .anim .file.seen .page > :nth-child(n + 6) { transition-delay: 0.35s; }
-.anim .file.seen .big { clip-path: inset(-10px -100vmax); animation: land 1.4s var(--ease) both; }
+.anim .file.seen .big::before { content: ""; position: absolute; inset: -10px -100vmax; z-index: -1; background: var(--addrow); opacity: 0; animation: wash 1.4s var(--ease) both; pointer-events: none; }
 .anim .file:not(.seen) .stat i { transform: scaleX(0); }
 .anim .phones figure { transition: opacity 0.5s var(--ease), transform 0.7s var(--ease); }
 .anim .file:not(.seen) .phones figure { opacity: 0; transform: translateY(26px); }
@@ -355,7 +374,10 @@ html:has(.sheet[open]) { overflow: hidden; }
 [data-in] { transition: opacity 0.4s var(--ease), transform 0.5s var(--ease); }
 .intro [data-in]:not(.in) { opacity: 0; transform: translateY(10px); }
 .intro .files li[data-in]:not(.in) { transform: translateX(-12px); }
-.intro #read .big:not(.in) { animation: none; }
+.intro #read .big:not(.in)::before { animation: none; }
+/* They come from above the pane, tumbling, and bounce once */
+.anim #read.seen .word { animation: drop 1.05s backwards; animation-delay: calc(0.35s + var(--k, 0) * 0.16s); }
+.intro #read .big:not(.in) .word { animation: none; opacity: 0; }
 .anim #diff.in .ln { animation: rowin 0.45s var(--ease) both; animation-delay: calc(var(--n) * 34ms); }
 .intro #diff:not(.in) .ln { opacity: 0; }
 
