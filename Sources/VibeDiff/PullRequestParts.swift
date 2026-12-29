@@ -82,11 +82,11 @@ final class SideRow: NSView {
     private let onClick: (() -> Void)?
     private var isHovered = false { didSet { needsDisplay = true } }
 
-    init(image: NSImage?, text: NSAttributedString, trailing: NSImage? = nil, note: String = "", toolTip: String = "", onClick: (() -> Void)? = nil) {
+    /// One line, cut at `breaks`; what is cut is in the tooltip.
+    init(image: NSImage?, text: NSAttributedString, breaks: NSLineBreakMode = .byTruncatingTail, trailing: NSImage? = nil, note: String = "", toolTip: String = "", onClick: (() -> Void)? = nil) {
         self.onClick = onClick
         super.init(frame: .zero)
-        let label = NSTextField(labelWithAttributedString: text)
-        label.lineBreakMode = .byTruncatingTail
+        let label = PullRequestLook.line(text, breaks: breaks)
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let picture = NSImageView(image: image ?? NSImage())
         let stack = NSStackView(views: [picture, label, note.isEmpty ? nil : PullRequestLook.line(PullRequestLook.text(note, color: .tertiaryLabelColor)), trailing.map { NSImageView(image: $0) }].compactMap(\.self))
@@ -101,7 +101,7 @@ final class SideRow: NSView {
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(equalToConstant: Self.height),
         ])
-        self.toolTip = toolTip.isEmpty ? nil : toolTip
+        self.toolTip = [text.string, toolTip].filter { !$0.isEmpty }.joined(separator: "\n")
         setAccessibilityElement(true)
         setAccessibilityRole(onClick == nil ? .staticText : .button)
         setAccessibilityLabel([text.string, toolTip].filter { !$0.isEmpty }.joined(separator: ", "))
@@ -467,11 +467,12 @@ enum PullRequestLook {
     }
 
     /// A label that is cut when it gets narrow; one made with `labelWithAttributedString` alone would break between letters.
-    static func line(_ text: NSAttributedString) -> NSTextField {
+    static func line(_ text: NSAttributedString, breaks: NSLineBreakMode = .byTruncatingTail) -> NSTextField {
         let text = NSMutableAttributedString(attributedString: text), style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingTail
+        style.lineBreakMode = breaks
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         let label = NSTextField(labelWithAttributedString: text)
+        label.lineBreakMode = breaks
         label.maximumNumberOfLines = 1
         label.usesSingleLineMode = true
         return label

@@ -33,6 +33,8 @@ final class PullRequestViewController: NSViewController {
     let titleField = TextBlock(NSAttributedString())
     let author = NSStackView()
     let facts = FlowView(gap: NSSize(width: 36, height: 22))
+    /// Below the title, where long names have room: its branch and where that goes, and the issue it is for.
+    let places = NSStackView()
     let newCommits = NSStackView()
     let body = NSStackView()
     let fileList = NSStackView()
@@ -123,7 +125,17 @@ final class PullRequestViewController: NSViewController {
         content.spacing = 8
         content.detachesHiddenViews = true
 
-        let top = NSStackView(views: [titleField, author, messageLabel]), bottom = NSStackView(views: [body, activity]), side = NSStackView(views: [facts, fileList])
+        let placesArea = NSView()
+        places.orientation = .vertical
+        places.alignment = .leading
+        places.spacing = 0
+        places.translatesAutoresizingMaskIntoConstraints = false
+        placesArea.addSubview(places)
+        NSLayoutConstraint.activate([
+            places.topAnchor.constraint(equalTo: placesArea.topAnchor), places.bottomAnchor.constraint(equalTo: placesArea.bottomAnchor),
+            places.leadingAnchor.constraint(equalTo: placesArea.leadingAnchor, constant: -OverviewLayout.rowInset), places.trailingAnchor.constraint(equalTo: placesArea.trailingAnchor),
+        ])
+        let top = NSStackView(views: [titleField, author, placesArea, messageLabel]), bottom = NSStackView(views: [body, activity]), side = NSStackView(views: [facts, fileList])
         for stack in [top, bottom, side] {
             stack.orientation = .vertical
             stack.alignment = .leading
@@ -419,15 +431,26 @@ final class PullRequestViewController: NSViewController {
         if page == .diff { show(.diff) }
     }
 
+    private func showPlaces(_ details: PullRequestDetails) {
+        // Beside each other, or below each other when both do not fit.
+        let branches = FlowView(gap: NSSize(width: 0, height: 0))
+        branches.show([
+            SideRow(image: ReviewLook.symbol("arrow.triangle.branch", .secondaryLabelColor, size: 12), text: PullRequestLook.code(details.headBranch, color: .labelColor), breaks: .byTruncatingMiddle, toolTip: "The branch of this \(id.service.request)"),
+            SideRow(image: ReviewLook.symbol("arrow.right", .secondaryLabelColor, size: 11), text: PullRequestLook.code(details.baseBranch), breaks: .byTruncatingMiddle, toolTip: "Where it goes"),
+        ])
+        var rows: [NSView] = [branches]
+        if let issue = issue(details.headBranch) {
+            let text = NSMutableAttributedString(attributedString: PullRequestLook.text(issue.number + "  ", color: .secondaryLabelColor))
+            text.append(PullRequestLook.text(issue.title))
+            rows.append(SideRow(image: IssueLook.icon(issue.state, size: 14), text: text, toolTip: "Show the issue") { [weak self] in self?.onIssue(issue.number) })
+        }
+        places.show(rows)
+    }
+
     private func showFacts(_ details: PullRequestDetails) {
         let status = details.summary.state == .merged ? details.summary.mergedBy.map { "Merged by \($0)" } ?? "Merged" : details.summary.stateName
-        var state = [SideRow(image: ReviewLook.icon(details.summary.state, size: 15), text: PullRequestLook.text(status))]
-        state.append(SideRow(image: ReviewLook.symbol("arrow.triangle.branch", .secondaryLabelColor, size: 12), text: PullRequestLook.code(details.headBranch, color: .labelColor), toolTip: "From \(details.headBranch)"))
-        state.append(SideRow(image: ReviewLook.symbol("arrow.turn.down.right", .secondaryLabelColor, size: 11), text: PullRequestLook.code("into \(details.baseBranch)")))
-        var shown = [PullRequestLook.fact("Status", state)]
-        if let issue = issue(details.headBranch) {
-            shown.append(PullRequestLook.fact("Issue", [SideRow(image: IssueLook.icon(issue.state, size: 14), text: PullRequestLook.text("\(issue.number)  \(issue.title)"), toolTip: "Show the issue") { [weak self] in self?.onIssue(issue.number) }]))
-        }
+        var shown = [PullRequestLook.fact("Status", [SideRow(image: ReviewLook.icon(details.summary.state, size: 15), text: PullRequestLook.text(status))])]
+        showPlaces(details)
         let canAsk = Self.canAsk(details)
         if !details.reviewers.isEmpty || canAsk {
             let limit = 6
