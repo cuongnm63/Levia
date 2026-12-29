@@ -327,7 +327,7 @@ extension GitClient {
         let output = try await runOnIndexCopy([
             "--literal-pathspecs", "diff", "-U0", "--inter-hunk-context=0", "-M", "--no-relative",
             "--no-color", "--no-ext-diff", "--no-textconv", base, "--",
-        ] + [file.oldPath, file.path].compactMap { $0 })
+        ] + [file.oldPath, file.path].compactMap { $0 }, adding: file.isUntrackedMove ? [file.path] : [])
         let text = String(decoding: output, as: UTF8.self)
         let gaveUp = text.contains("\nBinary files ") || text.hasPrefix("Binary files ") || text.contains("\ndeleted file mode ")
         return (FileDiff.parseHunks(output), gaveUp)

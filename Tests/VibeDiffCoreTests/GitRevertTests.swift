@@ -41,6 +41,19 @@ import Testing
         #expect(bin.text("new name.txt") == "first old name.txt\n" && bin.text("kept.txt") == nil)
     }
 
+    @Test func aMoveThatGitWasNotToldGoesBack() async throws {
+        let repo = try TemporaryRepo()
+        try repo.write("old.txt", "one\ntwo\nthree\n")
+        try repo.commitAll()
+        try repo.remove("old.txt")
+        try repo.write("folder/new.txt", "one\ntwo\nthree\n")
+        let git = try await GitClient.open(repo.root), bin = Bin(repo), uncommitted = try await git.uncommittedFiles()
+        #expect(uncommitted.files.map(\.oldPath) == ["old.txt"])
+        try await git.revert(uncommitted.files, to: uncommitted.commit, environment: environment, discard: bin.take)
+        #expect(text("old.txt", repo) == "one\ntwo\nthree\n" && text("folder/new.txt", repo) == nil)
+        #expect(bin.text("folder/new.txt") == "one\ntwo\nthree\n")
+    }
+
     @Test func nothingChangesWhenItCannotBeKept() async throws {
         let repo = try TemporaryRepo()
         try repo.write("a.txt", "one\n")

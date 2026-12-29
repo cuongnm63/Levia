@@ -44,8 +44,10 @@ extension GitClient {
             try discard(copies)
         }
         let new = files.filter(\.isUntracked), known = files.filter { !$0.isUntracked }
-        if !known.isEmpty {
-            try await change(["restore", "--source=\(commit)", "--staged", "--worktree"], on: known.flatMap { [$0.path] + ($0.oldPath.map { [$0] } ?? []) }, environment: environment)
+        // Git does not know the new name of an untracked move, so it is only asked for the old one.
+        let restored = known.map(\.path) + files.compactMap(\.oldPath)
+        if !restored.isEmpty {
+            try await change(["restore", "--source=\(commit)", "--staged", "--worktree"], on: restored, environment: environment)
         }
         for file in new where exists(file.path) { try manager.removeItem(at: root.appendingPathComponent(file.path)) }
     }

@@ -151,7 +151,7 @@ final class ChangesViewController: SidebarListController {
 
     // MARK: Committing
 
-    private func isChecked(_ file: ChangedFile) -> Bool { choices[file.path] ?? !file.isUntracked }
+    private func isChecked(_ file: ChangedFile) -> Bool { choices[file.path] ?? (!file.isUntracked || file.isUntrackedMove) }
     var checkedFiles: [ChangedFile] { model.files.filter(isChecked) }
 
     /// The keyboard goes to the message.

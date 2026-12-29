@@ -52,7 +52,7 @@ public final class ProjectModel {
     public var allChanges: [ChangedFile] { listedUnversioned ? files : files + unversioned }
 
     /// A conflict is never hidden.
-    public func lists(_ file: ChangedFile) -> Bool { file.isConflicted || !Self.isEditors(file) && (showsUnversioned || !file.isUntracked) }
+    public func lists(_ file: ChangedFile) -> Bool { file.isConflicted || !Self.isEditors(file) && (showsUnversioned || !file.isUntracked || file.isUntrackedMove) }
 
     public static func isEditors(_ file: ChangedFile) -> Bool { file.path.split(separator: "/").dropLast().contains { editorFolders.contains(String($0)) } }
 
@@ -467,7 +467,7 @@ public final class ProjectModel {
 
     private func countLines() async {
         guard let client, !stopped else { return }
-        let base = baseCommit ?? "HEAD", counts = files.isEmpty ? [:] : (try? await client.lineCounts(since: base)) ?? [:]
+        let base = baseCommit ?? "HEAD", counts = files.isEmpty ? [:] : (try? await client.lineCounts(since: base, of: files)) ?? [:]
         guard base == baseCommit ?? "HEAD" else { return }
         set(\.lineCounts, counts)
         flush()
@@ -707,7 +707,7 @@ public final class ProjectModel {
         listed = list
         set(\.changeTree, tree)
         set(\.files, tree.allFiles)
-        set(\.unversioned, list.filter { $0.isUntracked && !Self.isEditors($0) })
+        set(\.unversioned, list.filter { $0.isUntracked && !$0.isUntrackedMove && !Self.isEditors($0) })
     }
 
     /// After the changes, which matter more. A pull can add files without changing that list, so this asks every time.

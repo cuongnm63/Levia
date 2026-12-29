@@ -46,6 +46,33 @@ import Testing
         ])
     }
 
+    /// A file that was moved without telling git, as most programs do it.
+    @Test func seesAMoveThatGitWasNotTold() async throws {
+        let repo = try TemporaryRepo()
+        let text = (0..<20).map { "line \($0)\n" }.joined()
+        try repo.write("old/[a] one.ts", text)
+        try repo.write("gone.ts", "nothing like the others\n")
+        try repo.write("kept.ts", (0..<20).map { "kept \($0)\n" }.joined())
+        try repo.commitAll()
+        try repo.remove("old/[a] one.ts")
+        try repo.remove("gone.ts")
+        try repo.write("new/two.ts", text + "more\n")
+        try repo.write("other.ts", "something else\n")
+        // It left only the index, so its copy is a new file.
+        try repo.git("rm", "-q", "--cached", "kept.ts")
+        try repo.write("copy.ts", (0..<20).map { "kept \($0)\n" }.joined())
+
+        let client = try await GitClient.open(repo.root)
+        let index = try Data(contentsOf: repo.url(".git/index")), objects = try repo.git("count-objects")
+        let files = try await client.changedFiles(since: "HEAD")
+        let moved = ChangedFile(path: "new/two.ts", oldPath: "old/[a] one.ts", status: .renamed, isUntracked: true)
+        #expect(files == [untracked("copy.ts"), file("gone.ts", .deleted), file("kept.ts", .modified), moved, untracked("other.ts")])
+        #expect(try await client.lineCounts(since: "HEAD", of: files)["new/two.ts"].map { [$0.added, $0.removed] } == [1, 0])
+        guard case .diff(let diff) = try await client.load(moved, since: "HEAD") else { return #expect(Bool(false)) }
+        #expect(diff.hunks == [Hunk(old: 20..<20, new: 20..<21)])
+        #expect(try Data(contentsOf: repo.url(".git/index")) == index && repo.git("count-objects") == objects)
+    }
+
     @Test func keepsSpacesAndVietnameseInPaths() async throws {
         let repo = try TemporaryRepo()
         try repo.write("seed.ts")
@@ -384,7 +411,10 @@ import Testing
         let repo = try TemporaryRepo()
         try repo.write("a.ts", "one\n")
         try repo.write("same.ts", "same\n")
+        try repo.write("from.ts", "moved\n")
         try repo.commitAll()
+        try repo.remove("from.ts")
+        try repo.write("to.ts", "moved\n")
         let trace = repo.container.appendingPathComponent("hook-ran")
         let names = ["post-index-change", "fsmonitor-watchman", "post-checkout", "reference-transaction", "pre-auto-gc"]
         for name in names {

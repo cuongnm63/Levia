@@ -66,7 +66,8 @@ final class RemoteProject {
         guard countTask == nil, let model = shown?.model, model.refreshes != counted else { return }
         counted = model.refreshes
         countTask = Task { [weak self] in
-            async let lines = try? model.read { try await $0.lineCounts(since: model.baseCommit ?? "HEAD") }
+            let files = model.files
+            async let lines = try? model.read { try await $0.lineCounts(since: model.baseCommit ?? "HEAD", of: files) }
             async let commits = try? model.read { try await $0.history(.unpushed, limit: 50) }
             let (nextLines, nextCommits) = await (lines, commits)
             guard let self else { return }
@@ -124,7 +125,7 @@ final class RemoteProject {
 
     nonisolated static func mark(_ file: ChangedFile) -> String {
         if file.isConflicted { return "!" }
-        if file.isUntracked { return "?" }
+        if file.isUntracked, !file.isUntrackedMove { return "?" }
         return switch file.status {
         case .modified: "M"
         case .added: "A"

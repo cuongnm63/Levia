@@ -50,6 +50,16 @@ import VibeDiffTestSupport
         #expect(try line(repo, "status", "--porcelain") == "M  b.txt\n?? left.txt")
     }
 
+    @Test func commitsBothSidesOfAMoveThatGitWasNotTold() async throws {
+        let repo = try repo()
+        try repo.remove("old.txt")
+        try repo.write("folder/new.txt", "old.txt\none\ntwo\nthree\n")
+        let client = try await GitClient.open(repo.root)
+        try await commit(client, changes(client, "folder/new.txt"))
+        #expect(try line(repo, "show", "--format=", "--name-status", "-M", "HEAD") == "R100\told.txt\tfolder/new.txt")
+        #expect(try line(repo, "status", "--porcelain") == "")
+    }
+
     @Test func aHookThatRefusesLeavesEverythingAsItWas() async throws {
         let repo = try repo()
         try repo.write("a.txt", "changed\n")

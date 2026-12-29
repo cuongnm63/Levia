@@ -22,8 +22,10 @@ public struct ChangedFile: Hashable, Sendable {
     public let status: Status
     /// A merge or rebase could not join its two versions, and nobody did yet.
     public let isConflicted: Bool
-    /// New, and not added to git yet.
+    /// New, or here from another place, and not added to git yet.
     public let isUntracked: Bool
+    /// Git was told of neither side of the move.
+    public var isUntrackedMove: Bool { isUntracked && status == .renamed }
     /// nil: as it is on disk.
     public let revision: FileRevision?
     /// Two versions of a file differ in it; for the one on disk it is the path.
@@ -109,22 +111,42 @@ public struct GitClient: Sendable {
     }
 
     public func changedFiles(since base: String) async throws -> [ChangedFile] {
-        async let diff = runOnIndexCopy([
+        let arguments = [
             "diff", "--name-status", "-z", "-M", "--no-relative",
             "--no-color", "--no-ext-diff", "--no-textconv", base, "--",
-        ])
+        ]
+        async let diff = runOnIndexCopy(arguments)
         // `ls-files --others` never refreshes or writes the index.
         async let untracked = run(["ls-files", "--others", "--exclude-standard", "-z"])
         async let unmerged = unmergedFiles()
-        return Self.merge(tracked: try await diff, untracked: try await untracked, unmerged: try await unmerged.map(\.path), in: layout.root)
+        var tracked = try await diff
+        let targets = moveTargets(among: Self.splitFields(try await untracked), after: Self.splitFields(tracked))
+        // One of them can be gone again by now: then the list without moves is still right.
+        if !targets.isEmpty, let paired = try? await runOnIndexCopy(arguments, adding: targets) { tracked = paired }
+        return Self.merge(tracked: tracked, untracked: try await untracked, unmerged: try await unmerged.map(\.path), in: layout.root)
     }
 
-    /// Lines added and removed, by path. Not for files that git does not know, nor for binary ones.
-    public func lineCounts(since base: String) async throws -> [String: LineCount] {
-        let fields = Self.splitFields(try await runOnIndexCopy([
+    /// The untracked files that a deleted one may have become. Git reads them all to compare them, so only as many and as large as is quick.
+    private func moveTargets(among untracked: [String], after tracked: [String]) -> [String] {
+        let known = Set(tracked)
+        guard known.contains("D"), untracked.count <= 1000 else { return [] }
+        return untracked.filter { path in
+            var info = stat()
+            return !path.hasSuffix("/") && !known.contains(path) && lstat(layout.root.path + "/" + path, &info) == 0
+                && info.st_mode & S_IFMT == S_IFREG && info.st_size <= FileContent.sizeLimit
+        }
+    }
+
+    /// Lines added and removed, by path. Not for files that git does not know, nor for binary ones. `files`: the list, for the moves in it.
+    public func lineCounts(since base: String, of files: [ChangedFile] = []) async throws -> [String: LineCount] {
+        let arguments = [
             "diff", "--numstat", "-z", "-M", "--no-relative",
             "--no-color", "--no-ext-diff", "--no-textconv", base, "--",
-        ]))
+        ]
+        let moved = files.filter(\.isUntrackedMove).map(\.path)
+        var output = moved.isEmpty ? nil : try? await runOnIndexCopy(arguments, adding: moved)
+        if output == nil { output = try await runOnIndexCopy(arguments) }
+        let fields = Self.splitFields(output ?? Data())
         var counts: [String: LineCount] = [:], index = 0
         while index < fields.count {
             let parts = fields[index].split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
@@ -139,7 +161,8 @@ public struct GitClient: Sendable {
 
     /// Runs git against a temporary copy of the index. `git diff` refreshes stat data and sometimes rewrites
     /// the index even with GIT_OPTIONAL_LOCKS=0, which would make the file watcher react to our own reads.
-    func runOnIndexCopy(_ arguments: [String], allowedExitCodes: Set<Int32> = [0]) async throws -> Data {
+    /// The copy also knows the files `adding`, or git would not see that a deleted file is now one of them.
+    func runOnIndexCopy(_ arguments: [String], adding new: [String] = [], allowedExitCodes: Set<Int32> = [0]) async throws -> Data {
         let folder = scratchDirectory.appendingPathComponent("vibediff-index-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         var environment: [String: String] = [:]
@@ -158,14 +181,33 @@ public struct GitClient: Sendable {
                       utimensat(AT_FDCWD, copy.path, [times.st_atimespec, times.st_mtimespec], 0) == 0 else {
                     throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
                 }
+                environment["GIT_INDEX_FILE"] = copy.path
+                if !new.isEmpty { try await intend(new, in: folder, environment) }
                 // A locked index is never written, so no `post-index-change` hook runs, not even one from the settings.
                 try Data().write(to: folder.appendingPathComponent("index.lock"))
-                environment["GIT_INDEX_FILE"] = copy.path
             } catch {
                 throw GitError(message: "Could not copy the git index: \(error.localizedDescription)")
             }
         }
         return try await run(arguments, allowedExitCodes: allowedExitCodes, environment: environment, input: nil)
+    }
+
+    /// Only the names go into the copied index, so nothing is written into the repository.
+    private func intend(_ paths: [String], in folder: URL, _ environment: [String: String]) async throws {
+        let list = folder.appendingPathComponent("paths")
+        try Data(paths.flatMap { Array($0.utf8) + [0] }).write(to: list)
+        // This writes the copy, and `core.hooksPath` does not stop the hooks in the settings.
+        let settings = Self.splitFields(try await run(["config", "-z", "--name-only", "--get-regexp", #"^hook\..*\.event$"#], allowedExitCodes: [0, 1]))
+        // A split index would put its shared half into the repository.
+        let changed = [("core.splitIndex", "false")] + Set(settings).map { (String($0.dropLast("event".count)) + "enabled", "false") }
+        var environment = environment
+        environment["GIT_CONFIG_COUNT"] = String(changed.count)
+        for (index, (key, value)) in changed.enumerated() {
+            environment["GIT_CONFIG_KEY_\(index)"] = key
+            environment["GIT_CONFIG_VALUE_\(index)"] = value
+        }
+        _ = try await run(["--literal-pathspecs", "add", "--intent-to-add", "--sparse", "--pathspec-from-file=\(list.path)", "--pathspec-file-nul"],
+                          environment: environment, input: nil)
     }
 
     private static func merge(tracked: Data, untracked: Data, unmerged: [String], in root: URL) -> [ChangedFile] {
@@ -190,7 +232,18 @@ public struct GitClient: Sendable {
                 if byPath[path] == nil || status == .modified { byPath[path] = ChangedFile(path: path, status: status) }
             }
         }
-        for path in splitFields(untracked) where !path.hasSuffix("/") {
+        let unknown = splitFields(untracked).filter { !$0.hasSuffix("/") }, unknownPaths = Set(unknown)
+        for path in unknown {
+            guard let known = byPath[path], known.status == .renamed, let old = known.oldPath else { continue }
+            if unknownPaths.contains(old) {
+                // It only left the index: a copy was made, and nothing moved.
+                byPath[path] = nil
+                byPath[old] = ChangedFile(path: old, status: .deleted)
+            } else {
+                byPath[path] = ChangedFile(path: path, oldPath: old, status: .renamed, isUntracked: true)
+            }
+        }
+        for path in unknown where byPath[path]?.status != .renamed {
             // Removed from the index but still on disk: it exists on both sides.
             let status: ChangedFile.Status = byPath[path]?.status == .deleted ? .modified : .added
             byPath[path] = ChangedFile(path: path, status: status, isUntracked: status == .added)
