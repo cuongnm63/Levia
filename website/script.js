@@ -14,6 +14,7 @@
   const chat = $("#chat"), term = $("#term"), ask = $("#ask"), form = $("#say"), input = $("#input"), ghost = $("#ghost"), chips = $("#chips");
   const next = $("#next"), asksButton = $("#asks"), acct = $("#acct"), diff = $("#diff");
   const count = $("#count"), badge = $("#badge");
+  const story = $("#story"), handset = $("#handset");
   const download = $("[data-dl]").href, first = term.innerHTML, firstChips = chips.innerHTML;
   let current = -1, told = new Set([0]), token = 0, playing = false, allRead = false, dwell = 0;
 
@@ -31,6 +32,7 @@
     slide(strip, fileTabs[current]);
     slide(tabBar, tabs.find((tab) => tab.classList.contains("on")));
     $$(".wtabs").forEach((bar) => slide(bar, $(".on", bar)));
+    if (story) slide(story, $(".on", story));
   }
 
   function show(i) {
@@ -235,8 +237,6 @@
     if (!istates.hidden && !e.target.closest(".pick")) pickState(false);
     const wanted = e.target.closest("[data-dl]");
     if (wanted && sheet.showModal && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); warn(wanted); }
-    const picture = e.target.closest("a.zoom");
-    if (picture && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); enlarge(picture); }
   });
 
   // Before a download: what macOS will say. The button in it is the link that was clicked.
@@ -266,36 +266,8 @@
   sheetGo.addEventListener("click", () => unwarn(toInstall));
   $("#warn-build").addEventListener("click", (e) => { e.preventDefault(); unwarn(toInstall); });
 
-  let box = null, opener = null;
-
-  function enlarge(link) {
-    opener = link;
-    box = document.createElement("div");
-    box.className = "lb";
-    box.tabIndex = -1;
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "The picture, larger");
-    const picture = document.createElement("img");
-    picture.src = link.href;
-    picture.alt = $("img", link).alt;
-    box.append(picture);
-    box.addEventListener("click", shrink);
-    document.body.append(box);
-    box.focus();
-  }
-
-  function shrink() {
-    if (!box) return;
-    const old = box;
-    box = null;
-    old.classList.add("out");
-    setTimeout(() => old.remove(), 170);
-    if (opener) opener.focus({ preventScroll: true });
-  }
-
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || sheet.open) return;
-    if (box) return shrink();
     if (note.classList.contains("open")) return keep(false);
     if (!istates.hidden) return pickState(false);
     if ($(".ver").open) { $(".ver").open = false; return; }
@@ -662,6 +634,268 @@
   }
 
   $("#new").addEventListener("click", replay);
+
+  // The phone: the page of a phone, drawn in a shadow root by phone.css. What is drawn of it works, and the three words above it follow.
+
+  if (handset && handset.attachShadow) (() => {
+    const phone = handset.attachShadow({ mode: "open" });
+    phone.append($("#handset-page").content.cloneNode(true));
+    handset.classList.add("live");
+    handset.setAttribute("role", "group");
+    handset.setAttribute("aria-label", "A phone with the page of VibeDiff: it can be used");
+    story.hidden = false;
+    const q = (find) => phone.querySelector(find), qq = (find) => [...phone.querySelectorAll(find)];
+    const make = (tag, name, text) => { const el = document.createElement(tag); if (name) el.className = name; if (text != null) el.textContent = text; return el; };
+    const many = (n, one) => `${n} ${n === 1 ? one : one + "s"}`;
+    const counts = (plus, minus) => plus || minus ? [make("span", "plus", plus ? "+" + plus : ""), make("span", "minus", minus ? "−" + minus : "")] : [];
+    const first = q("#project").innerHTML, tick = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const changed = [
+      { name: "cart.ts", folder: "src/", plus: 5, minus: 7, mark: "M", lines: $(".rows.uni .w", diff) },
+      { name: "receipt.ts", folder: "src/", plus: 4, minus: 0, mark: "M", lines: $('#pr .rows[data-file="receipt"] .w') },
+      { name: "cart.test.ts", folder: "test/", plus: 9, minus: 0, mark: "?", lines: $('#pr .rows[data-file="test"] .w') },
+    ];
+    const hashes = ["4f2c1a9", "9b7e03d", "c81d5f2"];
+    let stage, at, from, file, left, off, whole, pushes, timer = 0, noted = 0;
+
+    function follow() {
+      const step = at !== "chat" ? "review" : stage === "asks" ? "asks" : "works";
+      $$("button", story).forEach((button) => {
+        button.classList.toggle("on", button.dataset.step === step);
+        button.setAttribute("aria-pressed", button.dataset.step === step);
+      });
+      slide(story, $(".on", story));
+    }
+
+    function see(where) {
+      at = where;
+      ["chat", "changes", "diff"].forEach((id) => { q("#" + id).hidden = id !== where; });
+      qq("#tabbar button").forEach((button) => button.toggleAttribute("aria-current", button.dataset.area === (where === "diff" ? from : where)));
+      if (where === "chat") latest();
+      follow();
+    }
+
+    function latest() {
+      const talk = q("#talk");
+      talk.scrollTop = talk.scrollHeight;
+    }
+
+    function status(is) {
+      const state = q("#state"), mark = q("#chat-mark"), sign = make("i", "sign " + is);
+      if (is === "done") sign.innerHTML = tick;
+      state.className = "doing " + is;
+      state.replaceChildren(sign, make("span", "", is === "works" ? "Working" : "Done"));
+      mark.hidden = is === "done";
+      mark.className = "sign " + is;
+      mark.textContent = "";
+    }
+
+    function answer(yes, atOnce) {
+      if (stage !== "asks") return;
+      stage = "works";
+      q("#question").hidden = true;
+      q("#talk").classList.remove("asking");
+      q("#text").placeholder = "Message Claude";
+      if (!yes) return end(false);
+      status("works");
+      q("#working").hidden = false;
+      latest();
+      follow();
+      if (atOnce) end(true); else timer = setTimeout(() => end(true), moves ? 1700 : 500);
+    }
+
+    function end(ran) {
+      clearTimeout(timer);
+      stage = "done";
+      const run = q("#run"), text = q("#text");
+      run.className = ran ? "call" : "call failed";
+      $("span", run).textContent = ran ? "Ran" : "Run";
+      $(".count", run).textContent = ran ? "" : "Not run";
+      q("#working").hidden = true;
+      if (ran) {
+        const said = make("div", "claude"), words = make("p");
+        words.append(make("span", "", "All 7 tests pass. The coupon now comes off the subtotal, and the total never goes below zero. The receipt shows the coupon too, and a new test covers a free item."));
+        said.append(words);
+        q("#messages").append(said);
+      }
+      status("done");
+      text.readOnly = false;
+      list();
+      latest();
+      follow();
+    }
+
+    function send() {
+      const text = q("#text"), words = text.value.trim();
+      if (stage !== "done" || !words) return;
+      const mine = make("div", "you");
+      mine.append(make("p", "", words));
+      q("#messages").append(mine, make("div", "note", "Nothing is sent from this page. On your phone, this goes to Claude on your Mac."));
+      text.value = "";
+      latest();
+    }
+
+    // The changes: what is checked goes into the commit, and what is committed is no change any more
+
+    function list() {
+      const chosen = left.filter((i) => !off.has(i)), sum = (of, key) => of.reduce((all, i) => all + changed[i][key], 0);
+      const every = q("#all-files"), lines = make("span", "count"), badge = $("b", q('#tabbar [data-area="changes"]'));
+      q("#files").replaceChildren(...left.map((i) => {
+        const one = changed[i], row = make("li"), check = make("button", "check"), open = make("button"), what = make("span", "what"), size = make("span", "count");
+        row.dataset.file = i;
+        check.setAttribute("role", "checkbox");
+        check.setAttribute("aria-checked", !off.has(i));
+        check.setAttribute("aria-label", `${one.name} in the commit`);
+        check.append(make("i"));
+        what.append(make("strong", "", one.name), make("span", "", one.folder.slice(0, -1)));
+        size.append(...counts(one.plus, one.minus));
+        open.append(make("i", "ts", "TS"), what, size, make("span", "mark " + (one.mark === "?" ? "new" : one.mark), one.mark));
+        row.append(check, open);
+        return row;
+      }));
+      q("#no-changes").hidden = left.length > 0;
+      every.hidden = !left.length;
+      every.setAttribute("aria-checked", chosen.length === left.length ? "true" : chosen.length ? "mixed" : "false");
+      lines.append(...counts(sum(chosen, "plus"), sum(chosen, "minus")));
+      every.replaceChildren(make("i"), make("span", "", `${many(chosen.length, "file")} in the commit`), lines);
+      badge.hidden = !left.length;
+      badge.textContent = left.length;
+      q("#review").hidden = !left.length || stage !== "done";
+      q("#review-text").textContent = `${many(left.length, "file")} changed`;
+      q("#review-count").replaceChildren(...counts(sum(left, "plus"), sum(left, "minus")));
+      q("#commit").disabled = !chosen.length || !q("#message").value.trim();
+    }
+
+    function commit() {
+      const message = q("#message"), subject = message.value.trim().split("\n")[0];
+      if (q("#commit").disabled) return;
+      left = left.filter((i) => off.has(i));
+      pushes.unshift([subject, hashes[pushes.length % hashes.length]]);
+      message.value = "";
+      // A step of the chat that led to a change leads nowhere now.
+      qq("button.call").forEach((call) => {
+        if (left.includes(+call.dataset.file)) return;
+        const still = make("div", "call");
+        still.append(...call.childNodes);
+        call.replaceWith(still);
+      });
+      q("#unpushed").replaceChildren(make("li", "group", `${many(pushes.length, "commit")} to push`), ...pushes.map(([text, hash]) => {
+        const row = make("li", "commit"), box = make("div"), what = make("span", "what");
+        what.append(make("strong", "", text));
+        box.append(make("code", "", hash), what, make("span", "side", "now"));
+        row.append(box);
+        return row;
+      }));
+      list();
+      const note = q("#note");
+      note.textContent = "Committed";
+      note.classList.add("on");
+      clearTimeout(noted);
+      noted = setTimeout(() => note.classList.remove("on"), 1600);
+    }
+
+    // One change: the lines of the website's own diffs, as a phone shows them
+
+    function draw() {
+      const rows = [];
+      let folded = 0;
+      const fold = () => { if (folded) rows.push(make("button", "", `${folded} unchanged lines`)); folded = 0; };
+      $$(".ln", changed[file].lines).forEach((line) => {
+        if (line.classList.contains("hid") && !whole.has(file)) { folded += 1; return; }
+        fold();
+        const kind = line.classList.contains("add") ? "a" : line.classList.contains("del") ? "r" : "", numbers = $$("u", line), row = make("div", kind), text = make("code");
+        text.innerHTML = $("code", line).innerHTML;
+        row.append(make("span", "", numbers[kind === "r" ? 0 : 1].textContent), text);
+        rows.push(row);
+      });
+      fold();
+      q("#diff-rows").replaceChildren(...rows);
+    }
+
+    function open(i, where) {
+      if (!left.includes(i)) return;
+      file = i;
+      from = where;
+      const one = changed[i], spot = left.indexOf(i), bar = q("#siblings");
+      q("#diff-place").textContent = one.folder;
+      q("#diff-name").textContent = one.name;
+      q("#diff-count").replaceChildren(...counts(one.plus, one.minus));
+      bar.hidden = q("#next").hidden = left.length < 2;
+      $("nav", bar).replaceChildren(...left.map((k) => {
+        const button = make("button", "", changed[k].name);
+        button.dataset.file = k;
+        button.toggleAttribute("aria-current", k === i);
+        return button;
+      }));
+      bar.lastElementChild.textContent = `${spot + 1}/${left.length}`;
+      q("#next").replaceChildren("Next file", make("small", "", changed[left[(spot + 1) % left.length]].name));
+      draw();
+      see("diff");
+      q("#diff-scroll").scrollTop = 0;
+    }
+
+    function mention() {
+      const text = q("#text");
+      see("chat");
+      text.value += (text.value && !/\s$/.test(text.value) ? " " : "") + `@${changed[file].folder}${changed[file].name} `;
+      if (stage === "done") text.focus({ preventScroll: true });
+    }
+
+    function begin() {
+      clearTimeout(timer);
+      clearTimeout(noted);
+      q("#project").innerHTML = first;
+      [stage, from, file, left, off, whole, pushes] = ["asks", "chat", 0, [0, 1, 2], new Set(), new Set(), []];
+      list();
+      see("chat");
+    }
+
+    phone.addEventListener("click", (e) => {
+      const hit = e.target.closest("button");
+      if (!hit) return;
+      if (hit.dataset.answer) {
+        answer(hit.dataset.answer !== "3");
+        if (hit.dataset.answer === "3") q("#text").focus({ preventScroll: true });
+      } else if (hit.id === "refuse") answer(false);
+      else if (hit.dataset.area) see(hit.dataset.area);
+      else if (hit.id === "review") see("changes");
+      else if (hit.classList.contains("call")) open(+hit.dataset.file, "chat");
+      else if (hit.classList.contains("check")) {
+        const i = +hit.parentElement.dataset.file;
+        if (!off.delete(i)) off.add(i);
+        list();
+      } else if (hit.id === "all-files") {
+        if (left.some((i) => off.has(i))) off.clear(); else left.forEach((i) => off.add(i));
+        list();
+      } else if (hit.closest("#files")) open(+hit.parentElement.dataset.file, "changes");
+      else if (hit.closest("#siblings")) open(+hit.dataset.file, from);
+      else if (hit.id === "next") open(left[(left.indexOf(file) + 1) % left.length], from);
+      else if (hit.classList.contains("back")) see(from);
+      else if (hit.id === "ask") mention();
+      else if (hit.id === "commit") commit();
+      else if (hit.closest("#diff-rows")) { whole.add(file); draw(); }
+    });
+    phone.addEventListener("submit", (e) => { e.preventDefault(); send(); });
+    phone.addEventListener("input", (e) => { if (e.target.id === "message") q("#commit").disabled = !left.some((i) => !off.has(i)) || !e.target.value.trim(); });
+    phone.addEventListener("keydown", (e) => {
+      if (e.target.id === "text" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+    });
+
+    story.addEventListener("click", (e) => {
+      const pressed = e.target.closest("button");
+      if (!pressed) return;
+      const step = pressed.dataset.step;
+      if (step === "asks") return begin();
+      if (stage === "asks") answer(true, step === "review"); else if (stage === "works" && step === "review") end(true);
+      if (step === "works") see("chat"); else if (left.length) open(left[0], "changes"); else see("changes");
+    });
+
+    begin();
+    // Nothing of it is shown before its styles are there, and its sizes are known only with them.
+    q("link").addEventListener("load", () => {
+      q("#project").style.visibility = "";
+      if (at === "chat") latest();
+    });
+  })();
 
   // Watching what is on screen
 

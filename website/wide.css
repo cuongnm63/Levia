@@ -58,6 +58,7 @@ html:not(.js) .tabs a.on { background: var(--track); }
 .pane figcaption { padding: 0 60px; }
 .duo { gap: 34px; }
 .phones { gap: 22px; max-width: 640px; }
+.story, .handset.live { margin-left: 0; }
 .about { max-width: none; margin: 0; padding: 0 60px 40px; }
 .actions { padding: 10px 16px; }
 

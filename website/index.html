@@ -22,6 +22,7 @@
 <link rel="apple-touch-icon" href="media/icon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="wide.css" media="(min-width: 1000px)">
+<link rel="preload" href="phone.css" as="style">
 <script>
 (function (root) {
   root.classList.add("js");
@@ -334,11 +335,42 @@
     <div class="page">
       <h2 class="big">Answer Claude from your phone.</h2>
       <p class="lead">Your Mac does the work, also while it is locked.</p>
-      <div class="phones">
-        <figure><a class="zoom" href="media/phone-ask.webp"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A chat on the phone: Claude edited three files and asks to run npm test, with Yes and two other answers as buttons."></a><figcaption>It asks.</figcaption></figure>
-        <figure><a class="zoom" href="media/phone-done.webp"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The same chat a moment later: the tests passed, 3 files changed, and Review leads to them."></a><figcaption>It works.</figcaption></figure>
-        <figure><a class="zoom" href="media/phone-diff.webp"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green, with a button for the next file."></a><figcaption>You review.</figcaption></figure>
+      <p class="story" id="story" role="group" aria-label="What the phone shows" hidden><i class="ind" aria-hidden="true"></i><button type="button" class="on" aria-pressed="true" data-step="asks">It asks.</button><button type="button" aria-pressed="false" data-step="works">It works.</button><button type="button" aria-pressed="false" data-step="review">You review.</button></p>
+      <div class="handset" id="handset">
+        <div class="phones">
+          <figure><a class="zoom" href="media/phone-ask.webp"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A chat on the phone: Claude edited three files and asks to run npm test, with Yes and two other answers as buttons."></a><figcaption>It asks.</figcaption></figure>
+          <figure><a class="zoom" href="media/phone-done.webp"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The same chat a moment later: the tests passed, 3 files changed, and Review leads to them."></a><figcaption>It works.</figcaption></figure>
+          <figure><a class="zoom" href="media/phone-diff.webp"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green, with a button for the next file."></a><figcaption>You review.</figcaption></figure>
+        </div>
       </div>
+      <template id="handset-page">
+      <link rel="stylesheet" href="phone.css">
+      <div id="project" style="visibility: hidden">
+        <header id="top"><span id="switch"><strong>coffee-shop</strong></span><i class="slash" aria-hidden="true">/</i><span id="branch"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="8.5" r="2.3"/><path d="M7 8v8M17 11c0 3.5-4 4-8 5"/></svg><span>fix/free-item</span></span><span id="account" aria-label="The account Main: 42% of 5 hours used, 18% of 7 days"><span>Main</span><span class="bars" aria-hidden="true"><i style="--used:42%"></i><i style="--used:18%"></i></span><em>42%</em></span></header>
+        <section id="changes" aria-label="Changes" hidden>
+          <div class="scroll"><p id="no-changes" class="empty" hidden>Nothing has changed</p><button id="all-files" class="all" role="checkbox" aria-checked="true"></button><ul id="files" class="list names-first"></ul><ul id="unpushed" class="list"></ul></div>
+          <footer><textarea id="message" rows="2" placeholder="Commit message" aria-label="Commit message"></textarea><div class="acts"><button id="commit" disabled>Commit</button></div></footer>
+        </section>
+        <section id="diff" aria-label="Diff" hidden>
+          <header><button class="back" aria-label="Back"></button><div class="title of-file"><span id="diff-place"></span><strong id="diff-name"></strong></div><span id="diff-count" class="count"></span></header>
+          <div id="siblings"><nav aria-label="Files"></nav><span></span></div>
+          <div class="scroll" id="diff-scroll"><div id="diff-rows" class="rows"></div></div>
+          <footer class="pair"><button id="ask">Ask Claude</button><button id="next" class="main"></button></footer>
+        </section>
+        <section id="chat" aria-label="Chat">
+          <nav id="tab-row"><div id="tabs"><div class="tab shown"><span>Fix the cart</span></div></div><span id="state" class="doing asks" role="status"><i class="sign asks">?</i><span>Asks</span></span></nav>
+          <div id="talk" class="asking" role="log" aria-label="Conversation">
+            <div id="messages"><div class="you"><p>The cart total ignores the coupon when an item is free. Fix it and run the tests.</p></div><div class="claude"><p><span>The total only counts the coupon when every item has a price above zero, so one free cookie drops the whole discount.</span></p></div><div class="tools"><button class="call" data-file="0"><i></i><span>Read</span><code><span>src/</span><b>cart.ts</b></code><span class="count">22 lines</span></button><button class="call" data-file="0"><i></i><span>Edited</span><code><span>src/</span><b>cart.ts</b></code><span class="count"><span class="plus">+5</span><span class="minus">−7</span></span></button><button class="call" data-file="1"><i></i><span>Edited</span><code><span>src/</span><b>receipt.ts</b></code><span class="count"><span class="plus">+4</span><span class="minus"></span></span></button><button class="call" data-file="2"><i></i><span>Wrote</span><code><span>test/</span><b>cart.test.ts</b></code><span class="count"><span class="plus">+9</span><span class="minus"></span></span></button><div class="call open" id="run"><i></i><span>Run</span><code><b>npm test</b></code><span class="count"></span></div></div></div>
+            <p id="working" class="doing works" hidden><i class="sign works"></i><span>Working</span></p>
+            <button id="review" hidden><span id="review-text"></span><span id="review-count" class="count"></span><b>Review</b></button>
+          </div>
+          <div id="question" role="group" aria-label="Claude asks"><h2>Run this command?</h2><pre>npm test</pre><p>Run the tests</p><div id="answers"><button data-answer="1"><kbd>1</kbd><span>Yes</span></button><button data-answer="2"><kbd>2</kbd><span>Yes, and don’t ask again for npm test commands in<small>coffee-shop</small></span></button><button data-answer="3"><kbd>3</kbd><span>No, and tell Claude what to do differently</span></button></div><div class="links"><button id="refuse">Cancel</button></div></div>
+          <footer><form id="composer"><textarea id="text" rows="1" placeholder="Answer the question first" aria-label="Message" readonly></textarea><button class="send" aria-label="Send"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form></footer>
+        </section>
+        <nav id="tabbar" aria-label="Project"><button data-area="changes"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect class="body" x="4.5" y="3.5" width="15" height="17" rx="3"/><path d="M12 7.2v5.6M9.2 10h5.6M9.2 16.5h5.6"/></svg><span>Changes</span><b>3</b></button><button data-area="chat" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="body" d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-5.2L8 20.3v-3.8H6.5a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"/><path d="M8 9h8M8 12.3h5"/></svg><span>Chat</span><i id="chat-mark" class="sign asks">?</i></button></nav>
+        <p id="note" role="status"></p>
+      </div>
+      </template>
       <p class="note">A PWA for your Home Screen, no app store needed. It connects through Tailscale or your own Cloudflare Tunnel.</p>
     </div>
   </article>
