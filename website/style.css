@@ -48,10 +48,9 @@ html:not(.js) .js-only { display: none !important; }
 .pl { color: var(--add); }
 .mi { color: var(--del); }
 .md { width: 17px; height: 17px; border-radius: 3.5px; background: #5b62d6; color: #fff; font: 700 8px/17px var(--sans); text-align: center; flex: none; }
-.av { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font: 700 15px var(--sans); color: #fff; flex: none; }
-.av.m { background: #2e9d62; }
-.av.s { background: #1e8fb0; }
-.av.c { background: #b9653a; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #33343d; color: #a5a6b1; font: 650 15px var(--sans); flex: none; }
+.warn { --c: var(--asks); }
+.high { --c: var(--del); }
 
 /* Buttons */
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 9px; background: var(--pressed); font: 500 14px var(--sans); white-space: nowrap; transition: background 0.16s, transform 0.14s var(--ease), box-shadow 0.2s; }
@@ -203,20 +202,35 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .stat div:nth-child(2) i { transition-delay: 0.38s; }
 .stat div:nth-child(3) i { transition-delay: 0.51s; }
 
-/* Accounts */
-.accts { margin-top: 30px; max-width: 430px; padding: 8px; display: grid; gap: 4px; background: var(--raised); border: 1px solid var(--line2); border-radius: 14px; }
-.accts label { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: center; padding: 10px 12px; border-radius: 9px; cursor: pointer; transition: background 0.22s, transform 0.14s var(--ease); }
-.accts label:hover { background: var(--pressed); }
-.accts label:active { transform: scale(0.98); }
-.accts input { position: absolute; opacity: 0; }
-.accts .av { grid-row: 1 / 3; transition: transform 0.3s var(--ease); }
-.accts b { font-size: 17px; font-weight: 600; line-height: 1.25; }
-.accts span { font-size: 15px; color: var(--soft); line-height: 1.25; }
-.accts label.on, .accts label:has(input:checked) { background: #2c3f6f; }
-.accts label.on span, .accts label:has(input:checked) span { color: #b9c5e6; }
-.accts label.on .av, .accts label:has(input:checked) .av { transform: scale(1.08); }
-.accts label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.accts label.new { animation: pop 0.3s var(--ease); }
+/* Accounts: a card for each, as the app lists them, with how much of its plan is used */
+.accts { margin-top: 30px; max-width: 400px; padding: 8px; display: grid; gap: 8px; background: #0c0d0f; border: 1px solid var(--line2); border-radius: 16px; }
+.ahead { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 8px 2px; font-size: 14px; color: var(--soft); }
+.ahead b { font: 650 16px var(--sans); color: var(--text); }
+.acard { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 0 12px; align-items: center; padding: 12px; border-radius: 13px; background: var(--raised); box-shadow: inset 0 0 0 1px transparent; cursor: pointer; transition: background 0.25s, box-shadow 0.25s, transform 0.14s var(--ease); }
+.acard:hover { background: var(--hover); }
+.acard:active { transform: scale(0.985); }
+.acard input { position: absolute; opacity: 0; }
+.acard .av { transition: background 0.25s, color 0.25s, transform 0.3s var(--ease); }
+.who { display: grid; min-width: 0; }
+.who b { font: 650 17px/1.25 var(--sans); white-space: nowrap; }
+.who span { font-size: 14px; line-height: 1.4; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.runs { margin-left: 8px; padding: 1px 6px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line2); font: 400 11.5px var(--mono); color: #c5c6cf; vertical-align: 2px; }
+.use i { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border-radius: 14px; font: 650 14px var(--sans); color: var(--accent); transition: background 0.16s; }
+.acard:hover .sw { background: var(--track); }
+.use .used { display: none; background: var(--fill); color: #fff; }
+.lims { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-top: 12px; }
+.lim { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; align-items: baseline; font-size: 14px; color: var(--soft); }
+.lim b { font: 650 15px var(--sans); color: var(--c, var(--text)); }
+.lim i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #33343d; overflow: hidden; transition: background 0.25s; }
+.lim i::before { content: ""; display: block; width: var(--p); height: 100%; border-radius: 3px; background: var(--c, var(--accent)); transform-origin: left; transition: transform 0.9s var(--ease) 0.2s; }
+.lim small { grid-column: 1 / -1; font-size: 13px; }
+.acard.on, .acard:has(input:checked) { background: #2a1422; box-shadow: inset 0 0 0 1px #7a2a4b; }
+.acard.on .av, .acard:has(input:checked) .av { background: var(--fill); color: #fff; transform: scale(1.06); }
+.acard.on .used, .acard:has(input:checked) .used { display: inline-flex; }
+.acard.on .sw, .acard:has(input:checked) .sw { display: none; }
+.acard.on .lim i, .acard:has(input:checked) .lim i { background: #4a2238; }
+.acard:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acard.new { animation: pop 0.3s var(--ease); }
 .more-acct { display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line2); font: 600 16px var(--sans); transition: background 0.16s, transform 0.14s var(--ease); }
 .more-acct:hover { background: var(--pressed); }
 .more-acct:active { transform: scale(0.97); }
@@ -268,7 +282,7 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 /* On a small phone the name of the file gives way first */
 .next code { font: 400 12.5px var(--mono); opacity: 0.92; flex-shrink: 999; }
 .next code:empty { display: none; }
-.next.swap code, .next.swap span { animation: swap 0.3s var(--ease); }
+.next.swap code, .next.swap span, .renamed { animation: swap 0.3s var(--ease); }
 
 /* The chat: here as on a phone, beside the code as a terminal */
 .chat { display: flex; flex-direction: column; background: #0c0d0f; border-bottom: 1px solid var(--line); scroll-margin-top: var(--top); }
@@ -284,9 +298,14 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(236, 192, 79, 0.6); } 100% { box-shadow: 0 0 0 10px rgba(236, 192, 79, 0); } }
 .asks:active { transform: scale(0.94); }
 .asks[hidden] + .acct { margin-left: auto; }
-.acct { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; color: var(--soft); transition: background 0.15s, color 0.15s; }
+.acct { display: flex; align-items: center; gap: 7px; min-width: 0; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; color: var(--soft); transition: background 0.15s, color 0.15s; }
 .acct:hover { background: var(--pressed); color: var(--text); }
-.acct .av { width: 18px; height: 18px; border-radius: 5px; font-size: 10.5px; }
+.acct .av { width: 18px; height: 18px; background: var(--fill); color: #fff; font-size: 10.5px; }
+.acct span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The limits of these hours and of the week, and the number of the one nearest its end */
+.lv { display: flex; gap: 3px; flex: none; }
+.lv u { width: 4px; height: 14px; border-radius: 2px; background: linear-gradient(to top, var(--c, var(--accent)) var(--p), #3a3b46 0); }
+.acct b { font: 600 13px var(--sans); color: var(--c, var(--text)); }
 .acct.flip { animation: flip 0.45s var(--ease); }
 @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); opacity: 0.3; } 100% { transform: rotateX(0); } }
 .term { font: 13px/20px var(--mono); color: #dcdce2; padding: 14px 16px 2px; overflow-wrap: anywhere; scroll-behavior: smooth; }
@@ -394,7 +413,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 .anim .file.seen .page > :nth-child(n + 6) { transition-delay: 0.35s; }
 /* Its sides are a shadow: a box that wide could be scrolled to on a phone */
 .anim .file.seen .big::before { content: ""; position: absolute; inset: -10px 0; z-index: -1; background: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); clip-path: inset(0 -100vmax); opacity: 0; animation: wash 1.4s var(--ease) both; pointer-events: none; }
-.anim .file:not(.seen) .stat i { transform: scaleX(0); }
+.anim .file:not(.seen) .stat i, .anim .file:not(.seen) .lim i::before { transform: scaleX(0); }
 .anim .phones figure { transition: opacity 0.5s var(--ease), transform 0.7s var(--ease); }
 .anim .file:not(.seen) .phones figure { opacity: 0; transform: translateY(26px); }
 .anim .file.seen .phones figure:nth-child(2) { transition-delay: 0.32s; }
@@ -434,6 +453,11 @@ html:has(.sheet[open]) { overflow: hidden; }
 }
 @media (max-width: 374.98px) {
   #askbtn .i { display: none; }
+}
+@media (max-width: 359.98px) {
+  .acard { grid-template-columns: auto 1fr; }
+  .use { grid-column: 2; margin-top: 6px; }
+  .use .sw { margin-left: -11px; }
 }
 @media (max-width: 520px) {
   .ver, .gh { display: none; }

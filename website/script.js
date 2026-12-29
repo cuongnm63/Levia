@@ -160,7 +160,7 @@
 
   const topics = [
     ["light", /light|\bram\b|memory|\bmb\b|small|fast|heavy/],
-    ["accounts", /account|login|log in|personal/],
+    ["accounts", /account|login|log in|personal|codex|usage|limit/],
     ["pull-requests", /pull|\bprs?\b|review|github|gitlab|bitbucket|merge|approve/],
     ["issues", /issue|linear|ticket/],
     ["phone", /phone|mobile|remote|iphone|android|tailscale|cloudflare/],
@@ -204,7 +204,7 @@
     const label = $("span", button) || button, was = label.textContent;
     label.textContent = text;
     button.classList.add("did");
-    setTimeout(() => { label.textContent = was; button.classList.remove("did"); }, 1600);
+    setTimeout(() => { label.textContent = was; button.classList.remove("did"); naming(); }, 1600);
   }
 
   $("#askbtn").addEventListener("click", () => put(`@tour/${ids[Math.max(0, current)]}.md `));
@@ -309,33 +309,53 @@
   }));
   $$(".fold", diff).forEach((fold) => fold.addEventListener("click", () => diff.classList.add("open")));
 
+  // The accounts: the one in use names its tool on the buttons, and its usage stands beside the chat
+
   const accounts = $("#accts");
+  const level = (el) => el.className.replace("lim", "").trim();
+  let tool = "Claude";
+
+  function naming() {
+    $$("[data-t]").forEach((el) => { el.textContent = el.dataset.t.replace("%", tool); });
+  }
 
   function pick(radio) {
-    $$("label", accounts).forEach((label) => label.classList.toggle("on", $("input", label) === radio));
-    const picture = $(".av", acct);
-    picture.className = "av " + radio.dataset.kind;
-    picture.textContent = radio.dataset.letter;
+    $$(".acard", accounts).forEach((card) => card.classList.toggle("on", $("input", card) === radio));
+    const limits = $$(".lim", radio.parentNode).slice(0, 2), pressing = limits.find(level) || limits[0], number = $("b", acct);
+    $(".av", acct).textContent = radio.dataset.letter;
     $("span", acct).textContent = radio.value;
+    $$("u", acct).forEach((bar, k) => {
+      bar.hidden = !limits[k];
+      if (!limits[k]) return;
+      bar.className = level(limits[k]);
+      bar.style.setProperty("--p", limits[k].style.getPropertyValue("--p"));
+    });
+    number.textContent = pressing ? $("b", pressing).textContent : "";
+    number.className = pressing ? level(pressing) : "";
     again(acct, "flip");
+    if (tool === radio.dataset.tool) return;
+    tool = radio.dataset.tool;
+    naming();
+    $$("[data-t]").forEach((el) => again(el, "renamed"));
   }
 
   accounts.addEventListener("change", (e) => pick(e.target));
   $("#addacct").addEventListener("click", (e) => {
-    const label = document.createElement("label");
-    const radio = Object.assign(document.createElement("input"), { type: "radio", name: "acct", value: "Client" });
-    radio.dataset.letter = "C";
-    radio.dataset.kind = "c";
-    label.className = "new";
-    label.append(radio,
-      Object.assign(document.createElement("i"), { className: "av c", textContent: "C" }),
-      Object.assign(document.createElement("b"), { textContent: "Client" }),
-      Object.assign(document.createElement("span"), { textContent: "mai@client.example" }));
-    e.currentTarget.before(label);
+    const card = $(".acard", accounts).cloneNode(true), radio = $("input", card);
+    Object.assign(radio, { value: "Client", checked: true });
+    Object.assign(radio.dataset, { letter: "C", tool: "Claude" });
+    radio.setAttribute("aria-label", "Client, Claude Code");
+    $(".av", card).textContent = "C";
+    $(".who b", card).firstChild.textContent = "Client";
+    $(".who span", card).textContent = "mai@client.example";
+    $(".lims", card).remove();
+    card.classList.add("new");
+    e.currentTarget.before(card);
     e.currentTarget.hidden = true;
-    radio.checked = true;
     pick(radio);
   });
+  // A browser may bring back the choice of the last visit
+  if (!$("input", accounts).checked) pick($("input:checked", accounts));
 
   $("#copy").addEventListener("click", async (e) => {
     const button = e.currentTarget, lines = $("#build");

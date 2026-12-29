@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>VibeDiff: review what Claude Code wrote, in a light Mac app</title>
-<meta name="description" content="See every change your AI agents make. VibeDiff is a small native macOS app for reviewing what Claude Code wrote and your pull requests, with a Claude account for each project. 35 MB of memory after starting.">
+<title>VibeDiff: review what Claude Code and Codex wrote, in a light Mac app</title>
+<meta name="description" content="See every change your AI agents make. VibeDiff is a small native macOS app for reviewing what Claude Code or Codex wrote and your pull requests, with an account for each project. 35 MB of memory after starting.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f1012">
 <link rel="canonical" href="https://cuongnm63.github.io/VibeDiff/">
-<meta property="og:title" content="VibeDiff: review what Claude Code wrote, in a light Mac app">
+<meta property="og:title" content="VibeDiff: review what Claude Code and Codex wrote, in a light Mac app">
 <meta property="og:description" content="See every change your AI agents make.">
 <meta property="og:url" content="https://cuongnm63.github.io/VibeDiff/">
 <meta property="og:image" content="https://cuongnm63.github.io/VibeDiff/media/share.png">
@@ -89,7 +89,7 @@
     <li data-in><label class="ck"><input type="checkbox" aria-label="install.md is read"><i></i></label><a href="#install"><i class="md">MD</i><span class="nm">install.md</span><span class="cnt"><i class="pl">+1</i></span></a></li>
   </ol>
   <div class="commit" data-in>
-    <p>Try it on the next thing Claude changes.</p>
+    <p>Try it on the next thing your agent changes.</p>
     <div class="row"><a class="btn p" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.8.1/VibeDiff-1.8.1.dmg" data-dl>Download for macOS</a><a class="btn" href="https://github.com/cuongnm63/VibeDiff">GitHub</a></div>
   </div>
 </nav>
@@ -101,11 +101,11 @@
     <span class="pos" id="pos" aria-hidden="true">1/7</span>
   </nav>
 
-  <article class="file seen" id="read" data-ask="what is this?" data-answer="VibeDiff shows every change beside this terminal. Claude writes here, you read there.">
+  <article class="file seen" id="read" data-ask="what is this?" data-answer="VibeDiff shows every change beside this terminal. Your agent writes here, you read there.">
     <div class="page">
       <h1 class="big" data-in><span class="same">See every change</span> <span class="now"><span class="was" aria-hidden="true"><i data-was="to your code."></i></span><span class="typed"><span class="ink"><button type="button" class="ai" aria-describedby="agents">your AI agents</button> make.</span></span></span></h1>
       <p id="agents" role="tooltip"><b>Supported today</b><span><i></i>Claude Code</span><span><i></i>Codex</span></p>
-      <p class="lead" data-in>A small Mac app beside Claude Code’s own terminal. This page is built like it: read it the way you read a change.</p>
+      <p class="lead" data-in>A small Mac app: the diff in the middle, your agent in its own terminal beside it. This page is built the same way.</p>
     </div>
     <figure class="diff" id="diff" data-in>
       <figcaption><span class="path">src/<b>cart.ts</b></span><span class="cnt"><i class="pl">+5</i><i class="mi">−7</i></span><span class="modes js-only" role="group" aria-label="How to show the changes"><button type="button" class="on" data-mode="uni" aria-pressed="true" title="In one column" aria-label="In one column"><svg class="i" aria-hidden="true"><use href="#i-uni"/></svg></button><button type="button" data-mode="split" aria-pressed="false" title="Side by side" aria-label="Side by side"><svg class="i" aria-hidden="true"><use href="#i-split"/></svg></button></span></figcaption>
@@ -183,15 +183,17 @@
     </div>
   </article>
 
-  <article class="file" id="accounts" data-ask="accounts?" data-answer="As many as you have. Every project remembers its own, and a chat keeps the one it began with.">
+  <article class="file" id="accounts" data-ask="accounts?" data-answer="As many as you have, of Claude Code or Codex. Every project remembers its own, and each shows how much of its plan is used.">
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>accounts.md</b></span><span class="cnt"><i class="pl">+2</i></span></header>
     <div class="page">
-      <h2 class="big">A Claude account for each project.</h2>
-      <p class="lead">Every project remembers its own, and a chat keeps the one it began with.</p>
+      <h2 class="big">An account for each project.</h2>
+      <p class="lead">Claude Code or Codex. Every project remembers its own, and each shows how much of its plan is used.</p>
       <fieldset class="accts" id="accts">
-        <legend class="sr">The account of this project</legend>
-        <label><input type="radio" name="acct" value="Main" data-letter="M" data-kind="m" checked><i class="av m">M</i><b>Main</b><span>mai@example.com</span></label>
-        <label><input type="radio" name="acct" value="Studio" data-letter="S" data-kind="s"><i class="av s">S</i><b>Studio</b><span>mai@studio.example</span></label>
+        <legend class="sr">The account of this chat</legend>
+        <p class="ahead" aria-hidden="true"><b>Accounts</b><span>For this chat</span></p>
+        <label class="acard"><input type="radio" name="acct" value="Main" data-letter="M" data-tool="Claude" aria-label="Main, Claude Code" checked><i class="av">M</i><span class="who"><b>Main<i class="runs">Claude Code</i></b><span>mai@example.com</span></span><span class="use"><i class="used">In use</i><i class="sw">Switch</i></span><span class="lims"><span class="lim" style="--p:42%"><span>5 hours</span><b>42%</b><i></i><small>Resets 14:06</small></span><span class="lim" style="--p:18%"><span>7 days</span><b>18%</b><i></i><small>Resets Fri 09:36</small></span><span class="lim warn" style="--p:61%"><span>7 days, Opus</span><b>61%</b><i></i><small>Resets Fri 09:36</small></span></span></label>
+        <label class="acard"><input type="radio" name="acct" value="Studio" data-letter="S" data-tool="Claude" aria-label="Studio, Claude Code"><i class="av">S</i><span class="who"><b>Studio<i class="runs">Claude Code</i></b><span>mai@studio.example</span></span><span class="use"><i class="used">In use</i><i class="sw">Switch</i></span><span class="lims"><span class="lim high" style="--p:93%"><span>5 hours</span><b>93%</b><i></i><small>Resets 12:18</small></span><span class="lim" style="--p:55%"><span>7 days</span><b>55%</b><i></i><small>Resets Sat 15:36</small></span></span></label>
+        <label class="acard"><input type="radio" name="acct" value="Codex" data-letter="C" data-tool="Codex" aria-label="Codex, Codex"><i class="av">C</i><span class="who"><b>Codex<i class="runs">Codex</i></b><span>mai@example.com</span></span><span class="use"><i class="used">In use</i><i class="sw">Switch</i></span><span class="lims"><span class="lim" style="--p:25%"><span>5 hours</span><b>25%</b><i></i><small>Resets Tue 05:13</small></span><span class="lim high" style="--p:92%"><span>7 days</span><b>92%</b><i></i><small>Resets Tue 19:53</small></span></span></label>
         <button type="button" class="more-acct js-only" id="addacct"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add Account</button>
       </fieldset>
     </div>
@@ -212,15 +214,15 @@
       <figcaption>Comment on the lines, and approve the commit you read.</figcaption>
     </figure>
     <div class="page hand r">
-      <p>Or hand it to Claude.</p>
-      <button type="button" class="btn q send js-only" data-say="Review pull request #128 “Keep the coupon when an item is free” (fix/free-item into main), https://github.com/coffee/shop/pull/128 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Send to Claude</span></button>
+      <p data-t="Or hand it to %.">Or hand it to Claude.</p>
+      <button type="button" class="btn q send js-only" data-say="Review pull request #128 “Keep the coupon when an item is free” (fix/free-item into main), https://github.com/coffee/shop/pull/128 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-t="Send to %">Send to Claude</span></button>
     </div>
   </article>
 
   <article class="file" id="issues" data-ask="issues?" data-answer="Linear, when you turn it on for a project. Start the branch of an issue, change its state, send it here.">
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>issues.md</b></span><span class="cnt"><i class="pl">+2</i></span></header>
     <div class="page">
-      <h2 class="big">From a Linear issue to Claude.</h2>
+      <h2 class="big">From a Linear issue to your agent.</h2>
       <p class="lead">Off until you turn it on for a project.</p>
       <div class="duo">
         <a class="zoom" href="media/issue-list.webp"><img src="media/issue-list.webp" width="592" height="814" loading="lazy" decoding="async" alt="The issues of Linear in VibeDiff: a tab for each state, and below one issue its sub-issues as a tree."></a>
@@ -236,8 +238,8 @@
       <figcaption>One issue, opened.</figcaption>
     </figure>
     <div class="page hand r">
-      <p>Then send it to Claude.</p>
-      <button type="button" class="btn q send js-only" data-say="Linear issue SHOP-12 “Round the total after the discount”, https://linear.app/coffee-shop/issue/SHOP-12 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Send to Claude</span></button>
+      <p data-t="Then send it to %.">Then send it to Claude.</p>
+      <button type="button" class="btn q send js-only" data-say="Linear issue SHOP-12 “Round the total after the discount”, https://linear.app/coffee-shop/issue/SHOP-12 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-t="Send to %">Send to Claude</span></button>
     </div>
   </article>
 
@@ -275,7 +277,7 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
   </article>
 
   <div class="actions" data-in>
-    <button type="button" class="btn js-only" id="askbtn"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Ask Claude</button>
+    <button type="button" class="btn js-only" id="askbtn"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-t="Ask %">Ask Claude</span></button>
     <a class="btn p next" id="next" href="#light"><span>Next file</span><code>light.md</code></a>
   </div>
 </main>
@@ -285,11 +287,11 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
     <span class="tab">Tour</span>
     <button type="button" class="ib js-only" id="new" title="Play the tour again" aria-label="Play the tour again"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
     <button type="button" class="asks js-only" id="asks" title="Show the question"><i>?</i>Asks</button>
-    <a class="acct" id="acct" href="#accounts" title="The account of this project"><i class="av m">M</i><span>Main</span></a>
+    <a class="acct" id="acct" href="#accounts" title="The account of this chat, and how much of its plan is used"><i class="av">M</i><span>Main</span><i class="lv" aria-hidden="true"><u style="--p:42%"></u><u style="--p:18%"></u></i><b>42%</b></a>
   </header>
   <div class="term" id="term">
     <p class="you" data-in><span>&gt;</span> what is this?</p>
-    <p class="m" data-in><i class="dot">⏺</i> VibeDiff shows every change beside this terminal. Claude writes here, you read there.</p>
+    <p class="m" data-in><i class="dot">⏺</i> VibeDiff shows every change beside this terminal. Your agent writes here, you read there.</p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(read.md) <span class="cnt"><i class="pl">+1</i><i class="mi">−1</i></span></p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(light.md) <span class="cnt"><i class="pl">+3</i></span></p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(accounts.md) <span class="cnt"><i class="pl">+2</i></span></p>
