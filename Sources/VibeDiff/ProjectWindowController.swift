@@ -299,6 +299,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// Those of the branch dropdown that were opened or closed by hand.
     var openBranchFolders: [String: Bool] = [:]
     var installQuestion: Question?
+    /// What the buttons that put something in the chat call it now: Claude, or Codex.
+    var shownChatName = "Claude"
+    /// Looks whether a chat has answered, so that the usage of its plan is asked for again.
+    var usageTimer: Timer?
+    /// When each chat was last done, as far as the usage was asked for.
+    var answered: [ObjectIdentifier: Date] = [:]
     /// Those that are not done.
     var installs: Set<ScriptID> = []
     /// What the panel was like before them.
@@ -641,6 +647,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func previousFile(_ sender: Any?) { openFile(.previous, arriving: nil) }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        // The menu is one for all windows, and names what runs in the chat of this one.
+        if item.action == #selector(sendSelectionToClaude(_:)) { item.title = "Send Selection to \(chatName)" }
+        if item.action == #selector(addFileToClaude(_:)) { item.title = "Add Selection or File to \(chatName)" }
         // These are about code, and a pull request or an issue covers it.
         if isOnIssues, let action = item.action, Self.codeActions.contains(action) { return false }
         if isReviewing, let action = item.action, Self.codeActions.contains(action) { return validateInReview(item, action) }
@@ -796,6 +805,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         for floating in [finder, searchPanel] as [FloatingPanel] { floating.close(restoringFocus: false) }
         dropdown?.close()
         accountPanel?.close()
+        usageTimer?.invalidate()
         gitNoteTask?.cancel()
         authorTask?.cancel()
         stickyTask?.cancel()

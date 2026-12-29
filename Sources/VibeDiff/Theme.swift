@@ -22,6 +22,9 @@ enum Theme {
     /// The tab of the window that is chosen.
     static let track = rgb(0x4A2336)
     static let badge = rgb(0x3A3B46)
+    /// The card of the account that is in use, and its edge: `fill` mixed into the background, as on the page.
+    static let accountInUse = rgb(0x2F1623)
+    static let accountInUseEdge = rgb(0x862752)
     static let asks = rgb(0xECC04F)
     static let onAsks = rgb(0x221A04)
     static let done = rgb(0x5FBF8A)

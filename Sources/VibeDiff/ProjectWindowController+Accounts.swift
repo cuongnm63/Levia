@@ -4,6 +4,22 @@ import VibeDiffCore
 // MARK: Accounts of Claude Code and of Codex
 
 extension ProjectWindowController {
+    /// What runs in the shown chat, as the buttons name it that put something there.
+    var chatName: String { chat.tool == .claude ? "Claude" : "Codex" }
+
+    /// They say Claude or Codex with the chat that is shown.
+    func showChatName() {
+        let name = chatName
+        guard name != shownChatName else { return }
+        shownChatName = name
+        fileTabs.askButton.title = "Ask \(name)"
+        Shortcuts.shared.tip(fileTabs.askButton, "Send the file, or the selected code, to \(name)", #selector(addFileToClaude(_:)))
+        code.codeView.sendButton.show(name)
+        reviewScreen.review?.chatName = name
+        issueScreen.issue?.claudeButton.title = "Send to \(name)"
+        ThreadCard.chatName = name
+    }
+
     /// Finds what the account runs.
     func launcher(for account: ClaudeAccount?) -> ClaudeLaunch.Launcher { account?.tool == .codex ? codexLauncher : launcher }
 
@@ -14,8 +30,12 @@ extension ProjectWindowController {
         accountObservers = [accounts.observe { [weak self] in
             guard let self else { return }
             rightPane.updateAccounts(accounts.all, project: accounts.chosen(for: project))
-        }, monitor.observe { [weak self] in self?.showStatus() }]
+        }, monitor.observe { [weak self] in
+            self?.showStatus()
+            self?.showAccountsAgain()
+        }]
         showStatus()
+        watchUsage()
     }
 
     private func chatsChanged() {
@@ -24,12 +44,16 @@ extension ProjectWindowController {
         // Only next to a Claude Code that runs: a window that is just looked at asks nothing.
         for chat in rightPane.chats where chat.isRunning {
             if monitor[chat.account].login == nil, loginsRead.insert(chat.account?.id ?? "").inserted { readLogin(of: chat.account) }
+            // Once for a chat that begins with a login that is known; the monitor does not ask again within its pause.
+            askUsage(of: chat.account, pause: AccountMonitor.pause)
         }
     }
 
     private func readLogin(of account: ClaudeAccount?) {
-        Task { [monitor, launcher = launcher(for: account)] in
-            if case .success(let launch) = await launcher(.continueLast) { _ = await monitor.readLogin(of: account, with: launch) }
+        Task { [weak self, monitor, launcher = launcher(for: account)] in
+            guard case .success(let launch) = await launcher(.continueLast), await monitor.readLogin(of: account, with: launch)?.isLoggedIn == true else { return }
+            // Only somebody who is logged in has a plan.
+            self?.askUsage(of: account, pause: AccountMonitor.pause)
         }
     }
 
@@ -38,7 +62,9 @@ extension ProjectWindowController {
         let account = chat.account, login = monitor[account].login.map { ": " + Self.text($0) } ?? ""
         rightPane.accountButton.show(account?.name ?? ClaudeAccounts.defaultName)
         rightPane.accountButton.mark = ToolMark.image(chat.tool)
-        rightPane.accountButton.toolTip = "The \(chat.tool == .claude ? "Claude" : "Codex") account of the chat\(login)"
+        showChatName()
+        let usage = showUsage(of: account)
+        rightPane.accountButton.toolTip = "The \(chat.tool == .claude ? "Claude" : "Codex") account of the chat\(login)" + (usage.isEmpty ? "" : ". " + usage)
     }
 
     // MARK: The list
@@ -49,9 +75,10 @@ extension ProjectWindowController {
         if split.sideItem.isCollapsed { showSidePane(sender) }
         // The logins that were shown last stay until Claude Code has answered again.
         let shown = chat.account, choices = accountChoices(for: chat).map { account in
-            AccountPanel.Choice(account: account, login: login(of: account), isCurrent: account?.id == shown?.id)
+            AccountPanel.Choice(account: account, login: login(of: account), isCurrent: account?.id == shown?.id, usage: monitor[account].usage?.limits ?? [])
         }
         let panel = AccountPanel(choices)
+        panel.note = "For this chat"
         panel.onChoose = { [weak self] in self?.askToUse($0) }
         panel.onRename = { [weak self] in self?.askForName(of: $0) }
         panel.onRemove = { [weak self] in self?.askAndRemove($0) }
@@ -59,9 +86,11 @@ extension ProjectWindowController {
         accountPanel = panel
         panel.open(below: rightPane.accountButton, of: window)
         for (index, choice) in choices.enumerated() {
-            Task { [weak panel, monitor, launcher = launcher(for: choice.account)] in
+            Task { [weak self, weak panel, monitor, launcher = launcher(for: choice.account)] in
                 guard case .success(let launch) = await launcher(.continueLast), let login = await monitor.readLogin(of: choice.account, with: launch) else { return }
                 panel?.show(login: Self.text(login), ofRow: index)
+                // Only somebody who is logged in has a plan. The list is open, so its numbers may be half a minute old at most.
+                if monitor.isAutomatic { self?.askUsage(of: choice.account, pause: .seconds(30)) }
             }
         }
     }

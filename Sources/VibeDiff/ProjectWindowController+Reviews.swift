@@ -65,6 +65,7 @@ extension ProjectWindowController {
         if !isReviewing { showSidebar(.reviews) }
         if reviewScreen.review?.id != id {
             let review = PullRequestViewController(id: id, summary: summary, monitor: reviews)
+            review.chatName = chatName
             review.makeDiff = { [weak self] in self?.makeDiff($0, id: $1, file: $2, line: $3) }
             review.onPage = { [weak self] in self?.showLineComments() }
             review.onSend = { [weak self, weak review] answer, text, pull in
@@ -96,6 +97,7 @@ extension ProjectWindowController {
         let preview = DiffPreview(folder: folder, mode: store.diffMode) { [reviews] in try await reviews.load($0) }
         let diff = FilesPopup(id: id, file: file, line: line, isFlat: true, preview: preview) { files.files.map(\.file) }
         let view = preview.code.codeView
+        view.sendButton.show(chatName)
         view.onComment = { [weak self] in self?.openThread(at: $0, area: $1) }
         view.onSendSelection = { [weak self, weak preview, weak view] in
             if let view, let file = preview?.file { self?.sendSelection(of: view, in: file) }
@@ -104,7 +106,7 @@ extension ProjectWindowController {
             guard let view else { return nil }
             return MenuAction.menu([
                 MenuAction("Copy", isEnabled: view.hasSelection) { view.copy(nil) },
-                MenuAction("Send Selection to Claude", isEnabled: view.selectedCode != nil) { view.onSendSelection?() },
+                MenuAction("Send Selection to \(self?.chatName ?? "Claude")", isEnabled: view.selectedCode != nil) { view.onSendSelection?() },
                 MenuAction("Comment on Selection\u{2026}", isEnabled: view.selectionToComment != nil) {
                     if let spot = view.selectionToComment { self?.openThread(at: spot.key, area: spot.area) }
                 },

@@ -34,6 +34,12 @@ final class SelectionButton: NSButton {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// "Claude" or "Codex": what runs in the chat that takes the code.
+    func show(_ name: String) {
+        title = "Send to \(name)"
+        setFrameSize(NSSize(width: ceil(intrinsicContentSize.width) + 16, height: Self.height))
+    }
+
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 
     override func draw(_ dirtyRect: NSRect) {

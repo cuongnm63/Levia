@@ -172,6 +172,8 @@ final class ReplyBox: NSView {
 
 /// What was said about some lines, as in Linear: the file, the code, the comments and a box to answer. A resolved one is closed until it is clicked.
 final class ThreadCard: NSView {
+    /// "Claude" or "Codex", for the button that sends a thread to the chat of the window in front.
+    static var chatName = "Claude"
     private(set) var thread: PullRequestThread
     /// Nobody says it again above the first comment of a review.
     private let author: String?
@@ -298,7 +300,7 @@ final class ThreadCard: NSView {
         label.setContentHuggingPriority(NSLayoutConstraint.Priority(251), for: .horizontal)
         let space = NSView()
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        let claude = IconButton("paperplane", "Send to Claude", size: 24, pointSize: 12), open = IconButton("doc.text.magnifyingglass", "Show in the Diff", size: 24, pointSize: 12)
+        let claude = IconButton("paperplane", "Send to \(Self.chatName)", size: 24, pointSize: 12), open = IconButton("doc.text.magnifyingglass", "Show in the Diff", size: 24, pointSize: 12)
         let toggle = IconButton(isOpen ? "chevron.up" : "chevron.down", isOpen ? "Close" : "Open", size: 24, pointSize: 11)
         for (button, action) in [(claude, #selector(sendToClaude(_:))), (open, #selector(openCode(_:))), (toggle, #selector(toggle(_:)))] {
             button.target = self

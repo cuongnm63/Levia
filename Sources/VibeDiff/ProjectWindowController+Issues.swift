@@ -36,6 +36,7 @@ extension ProjectWindowController {
         if !isOnIssues { showSidebar(.issues) }
         if issueScreen.issue?.number != number {
             let issue = IssueViewController(number: number, summary: summary, monitor: linear)
+            issue.claudeButton.title = "Send to \(chatName)"
             issue.isOnBranch = { [weak self] in self?.branchIssue?.number == number }
             issue.onBranch = { [weak self] in self?.askForBranch(for: $0) }
             issue.onSendToClaude = { [weak self] in if let self { sendToClaude(textForClaude($0)) } }

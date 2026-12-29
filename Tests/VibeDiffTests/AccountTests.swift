@@ -163,7 +163,7 @@ struct AccountTests {
         // What the shell has can be neither renamed nor removed.
         #expect(list.rows.map(\.renameButton.isHidden) == [true, false, false] && list.rows.map(\.removeButton.isHidden) == [true, false, false])
         // It is as wide as its button lets it be, and a second click on that closes it.
-        #expect(list.frame.width == 250 && probe.button.isOpen)
+        #expect(list.frame.width == 340 && probe.button.isOpen)
         controller.showAccounts(nil)
         #expect(!list.isVisible && !probe.button.isOpen)
 
@@ -242,6 +242,47 @@ struct AccountTests {
             await pump(0.3)
             #expect(launches == (isAutomatic ? 2 : 1))
         }
+    }
+
+    @Test func theUsageIsNotAskedForTooOften() async {
+        let monitor = AccountMonitor()
+        var launches = 0
+        let launcher: ClaudeLaunch.Launcher = { _ in
+            launches += 1
+            return .failure(.notFound)
+        }
+        #expect(monitor.mayReadUsage(of: nil, pause: .seconds(10)))
+        await monitor.readUsage(of: nil, pause: .seconds(10), with: launcher)
+        // Asked a moment ago, also without an answer.
+        #expect(launches == 1)
+        #expect(!monitor.mayReadUsage(of: nil, pause: .seconds(10)))
+        #expect(monitor.mayReadUsage(of: nil, pause: .zero))
+        await monitor.readUsage(of: nil, pause: .seconds(10), with: launcher)
+        #expect(launches == 1)
+        // Claude Code knows no plan of Codex.
+        let codex = ClaudeAccount(id: "c", name: "Codex", folder: "/h/.codex", tool: .codex)
+        await monitor.readUsage(of: codex, pause: .zero, with: launcher)
+        #expect(launches == 1)
+        #expect(!monitor.mayReadUsage(of: codex, pause: .zero))
+    }
+
+    @Test func limitsAreNamedAndColoredAsOnThePhone() {
+        let session = PlanUsage.Limit(kind: "session", group: "session", percent: 41.6), week = PlanUsage.Limit(kind: "weekly_all", group: "weekly", percent: 93, severity: "critical")
+        let opus = PlanUsage.Limit(kind: "weekly_scoped", group: "weekly", percent: 60, scope: "Opus", severity: "warning")
+        #expect([session, week, opus].map(UsageLook.name) == ["5 hours", "7 days", "7 days, Opus"])
+        #expect(UsageLook.percent(session) == 42)
+        #expect([session, opus, week].map(UsageLook.color) == [Theme.accent, Theme.asks, Theme.removedCount])
+        let main = UsageLook.main(PlanUsage(limits: [session, opus, week]))
+        #expect(main == [session, week])
+        #expect(UsageLook.pressing(main) == week)
+        #expect(UsageLook.pressing([session]) == session)
+        #expect(UsageLook.summary([session, week]) == "5 hours: 42% used, 7 days: 93% used")
+        // A limit that has begun again counts as unused.
+        #expect(UsageLook.percent(PlanUsage.Limit(kind: "session", group: "session", percent: 80, resetsAt: Date.now.addingTimeInterval(-60))) == 0)
+        // A card grows by a line for every two limits.
+        let plain = AccountRow(.init(account: nil)), full = AccountRow(.init(account: nil, usage: [session, opus, week]))
+        #expect(plain.fittingSize.height == 54)
+        #expect(full.fittingSize.height == 168)
     }
 
     @Test func namesAndFoldersAreTakenOnce() {

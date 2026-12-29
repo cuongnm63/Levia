@@ -36,6 +36,12 @@ final class AccountMonitor {
         return login
     }
 
+    /// Whether it would ask now: not while an answer is on its way, and not within `pause` of the last question.
+    func mayReadUsage(of account: ClaudeAccount?, pause: Duration) -> Bool {
+        let id = Self.id(account)
+        return account?.tool != .codex && asking[id] == nil && asked[id].map { ContinuousClock.now - $0 >= pause } ?? true
+    }
+
     /// Not again within `pause`, also after no answer.
     func readUsage(of account: ClaudeAccount?, pause: Duration = AccountMonitor.pause, with launcher: @escaping ClaudeLaunch.Launcher) async {
         // Only Claude Code says how much of a plan is used.

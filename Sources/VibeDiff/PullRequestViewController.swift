@@ -44,6 +44,13 @@ final class PullRequestViewController: NSViewController {
 
     /// The files beside the code, made when they are first looked at, and again for other commits.
     private(set) var diff: FilesPopup?
+    /// "Claude" or "Codex": what runs in the chat that Send puts things in.
+    var chatName = "Claude" {
+        didSet {
+            claudeButton.title = "Send to \(chatName)"
+            diff?.preview.code.codeView.sendButton.show(chatName)
+        }
+    }
     /// What to show once the files are known: from 1, the line of a comment.
     private var wanted: (path: String?, line: Int?) = (nil, nil)
     var makeDiff: (_ files: ReviewMonitor.Files, _ id: String, _ path: String?, _ line: Int?) -> FilesPopup? = { _, _, _, _ in nil }

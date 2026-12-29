@@ -118,6 +118,24 @@ final class HeaderButton: QuietButton {
             needsDisplay = true
         }
     }
+    /// Small bars behind the name, each filled from below as far as its part of 1, and a short text behind them.
+    var levels: [(part: Double, color: NSColor)] = [] {
+        didSet {
+            invalidateIntrinsicContentSize()
+            needsDisplay = true
+        }
+    }
+    var note: (text: String, color: NSColor?)? {
+        didSet {
+            invalidateIntrinsicContentSize()
+            needsDisplay = true
+        }
+    }
+    private static let levelWidth: CGFloat = 5, levelGap: CGFloat = 3
+    private var levelsWidth: CGFloat { levels.isEmpty ? 0 : CGFloat(levels.count) * Self.levelWidth + CGFloat(levels.count - 1) * Self.levelGap }
+    private var noteText: NSAttributedString? {
+        note.map { NSAttributedString(string: $0.text, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: textFont.pointSize - 1, weight: .medium), .foregroundColor: $0.color ?? NSColor.labelColor]) }
+    }
     /// Before the name.
     var prefix = ""
     /// Behind it, for the next button.
@@ -204,7 +222,8 @@ final class HeaderButton: QuietButton {
 
     override var intrinsicContentSize: NSSize {
         let text = (title as NSString).size(withAttributes: [.font: textFont]).width
-        let parts = [image(.labelColor)?.size.width, badge > 0 ? CountBadge.image(badge).size.width : nil, hasNews ? newsImage?.size.width : nil].compactMap { $0.map { $0 + Self.gap } }
+        let parts = [image(.labelColor)?.size.width, badge > 0 ? CountBadge.image(badge).size.width : nil, hasNews ? newsImage?.size.width : nil,
+                     levels.isEmpty ? nil : levelsWidth, noteText.map { ceil($0.size().width) }].compactMap { $0.map { $0 + Self.gap } }
         return NSSize(width: ceil(2 * inset + parts.reduce(0, +) + text + (hasArrow ? Self.gap + Self.arrowWidth : 0) + (hasSlash ? Self.slashWidth : 0)), height: Self.height)
     }
 
@@ -224,6 +243,21 @@ final class HeaderButton: QuietButton {
         let text = NSAttributedString(string: title, attributes: [.font: textFont, .foregroundColor: color]), size = text.size()
         text.draw(at: NSPoint(x: x, y: ((bounds.height - size.height) / 2).rounded()))
         x += size.width + Self.gap
+        if !levels.isEmpty {
+            for level in levels {
+                let bar = NSRect(x: x, y: ((bounds.height - 16) / 2).rounded(), width: Self.levelWidth, height: 16), filled = max(2, (bar.height * min(1, max(0, level.part))).rounded())
+                Theme.badge.setFill()
+                NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
+                level.color.setFill()
+                NSBezierPath(roundedRect: NSRect(x: bar.minX, y: isFlipped ? bar.maxY - filled : bar.minY, width: bar.width, height: filled), xRadius: 2, yRadius: 2).fill()
+                x += Self.levelWidth + Self.levelGap
+            }
+            x += Self.gap - Self.levelGap
+        }
+        if let noteText {
+            noteText.draw(at: NSPoint(x: x, y: ((bounds.height - noteText.size().height) / 2).rounded()))
+            x += ceil(noteText.size().width) + Self.gap
+        }
         if hasNews { draw(newsImage, then: Self.gap) }
         if hasSlash { NSAttributedString(string: "/", attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.tertiaryLabelColor]).draw(at: NSPoint(x: bounds.maxX - 7, y: ((bounds.height - 18) / 2).rounded())) }
         guard hasArrow else { return }
