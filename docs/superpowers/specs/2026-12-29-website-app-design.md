@@ -31,6 +31,7 @@ The owner chose 2, and asked that every button can be clicked and moves.
 - The changes of `cart.ts` are drawn in HTML: one column or side by side, and the unchanged lines open with a click.
 - Nothing looks like a control without being one. Without JavaScript, what needs it is not drawn.
 - The measured figures are those of the README.
+- The picture that a link to the website shows is drawn for that, 1200 by 630 pixels, and names no version. Of three drawings the owner chose the headline beside the question with the buttons of the phone; the other two were the window with a diff below the headline, and the headline as two added lines.
 
 ## Not done
 

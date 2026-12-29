@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The picture that a link to the website shows</title>
+<!-- website/media/share.png is this page in a window of 1200 by 630 points. -->
+<style>
+:root {
+  --back: #0f1012; --raised: #17181b; --pressed: #212228; --line: #25262c; --text: #e8e8ec; --soft: #9294a0;
+  --fill: #d6377c; --asks: #ecc04f; --done: #5fbf8a; --add: #6fcf97; --del: #ff7a6b;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body { display: grid; grid-template-columns: 1fr 448px; background: var(--back); color: var(--text); font: 400 20px/1.4 var(--sans); -webkit-font-smoothing: antialiased; }
+i { font-style: normal; }
+
+.says { padding: 52px 0 0 60px; }
+.brand { display: flex; align-items: center; gap: 14px; font: 700 33px var(--sans); letter-spacing: -0.02em; }
+.brand img { width: 46px; height: 46px; }
+h1 { margin-top: 92px; font: 700 84px/1 var(--sans); letter-spacing: -0.04em; white-space: nowrap; }
+.lead { margin-top: 24px; font-size: 26px; color: #c5c6cf; }
+
+.chat { display: flex; flex-direction: column; background: #0c0d0f; border-left: 1px solid var(--line); }
+.head { flex: none; display: flex; align-items: center; height: 64px; padding: 0 22px; border-bottom: 1px solid var(--line); }
+.tab { height: 40px; padding: 0 16px; border-radius: 10px; background: var(--pressed); font: 600 19px/40px var(--sans); }
+.asks { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--asks); font: 500 19px var(--sans); }
+.asks i { width: 22px; height: 22px; border-radius: 50%; background: var(--asks); color: #221a04; font: 700 15px/22px var(--sans); text-align: center; }
+.term { flex: 1; padding: 22px 24px 0; font: 18px/28px var(--mono); color: #dcdce2; }
+.term p { margin-bottom: 16px; padding-left: 2ch; text-indent: -2ch; }
+.term .you { margin: 0 -24px 16px; padding: 0 24px 0 calc(24px + 2ch); background: var(--line); }
+.term .tool { margin-bottom: 0; }
+.dot { color: var(--done); }
+.added { color: var(--add); }
+.removed { color: var(--del); }
+.question { padding: 0 24px; font: 650 27px/1.25 var(--sans); }
+.answers { display: grid; gap: 10px; padding: 16px 20px 26px; }
+.answers p { display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 16px; border-radius: 14px; background: var(--raised); font: 500 21px var(--sans); }
+.answers b { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--pressed); color: var(--soft); font: 600 17px var(--sans); }
+.answers .first { background: var(--fill); color: #fff; font-weight: 650; }
+.answers .first b { background: rgba(255, 255, 255, 0.22); color: #fff; }
+</style>
+</head>
+<body>
+<section class="says">
+  <p class="brand"><img src="../website/media/icon.png" alt="">VibeDiff</p>
+  <h1>See every change<br>Claude makes.</h1>
+  <p class="lead">A small Mac app beside<br>Claude Code’s own terminal.</p>
+</section>
+<aside class="chat">
+  <div class="head"><span class="tab">Tour</span><span class="asks"><i>?</i>Asks</span></div>
+  <div class="term">
+    <p class="you">&gt; what is this?</p>
+    <p><i class="dot">⏺</i> VibeDiff shows every change beside this terminal.</p>
+    <p class="tool"><i class="dot">⏺</i> Write(read.md) <i class="added">+1</i> <i class="removed">−1</i></p>
+    <p class="tool"><i class="dot">⏺</i> Write(light.md) <i class="added">+3</i></p>
+  </div>
+  <p class="question">Download VibeDiff for macOS?</p>
+  <div class="answers">
+    <p class="first"><b>1</b>Yes</p>
+    <p><b>2</b>Yes, and show me the source</p>
+    <p><b>3</b>No, let me read more first</p>
+  </div>
+</aside>
+</body>
+</html>
