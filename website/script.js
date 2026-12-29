@@ -30,6 +30,7 @@
   function place() {
     slide(strip, fileTabs[current]);
     slide(tabBar, tabs.find((tab) => tab.classList.contains("on")));
+    $$(".wtabs").forEach((bar) => slide(bar, $(".on", bar)));
   }
 
   function show(i) {
@@ -231,6 +232,7 @@
     const ver = $(".ver");
     if (ver.open && !ver.contains(e.target)) ver.open = false;
     if (kept && !agents.contains(e.target)) keep(false);
+    if (!istates.hidden && !e.target.closest(".pick")) pickState(false);
     const wanted = e.target.closest("[data-dl]");
     if (wanted && sheet.showModal && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); warn(wanted); }
     const picture = e.target.closest("a.zoom");
@@ -295,6 +297,7 @@
     if (e.key !== "Escape" || sheet.open) return;
     if (box) return shrink();
     if (note.classList.contains("open")) return keep(false);
+    if (!istates.hidden) return pickState(false);
     if ($(".ver").open) { $(".ver").open = false; return; }
     if (!ask.hidden) { asking(false); if (wide.matches) input.focus({ preventScroll: true }); }
   });
@@ -356,6 +359,207 @@
   });
   // A browser may bring back the choice of the last visit
   if (!$("input", accounts).checked) pick($("input:checked", accounts));
+
+  // The panes of a pull request and of an issue: their tabs
+
+  function turn(bar, name) {
+    $$("button", bar).forEach((tab) => {
+      tab.classList.toggle("on", tab.dataset.page === name);
+      tab.setAttribute("aria-pressed", tab.dataset.page === name);
+    });
+    $$(".wpage", bar.closest(".wbox")).forEach((page) => {
+      page.hidden = page.dataset.page !== name;
+      if (!page.hidden) again(page, "swap");
+    });
+    slide(bar, $(".on", bar));
+  }
+
+  $$(".wtabs").forEach((bar) => bar.addEventListener("click", (e) => {
+    const tab = e.target.closest("button");
+    if (tab) turn(bar, tab.dataset.page);
+  }));
+
+  // The pull request: its files, what was said about a line, a review and the merge
+
+  const pr = $("#pr"), fdiff = $(".fdiff", pr), me = $("#me"), merge = $("#merge");
+  const cart = $('.rows[data-file="cart"] .w', fdiff);
+  let verdict = "";
+
+  // The changes of cart.ts are those of the first file, with nothing folded
+  $$("#diff .rows.uni .ln").forEach((line) => {
+    const copy = line.cloneNode(true);
+    copy.classList.remove("hid");
+    cart.append(copy);
+  });
+
+  function openFile(key) {
+    const row = $(`.flist .frow[data-file="${key}"]`, pr), path = $(".fpath", fdiff);
+    turn($(".wtabs", pr), "files");
+    $$(".flist .frow", pr).forEach((other) => other.classList.toggle("on", other === row));
+    $$(".rows", fdiff).forEach((rows) => { rows.hidden = rows.dataset.file !== key; });
+    $(".path", path).replaceChildren($("span", row).textContent, Object.assign(document.createElement("b"), { textContent: $("b", row).textContent }));
+    $(".cnt", path).replaceWith($(".cnt", row).cloneNode(true));
+    again(fdiff, "swap");
+  }
+
+  $$(".frow", pr).forEach((row) => row.addEventListener("click", () => openFile(row.dataset.file)));
+  $("#ffind").addEventListener("input", (e) => {
+    const wanted = e.target.value.trim().toLowerCase();
+    $$(".flist .frow", pr).forEach((row) => { row.hidden = !row.textContent.toLowerCase().includes(wanted); });
+  });
+
+  const noted = $$(".ln", cart).find((line) => $$("u", line)[1].textContent === "15");
+  const pin = Object.assign(document.createElement("button"), { type: "button", className: "pin" });
+  pin.setAttribute("aria-label", "What was said about this line");
+  pin.setAttribute("aria-expanded", "false");
+  noted.prepend(pin);
+  pin.addEventListener("click", () => {
+    const open = noted.nextElementSibling.classList.contains("inl");
+    if (open) noted.nextElementSibling.remove();
+    else noted.after(Object.assign($(".talk", pr).cloneNode(true), { className: "talk inl" }));
+    pin.setAttribute("aria-expanded", !open);
+  });
+
+  $("#fold-thread").addEventListener("click", (e) => e.currentTarget.setAttribute("aria-expanded", !$("#thread").classList.toggle("shut")));
+  $("#resolve").addEventListener("click", (e) => {
+    const done = $("#thread").classList.toggle("done");
+    $("#resolved").hidden = !done;
+    e.currentTarget.textContent = done ? "Open again" : "Resolve";
+  });
+
+  // With an approval the rules of main are met
+  function review(kind) {
+    verdict = verdict === kind ? "" : kind;
+    const mark = document.createElement(verdict ? "i" : "em");
+    mark.className = "st " + ({ yes: "yes", no: "nay" }[verdict] || "");
+    if (!verdict) mark.textContent = "waiting";
+    me.lastElementChild.replaceWith(mark);
+    again(mark, "bump");
+    $("#approve").classList.toggle("did", verdict === "yes");
+    $("#approve").textContent = verdict === "yes" ? "Approved" : "Approve";
+    $("#changes").textContent = verdict === "no" ? "Changes requested" : "Request changes";
+    $("#rules").hidden = verdict === "yes";
+    merge.disabled = verdict !== "yes";
+  }
+
+  $("#approve").addEventListener("click", () => review("yes"));
+  $("#changes").addEventListener("click", () => review("no"));
+  merge.addEventListener("click", () => {
+    const state = $("#pr-state");
+    Object.assign(merge, { disabled: true, textContent: "Merged" }).classList.add("did");
+    $("#approve").disabled = $("#changes").disabled = true;
+    state.classList.add("merged");
+    $("span", state).textContent = "Merged";
+    again(state, "renamed");
+  });
+
+  function comments(form, list) {
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = $("input", form), text = input.value.trim();
+      if (!text) return;
+      const card = document.createElement("div"), by = document.createElement("p"), words = document.createElement("p");
+      input.value = "";
+      card.className = "said new";
+      by.className = "by";
+      by.append($(".face", me).cloneNode(true), Object.assign(document.createElement("b"), { textContent: "linh" }), Object.assign(document.createElement("span"), { textContent: "now" }));
+      words.textContent = text;
+      card.append(by, words);
+      list.append(card);
+    });
+  }
+
+  comments($("#pr-say"), $("#pr-said"));
+  comments($("#issue-say"), $("#issue-said"));
+
+  // The issues: their states, their tree, and the one that is open
+
+  const ilist = $("#ilist"), issue = $("#issue"), istate = $("#istate"), istates = $("#istates"), branches = new Set();
+  const states = { todo: "Todo", doing: "In Progress", ready: "Ready", later: "Backlog", done: "Done" };
+  const priorities = { urgent: "Urgent", high: "High", mid: "Medium", low: "Low", none: "No priority" };
+  const people = { linh: ["L", "#4f8a2a"], an: ["A", "#2f7fbf"], binh: ["B", "#5b62d6"], mai: ["M", "#55802b"] };
+  const branchOf = (row) => `${row.dataset.key} ${$("b", row).textContent}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24).replace(/-$/, "");
+  let opened = $(".irow.on", ilist);
+
+  $$(".states button", ilist).forEach((tab) => tab.addEventListener("click", () => {
+    $$(".states button", ilist).forEach((other) => {
+      other.classList.toggle("on", other === tab);
+      other.setAttribute("aria-pressed", other === tab);
+    });
+    $$(".irows", ilist).forEach((rows) => {
+      rows.hidden = rows.dataset.state !== tab.dataset.state;
+      if (!rows.hidden) again(rows, "swap");
+    });
+  }));
+  $$(".twig", ilist).forEach((twig) => {
+    const fold = () => twig.setAttribute("aria-expanded", !twig.parentNode.classList.toggle("shut"));
+    twig.addEventListener("click", fold);
+    twig.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold(); } });
+  });
+  $("#reload").addEventListener("click", (e) => {
+    again(e.currentTarget, "spin");
+    $$(".irows:not([hidden]) .irow", ilist).forEach((row, k) => {
+      row.style.setProperty("--n", k);
+      again(row, "come");
+    });
+  });
+
+  function pickState(open) {
+    istates.hidden = !open;
+    istate.setAttribute("aria-expanded", open);
+  }
+
+  function setState(state) {
+    const same = $$(`.irow[data-key="${opened.dataset.key}"]`, ilist);
+    [$(".ring", istate), $("#ikey-dot"), ...same.map((row) => $(".ring", row)).filter(Boolean)].forEach((ring) => { ring.className = "ring " + state; });
+    same.forEach((row) => { row.dataset.state = state; });
+    $("span", istate).textContent = states[state];
+  }
+
+  function branched(row) {
+    const has = branches.has(row.dataset.key), button = $("#branch");
+    button.disabled = has;
+    button.classList.toggle("did", has);
+    $("span", button).textContent = has ? "Branch created" : "Create Branch";
+    $("#branched").hidden = !has;
+    $("#branched span").textContent = branchOf(row);
+  }
+
+  function openIssue(row) {
+    const key = row.dataset.key, title = $("b", row).textContent, full = key === "SHOP-12", [letter, color] = people[row.dataset.who];
+    opened = row;
+    $$(".irow", ilist).forEach((other) => other.classList.toggle("on", other.dataset.key === key));
+    $("#ikey").textContent = key;
+    $("#ititle").textContent = title;
+    $("#ifull").hidden = !full;
+    $("#itext").hidden = full;
+    $("#itext").textContent = row.dataset.text;
+    $$(".said", $("#issue-said")).forEach((card) => { if (card.classList.contains("first")) card.hidden = !full; else card.remove(); });
+    setState(row.dataset.state);
+    $("#ipri .pri").className = "pri " + row.dataset.pri;
+    $("#ipri span").textContent = priorities[row.dataset.pri];
+    $("#iwho .face").textContent = letter;
+    $("#iwho .face").style.setProperty("--f", color);
+    $("#iwho span").textContent = row.dataset.who;
+    $(".send", issue).dataset.say = `Linear issue ${key} “${title}”, https://linear.app/coffee-shop/issue/${key} `;
+    branched(row);
+    again($(".wpage", issue), "swap");
+    issue.scrollIntoView({ behavior: moves ? "smooth" : "auto", block: "nearest" });
+  }
+
+  $$(".irow", ilist).forEach((row) => row.addEventListener("click", () => openIssue(row)));
+  istate.addEventListener("click", () => pickState(istates.hidden));
+  istates.addEventListener("click", (e) => {
+    const choice = e.target.closest("button");
+    if (!choice) return;
+    setState(choice.dataset.state);
+    pickState(false);
+    again(istate, "renamed");
+  });
+  $("#branch").addEventListener("click", () => {
+    branches.add(opened.dataset.key);
+    branched(opened);
+  });
 
   $("#copy").addEventListener("click", async (e) => {
     const button = e.currentTarget, lines = $("#build");

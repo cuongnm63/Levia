@@ -53,12 +53,10 @@ html:not(.js) .tabs a.on { background: var(--track); }
 .stat dt { align-self: center; padding-right: 30px; }
 .stat dd { align-self: center; text-align: right; padding-right: 26px; font-size: 27px; }
 .stat i { grid-column: auto; align-self: center; height: 14px; }
-.pane { margin: 0 0 34px; }
-.pane img { border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pane { margin: 0 0 54px; }
+.pane > .wbox { border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pane figcaption { padding: 0 60px; }
-.hand { padding-top: 6px; padding-bottom: 64px; }
 .duo { gap: 34px; }
-.duo .zoom { flex: 0 0 296px; }
 .phones { gap: 22px; max-width: 640px; }
 .about { max-width: none; margin: 0; padding: 0 60px 40px; }
 .actions { padding: 10px 16px; }
@@ -96,5 +94,5 @@ html:not(.js) .tabs a.on { background: var(--track); }
   .gh { display: none; }
   .page { padding: 44px 40px 52px; }
   .pane figcaption, .about { padding-left: 40px; padding-right: 40px; }
-  .files li .cnt { display: none; }
+  .files li .cnt, .acct b { display: none; }
 }

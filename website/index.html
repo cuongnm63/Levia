@@ -47,6 +47,10 @@
   <symbol id="i-uni" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 8h12"/></symbol>
   <symbol id="i-split" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10"/></symbol>
   <symbol id="i-dl" viewBox="0 0 16 16"><path d="M8 2.500V10M4.6 7 8 10.4 11.4 7M3.2 13.500h9.6"/></symbol>
+  <symbol id="i-into" viewBox="0 0 16 16"><path d="M3 3.500v4.500a2 2 0 0 0 2 2h7.500M10 7.500l2.500 2.500-2.500 2.500"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 16 16"><path d="M12.800 9a5 5 0 1 1-1.300-4.400M12.800 2.200v3h-3"/></symbol>
+  <symbol id="i-day" viewBox="0 0 16 16"><rect x="2.500" y="3.500" width="11" height="10" rx="2"/><path d="M2.500 7h11M5.500 2v2.500M10.500 2v2.500"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 16 16"><path d="m8 2.500 5.500 3L8 8.500l-5.500-3zM2.500 8.500 8 11.500l5.500-3M2.500 11.300 8 14.300l5.500-3"/></symbol>
 </svg>
 <a class="skip" href="#read">Skip to what it does</a>
 
@@ -205,18 +209,65 @@
       <h2 class="big">Pull requests, easy to review.</h2>
       <p class="lead">GitHub, GitLab or Bitbucket: the project’s git remote says which.</p>
     </div>
-    <figure class="pane r">
-      <a class="zoom" href="media/pull-request.webp"><img src="media/pull-request.webp" width="1560" height="1622" loading="lazy" decoding="async" alt="A pull request in VibeDiff: its description and what was said about it in the middle; at the right its status, reviewers, checks and files, with the merge button below them."></a>
-      <figcaption>The whole pull request at a glance. Merge it the way the repository does.</figcaption>
+    <figure class="pane r win" id="pr">
+      <div class="wbox">
+      <div class="wbar">
+        <span class="wtabs js-only"><i class="ind" aria-hidden="true"></i><button type="button" class="on" aria-pressed="true" data-page="over">Overview</button><button type="button" aria-pressed="false" data-page="files">Diff<b>3</b></button></span>
+        <button type="button" class="btn q send js-only" data-say="Review pull request #128 “Keep the coupon when an item is free” (fix/free-item into main), https://github.com/coffee/shop/pull/128 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-t="Send to %">Send to Claude</span></button>
+      </div>
+      <div class="wpage cols" data-page="over">
+        <div class="told">
+          <h3>Keep the coupon when an item is free</h3>
+          <p class="by"><i class="face" style="--f:#55802b">M</i><b>mai</b><span>#128</span><span class="cnt"><i class="pl">+18</i><i class="mi">−7</i></span></p>
+          <p>One free cookie in the cart dropped the whole discount.</p>
+          <h4>Summary</h4>
+          <ul class="dots">
+            <li><code>total</code> takes the coupon off the <b>subtotal</b>, and never goes below zero.</li>
+            <li>The receipt shows the coupon.</li>
+            <li>A test for a cart with a free item.</li>
+          </ul>
+          <h4>Activity</h4>
+          <div class="acts" id="pr-said">
+            <div class="said"><p class="by"><i class="face" style="--f:#2f7fbf">A</i><b>an</b><span>9d</span></p><p>Tried it at the counter, the receipt is right now.</p></div>
+            <div class="said"><p class="by"><i class="face" style="--f:#5b62d6">B</i><b>binh</b><span>8d</span><em>Reviewed</em></p><p>One question about the total, the rest looks good.</p>
+              <div class="thread" id="thread">
+                <p class="thead"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><b>cart.ts</b><span>src/</span><span>Lines 14–15</span><button type="button" class="ib js-only" id="fold-thread" aria-expanded="true" aria-label="Fold what was said about these lines"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></button></p>
+                <div class="tbody">
+                  <div class="rows"><div class="w">
+<div class="ln"><u>13</u><u></u><s> </s><code>  }</code></div><div class="ln del"><u>17</u><u></u><s>−</s><code>  <span class="hk">return</span> amount;</code></div><div class="ln add"><u></u><u>14</u><s>+</s><code>  <span class="hk">const</span> discount = <span class="hf">discountFor</span>(coupon, amount);</code></div><div class="ln add"><u></u><u>15</u><s>+</s><code>  <span class="hk">return</span> <span class="ht">Math</span>.<span class="hf">max</span>(<span class="hn">0</span>, amount - discount);</code></div>
+                  </div></div>
+                  <div class="talk"><p>Should the discount be rounded before it is taken off?</p><p class="by"><i class="face" style="--f:#55802b">M</i><b>mai</b><span>8d</span></p><p><code>discountFor</code> already rounds to cents, so the total stays exact.</p></div>
+                  <p class="tfoot js-only"><span id="resolved" hidden>Resolved</span><button type="button" class="btn" id="resolve">Resolve</button></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="facts">
+          <section><h5>Status</h5><p id="pr-state"><svg class="i" aria-hidden="true"><use href="#i-pr"/></svg><span>Open</span></p><p class="tt"><svg class="i" aria-hidden="true"><use href="#i-branch"/></svg>fix/free-item</p><p class="tt"><svg class="i" aria-hidden="true"><use href="#i-into"/></svg>into main</p></section>
+          <section><h5>Reviewers</h5><p><i class="face" style="--f:#2f7fbf">A</i>an<i class="st yes" title="Approved"></i></p><p><i class="face" style="--f:#5b62d6">B</i>binh<svg class="i st" aria-label="Commented"><use href="#i-chat"/></svg></p><p id="me"><i class="face" style="--f:#4f8a2a">L</i>linh<em class="st">waiting</em></p><p><i class="face" style="--f:#3a3b46">D</i>dev-front-end<em class="st">waiting</em></p></section>
+          <section><h5>Checks</h5><p><i class="st yes"></i>test</p><p><i class="st yes"></i>lint</p><p id="deploy"><i class="st wait"></i>deploy</p></section>
+          <section><h5>Files changed</h5><button type="button" class="frow" data-file="cart"><i class="ts">TS</i><b>cart.ts</b><span>src/</span><span class="cnt"><i class="pl">+5</i><i class="mi">−7</i></span></button><button type="button" class="frow" data-file="receipt"><i class="ts">TS</i><b>receipt.ts</b><span>src/</span><span class="cnt"><i class="pl">+4</i></span></button><button type="button" class="frow" data-file="test"><i class="ts">TS</i><b>cart.test.ts</b><span>test/</span><span class="cnt"><i class="pl">+9</i></span></button></section>
+          <section class="merge"><p id="rules">Rules of main are not met</p><button type="button" class="btn js-only" id="merge" disabled>Squash and Merge</button></section>
+        </div>
+        <form class="wfoot js-only" id="pr-say"><input type="text" autocomplete="off" placeholder="Leave a comment…" aria-label="Leave a comment"><button type="button" class="btn" id="changes">Request changes</button><button type="button" class="btn p" id="approve">Approve</button></form>
+      </div>
+      <div class="wpage sides" data-page="files" hidden>
+        <div class="flist"><input type="text" id="ffind" autocomplete="off" spellcheck="false" placeholder="Filter files…" aria-label="Filter files"><button type="button" class="frow on" data-file="cart"><i class="ts">TS</i><b>cart.ts</b><span>src/</span><span class="cnt"><i class="pl">+5</i><i class="mi">−7</i></span></button><button type="button" class="frow" data-file="receipt"><i class="ts">TS</i><b>receipt.ts</b><span>src/</span><span class="cnt"><i class="pl">+4</i></span></button><button type="button" class="frow" data-file="test"><i class="ts">TS</i><b>cart.test.ts</b><span>test/</span><span class="cnt"><i class="pl">+9</i></span></button></div>
+        <div class="fdiff">
+          <p class="fpath"><span class="path">src/<b>cart.ts</b></span><span>#128</span><span class="cnt"><i class="pl">+5</i><i class="mi">−7</i></span></p>
+          <div class="rows" data-file="cart"><div class="w"></div></div>
+          <div class="rows" data-file="receipt" data-path="src/" hidden><div class="w">
+<div class="ln"><u>11</u><u>11</u><s> </s><code>  lines.<span class="hf">forEach</span>((line) =&gt; <span class="hf">print</span>(line.<span class="hp">name</span>, line.<span class="hp">price</span> * line.<span class="hp">quantity</span>));</code></div><div class="ln add"><u></u><u>12</u><s>+</s><code>  <span class="hk">if</span> (coupon) {</code></div><div class="ln add"><u></u><u>13</u><s>+</s><code>    <span class="hf">print</span>(<span class="hs">`Coupon ${coupon.code}`</span>, -<span class="hf">discountFor</span>(coupon, <span class="hf">subtotal</span>(lines)));</code></div><div class="ln add"><u></u><u>14</u><s>+</s><code>  }</code></div><div class="ln add"><u></u><u>15</u><s>+</s><code>  <span class="hf">print</span>(<span class="hs">&quot;Total&quot;</span>, <span class="hf">total</span>(lines, coupon));</code></div><div class="ln"><u>12</u><u>16</u><s> </s><code>}</code></div>
+          </div></div>
+          <div class="rows" data-file="test" data-path="test/" hidden><div class="w">
+<div class="ln"><u>21</u><u>21</u><s> </s><code>});</code></div><div class="ln add"><u></u><u>22</u><s>+</s><code> </code></div><div class="ln add"><u></u><u>23</u><s>+</s><code><span class="hf">test</span>(<span class="hs">&quot;a free item keeps the coupon&quot;</span>, () =&gt; {</code></div><div class="ln add"><u></u><u>24</u><s>+</s><code>  <span class="hk">const</span> lines = [</code></div><div class="ln add"><u></u><u>25</u><s>+</s><code>    { <span class="hp">name</span>: <span class="hs">&quot;Beans&quot;</span>, <span class="hp">price</span>: <span class="hn">8.9</span>, <span class="hp">quantity</span>: <span class="hn">1</span> },</code></div><div class="ln add"><u></u><u>26</u><s>+</s><code>    { <span class="hp">name</span>: <span class="hs">&quot;Cookie&quot;</span>, <span class="hp">price</span>: <span class="hn">0</span>, <span class="hp">quantity</span>: <span class="hn">1</span> },</code></div><div class="ln add"><u></u><u>27</u><s>+</s><code>  ];</code></div><div class="ln add"><u></u><u>28</u><s>+</s><code>  <span class="hk">const</span> coupon = <span class="hf">findCoupon</span>(<span class="hs">&quot;SPRING15&quot;</span>);</code></div><div class="ln add"><u></u><u>29</u><s>+</s><code>  <span class="hf">expect</span>(<span class="hf">total</span>(lines, coupon)).<span class="hf">toBe</span>(<span class="hn">7.57</span>);</code></div><div class="ln add"><u></u><u>30</u><s>+</s><code>});</code></div>
+          </div></div>
+        </div>
+      </div>
+      </div>
+      <figcaption>Comment on its lines, approve the commit you read, and merge it the way the repository does. <span data-t="Or hand it to %.">Or hand it to Claude.</span></figcaption>
     </figure>
-    <figure class="pane r">
-      <a class="zoom" href="media/pull-request-diff.webp"><img src="media/pull-request-diff.webp" width="1560" height="1622" loading="lazy" decoding="async" alt="The files of the pull request beside the changes of cart.ts, removed lines red and added lines green, with a comment on one line."></a>
-      <figcaption>Comment on the lines, and approve the commit you read.</figcaption>
-    </figure>
-    <div class="page hand r">
-      <p data-t="Or hand it to %.">Or hand it to Claude.</p>
-      <button type="button" class="btn q send js-only" data-say="Review pull request #128 “Keep the coupon when an item is free” (fix/free-item into main), https://github.com/coffee/shop/pull/128 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-t="Send to %">Send to Claude</span></button>
-    </div>
   </article>
 
   <article class="file" id="issues" data-ask="issues?" data-answer="Linear, when you turn it on for a project. Start the branch of an issue, change its state, send it here.">
@@ -225,7 +276,14 @@
       <h2 class="big">From a Linear issue to your agent.</h2>
       <p class="lead">Off until you turn it on for a project.</p>
       <div class="duo">
-        <a class="zoom" href="media/issue-list.webp"><img src="media/issue-list.webp" width="592" height="814" loading="lazy" decoding="async" alt="The issues of Linear in VibeDiff: a tab for each state, and below one issue its sub-issues as a tree."></a>
+        <div class="wbox ilist" id="ilist">
+          <div class="wbar"><b>Issues</b><button type="button" class="ib js-only" id="reload" title="Load them again" aria-label="Load the issues again"><svg class="i" aria-hidden="true"><use href="#i-reload"/></svg></button></div>
+          <p class="states js-only"><button type="button" class="on" aria-pressed="true" data-state="todo">Todo<b>5</b></button><button type="button" class="" aria-pressed="false" data-state="doing">In Progress<b>1</b></button><button type="button" class="" aria-pressed="false" data-state="ready">Ready<b>2</b></button><button type="button" class="" aria-pressed="false" data-state="later">Backlog<b>2</b></button></p>
+          <ul class="irows" data-state="todo"><li><i class="twig js-only" role="button" tabindex="0" aria-label="Fold its sub-issues" aria-expanded="true"><svg class="i sm" aria-hidden="true"><use href="#i-down"/></svg></i><button type="button" class="irow on" data-key="SHOP-12" data-state="todo" data-pri="urgent" data-who="linh" data-text=""><i class="pri urgent" aria-hidden="true"></i><b>Round the total after the discount</b><time>12m</time><span class="under">SHOP-12<span>Coupons</span></span><span class="labs"><i style="--f:#f05a5a"></i><i style="--f:#4ea7f5"></i></span></button><ul><li><i class="twig js-only" role="button" tabindex="0" aria-label="Fold its sub-issues" aria-expanded="true"><svg class="i sm" aria-hidden="true"><use href="#i-down"/></svg></i><button type="button" class="irow" data-key="SHOP-32" data-state="todo" data-pri="mid" data-who="linh" data-text="Prices such as 7.565 have to round the same way on the bill and on the card."><i class="pri mid" aria-hidden="true"></i><b>Test totals with three decimals</b><time>2h</time><span class="under"><i class="ring todo"></i>SHOP-32</span></button><ul><li><button type="button" class="irow" data-key="SHOP-33" data-state="todo" data-pri="none" data-who="an" data-text="A coupon can never take off more than the cart is worth."><i class="pri none" aria-hidden="true"></i><b>Cover coupons above 100%</b><time>2h</time><span class="under"><i class="ring todo"></i>SHOP-33</span></button></li></ul></li><li><button type="button" class="irow" data-key="SHOP-31" data-state="doing" data-pri="high" data-who="linh" data-text="Each line is rounded to cents before the lines are added up."><i class="pri high" aria-hidden="true"></i><b>Round each line of the bill</b><time>1h</time><span class="under"><i class="ring doing"></i>SHOP-31</span><span class="labs"><i style="--f:#4ea7f5"></i></span></button></li></ul></li><li><button type="button" class="irow" data-key="SHOP-21" data-state="todo" data-pri="mid" data-who="binh" data-text="An order needs a name and a table, not a login."><i class="pri mid" aria-hidden="true"></i><b>Let guests order without an account</b><time>2d</time><span class="under">SHOP-21<span>Checkout</span></span><span class="labs"><i style="--f:#4ea7f5"></i><i style="--f:#b58df0"></i></span></button></li></ul>
+          <ul class="irows" data-state="doing" hidden><li><button type="button" class="irow" data-key="SHOP-31" data-state="doing" data-pri="high" data-who="linh" data-text="Each line is rounded to cents before the lines are added up."><i class="pri high" aria-hidden="true"></i><b>Round each line of the bill</b><time>1h</time><span class="under">SHOP-31<span>Coupons</span></span><span class="labs"><i style="--f:#4ea7f5"></i></span></button></li></ul>
+          <ul class="irows" data-state="ready" hidden><li><button type="button" class="irow" data-key="SHOP-27" data-state="ready" data-pri="mid" data-who="mai" data-text="The receipt names the coupon and what it took off."><i class="pri mid" aria-hidden="true"></i><b>Print the coupon on the receipt</b><time>3d</time><span class="under">SHOP-27<span>Coupons</span></span><span class="labs"><i style="--f:#4ea7f5"></i></span></button></li><li><button type="button" class="irow" data-key="SHOP-29" data-state="ready" data-pri="low" data-who="an" data-text="An old code gets an answer, not a silent full price."><i class="pri low" aria-hidden="true"></i><b>Say when a coupon has run out</b><time>4d</time><span class="under">SHOP-29<span>Coupons</span></span><span class="labs"><i style="--f:#f05a5a"></i></span></button></li></ul>
+          <ul class="irows" data-state="later" hidden><li><button type="button" class="irow" data-key="SHOP-18" data-state="later" data-pri="low" data-who="binh" data-text="Pay a part of the bill with a card bought before."><i class="pri low" aria-hidden="true"></i><b>Gift cards</b><time>2w</time><span class="under">SHOP-18<span>Checkout</span></span><span class="labs"><i style="--f:#b58df0"></i></span></button></li><li><button type="button" class="irow" data-key="SHOP-22" data-state="later" data-pri="none" data-who="an" data-text="What was in the cart is still there the next morning."><i class="pri none" aria-hidden="true"></i><b>Keep the cart between visits</b><time>3w</time><span class="under">SHOP-22<span>Checkout</span></span><span class="labs"><i style="--f:#4ea7f5"></i></span></button></li></ul>
+        </div>
         <ul>
           <li>A tab for each state.</li>
           <li>Sub-issues as a tree.</li>
@@ -233,14 +291,42 @@
         </ul>
       </div>
     </div>
-    <figure class="pane r">
-      <a class="zoom" href="media/issue.webp"><img src="media/issue.webp" width="1560" height="1622" loading="lazy" decoding="async" alt="One issue: its description, sub-issues and comments in the middle; at the right its state, priority, assignee, labels and project, with Create Branch below them."></a>
-      <figcaption>One issue, opened.</figcaption>
+    <figure class="pane r win" id="issue">
+      <div class="wbox">
+      <div class="wbar"><span class="ikey"><i class="ring todo" id="ikey-dot"></i><b id="ikey">SHOP-12</b></span><button type="button" class="btn q send js-only" data-say="Linear issue SHOP-12 “Round the total after the discount”, https://linear.app/coffee-shop/issue/SHOP-12 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-t="Send to %">Send to Claude</span></button></div>
+      <div class="wpage cols">
+        <div class="told">
+          <h3 id="ititle">Round the total after the discount</h3>
+          <p class="by"><i class="face" style="--f:#55802b">M</i><b>mai</b><span>1d</span></p>
+          <p id="itext" hidden></p>
+          <div id="ifull">
+            <p>With a coupon of 15% the total can have three decimals, and the bill then differs from what the card is charged.</p>
+            <ol class="steps"><li>Put a bag of beans for 8.90 in the cart</li><li>Use the coupon <code>SPRING15</code></li><li>Look at the total</li></ol>
+            <p><b>Expected:</b> 7.57</p>
+            <pre><code><span class="hk">const</span> total = price * (<span class="hn">1</span> - discount)</code></pre>
+            <h4>Sub-issues <span>1 of 3 done</span></h4>
+            <ul class="subs"><li><i class="ring doing"></i><span>SHOP-31</span>Round each line of the bill<i class="face" style="--f:#4f8a2a">L</i></li><li><i class="ring todo"></i><span>SHOP-32</span>Test totals with three decimals<i class="face" style="--f:#4f8a2a">L</i></li><li><i class="ring done"></i><span>SHOP-34</span>Tell the kitchen about the new total<i class="face" style="--f:#2f7fbf">A</i></li></ul>
+          </div>
+          <h4>Activity</h4>
+          <div class="acts" id="issue-said">
+            <div class="said first"><p class="by"><i class="face" style="--f:#2f7fbf">A</i><b>an</b><span>20h</span></p><p>Does this also happen with two coupons?</p></div>
+            <div class="said first"><p class="by"><i class="face" style="--f:#55802b">M</i><b>mai</b><span>19h</span></p><p>Only one coupon can be used, so no.</p></div>
+          </div>
+        </div>
+        <div class="facts">
+          <section><h5>Status</h5><p class="pick"><button type="button" class="js-only" id="istate" aria-haspopup="true" aria-expanded="false"><i class="ring todo"></i><span>Todo</span><svg class="i sm" aria-hidden="true"><use href="#i-down"/></svg></button><span class="menu" id="istates" hidden><button type="button" data-state="todo"><i class="ring todo"></i>Todo</button><button type="button" data-state="doing"><i class="ring doing"></i>In Progress</button><button type="button" data-state="done"><i class="ring done"></i>Done</button></span></p></section>
+          <section><h5>Priority</h5><p id="ipri"><i class="pri urgent"></i><span>Urgent</span></p></section>
+          <section><h5>Assigned to</h5><p id="iwho"><i class="face" style="--f:#4f8a2a">L</i><span>linh</span></p></section>
+          <section><h5>Due</h5><p><svg class="i" aria-hidden="true"><use href="#i-day"/></svg>31 Dec 2026</p></section>
+          <section><h5>Labels</h5><p><i class="lab" style="--f:#f05a5a"></i>Bug</p><p><i class="lab" style="--f:#4ea7f5"></i>Checkout</p></section>
+          <section><h5>Project</h5><p><svg class="i" aria-hidden="true"><use href="#i-stack"/></svg>Coupons</p></section>
+          <section class="merge"><p class="tt" id="branched" hidden><svg class="i" aria-hidden="true"><use href="#i-branch"/></svg><span></span></p><button type="button" class="btn p js-only" id="branch"><span>Create Branch</span></button></section>
+        </div>
+        <form class="wfoot js-only" id="issue-say"><i class="face" style="--f:#4f8a2a">L</i><input type="text" autocomplete="off" placeholder="Leave a comment…" aria-label="Leave a comment"></form>
+      </div>
+      </div>
+      <figcaption>One issue, opened. <span data-t="Then send it to %.">Then send it to Claude.</span></figcaption>
     </figure>
-    <div class="page hand r">
-      <p data-t="Then send it to %.">Then send it to Claude.</p>
-      <button type="button" class="btn q send js-only" data-say="Linear issue SHOP-12 “Round the total after the discount”, https://linear.app/coffee-shop/issue/SHOP-12 "><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-t="Send to %">Send to Claude</span></button>
-    </div>
   </article>
 
   <article class="file" id="phone" data-ask="from my phone?" data-answer="A page for your Home Screen. Claude asks, you answer, and your Mac does the work, also while it is locked.">
