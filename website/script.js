@@ -218,10 +218,38 @@
   document.addEventListener("click", (e) => {
     const ver = $(".ver");
     if (ver.open && !ver.contains(e.target)) ver.open = false;
-    if (e.target.closest("[data-dl]")) setTimeout(() => { asking(false); go("install"); }, 500);
+    const wanted = e.target.closest("[data-dl]");
+    if (wanted && sheet.showModal && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); warn(wanted); }
     const picture = e.target.closest("a.zoom");
     if (picture && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); enlarge(picture); }
   });
+
+  // Before a download: what macOS will say. The button in it is the link that was clicked.
+
+  const sheet = $("#warn"), sheetGo = $("#warn-go");
+  const toInstall = () => { asking(false); go("install"); };
+
+  function warn(link) {
+    sheetGo.href = link.href;
+    sheet.classList.remove("out");
+    if (!sheet.open) sheet.showModal();
+  }
+
+  function unwarn(then) {
+    if (!sheet.open || sheet.classList.contains("out")) return;
+    sheet.classList.add("out");
+    setTimeout(() => {
+      sheet.close();
+      sheet.classList.remove("out");
+      if (then) then();
+    }, moves ? 160 : 0);
+  }
+
+  sheet.addEventListener("cancel", (e) => { e.preventDefault(); unwarn(); });
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) unwarn(); });
+  $("#warn-no").addEventListener("click", () => unwarn());
+  sheetGo.addEventListener("click", () => unwarn(toInstall));
+  $("#warn-build").addEventListener("click", (e) => { e.preventDefault(); unwarn(toInstall); });
 
   let box = null, opener = null;
 
@@ -251,7 +279,7 @@
   }
 
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape" || sheet.open) return;
     if (box) return shrink();
     if ($(".ver").open) { $(".ver").open = false; return; }
     if (!ask.hidden) { asking(false); if (wide.matches) input.focus({ preventScroll: true }); }

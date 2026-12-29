@@ -327,5 +327,22 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
   <span class="vers">Version 1.8.0, 9 MB</span>
 </footer>
 </div>
+
+<dialog class="sheet" id="warn" aria-labelledby="warn-title">
+  <div class="in">
+    <h2 id="warn-title"><i class="sign" aria-hidden="true">!</i>macOS blocks VibeDiff the first time</h2>
+    <p>It has no Apple developer certificate and is not notarized. If you trust it:</p>
+    <ol>
+      <li>Open VibeDiff once. macOS refuses: close that message.</li>
+      <li>Go to System Settings, Privacy &amp; Security.</li>
+      <li>Choose Open Anyway.</li>
+    </ol>
+    <p class="more">Or <a href="#install" id="warn-build">build it yourself</a>: then macOS asks nothing.</p>
+    <div class="row">
+      <button type="button" class="btn" id="warn-no">Cancel</button>
+      <a class="btn p" id="warn-go" href="https://github.com/cuongnm63/VibeDiff/releases/latest" autofocus><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download</a>
+    </div>
+  </div>
+</dialog>
 </body>
 </html>

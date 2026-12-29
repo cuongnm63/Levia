@@ -29,6 +29,7 @@ The owner chose 2, and asked that every button can be clicked and moves.
 - A checkbox means read. Reading a file ticks it, and when all seven are ticked the question comes back. (call)
 - The panes of a pull request and of an issue are pictures of the real window, cut to the pane, 780 points wide. At 1440 points the middle pane has that width, so they stand there at their own size. A click shows any picture larger. (call)
 - The changes of `cart.ts` are drawn in HTML: one column or side by side, and the unchanged lines open with a click.
+- A click on any download link opens a dialog first: macOS blocks the app the first time, and the dialog says so and what to do then, before the file is there. Its Download is the link that was clicked; Cancel, Escape and a click beside it close it. Without JavaScript the links download at once, and the same steps stand in install.md. Asked for by the owner on 29 December 2026.
 - Nothing looks like a control without being one. Without JavaScript, what needs it is not drawn.
 - The measured figures are those of the README.
 - The picture that a link to the website shows is drawn for that, 1200 by 630 pixels, and names no version. Of three drawings the owner chose the headline beside the question with the buttons of the phone; the other two were the window with a diff below the headline, and the headline as two added lines.

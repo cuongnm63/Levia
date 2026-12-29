@@ -303,6 +303,26 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes grow { from { transform: scale(0.94); opacity: 0; } }
 
+/* Before a download: what macOS will say, and what to do then */
+.sheet { margin: auto; width: min(470px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 0; overflow: auto; background: var(--raised); color: var(--text); border: 1px solid var(--line2); border-radius: 16px; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); }
+.sheet::backdrop { background: rgba(8, 8, 10, 0.72); }
+.sheet[open] { animation: grow 0.28s var(--ease); }
+.sheet[open]::backdrop { animation: fade 0.2s; }
+.sheet.out, .sheet.out::backdrop { animation: fade 0.16s reverse forwards; }
+.sheet .in { padding: 22px 22px 18px; }
+.sheet h2 { display: flex; align-items: flex-start; gap: 10px; font: 650 18px/1.3 var(--sans); letter-spacing: -0.01em; }
+.sign { width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: var(--asks); color: #221a04; font: 700 14px/22px var(--sans); text-align: center; flex: none; }
+.sheet p { margin-top: 12px; font-size: 15px; color: #c5c6cf; }
+.sheet ol { margin-top: 12px; display: grid; gap: 9px; counter-reset: step; font-size: 15px; }
+.sheet li { display: grid; grid-template-columns: 30px 1fr; counter-increment: step; }
+.sheet li::before { content: counter(step); width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; background: var(--pressed); color: var(--soft); font: 600 12px/20px var(--sans); text-align: center; }
+.sheet .more { font-size: 14px; color: var(--soft); }
+.sheet .more a { color: var(--accent); }
+.sheet .more a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sheet .row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.sheet .row .btn { height: 38px; padding: 0 16px; }
+html:has(.sheet[open]) { overflow: hidden; }
+
 /* What a new line looks like for a moment */
 @keyframes land { 0%, 30% { background-color: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); } 100% { background-color: transparent; box-shadow: 0 0 0 100vmax transparent; } }
 @keyframes rowin { from { opacity: 0; transform: translateX(-10px); } }
@@ -360,5 +380,5 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html, .ft, .term { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+  *, *::before, *::after, ::backdrop { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
