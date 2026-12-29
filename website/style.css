@@ -261,6 +261,10 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .told pre code { color: var(--text); }
 .by { display: flex; align-items: center; gap: 8px; font-size: 14.5px; color: var(--soft); }
 .by b { font-weight: 600; color: var(--text); }
+.goes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 13.5px var(--mono); color: var(--soft); }
+.goes .i + span { color: var(--text); }
+.goes span { min-width: 0; overflow-wrap: anywhere; }
+.goes i { font-style: normal; }
 .by em { padding: 2px 8px; border-radius: 6px; background: var(--pressed); font: 500 12.5px var(--sans); color: var(--text); }
 .face { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--f); color: #fff; font: 700 11px var(--sans); flex: none; }
 .dots { display: grid; gap: 6px; }
