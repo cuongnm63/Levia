@@ -53,6 +53,38 @@ final class IconButton: QuietButton {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
 
+extension IconButton {
+    /// One that does `action` by itself; `confirms`: a check stands in its place for a moment, because a copy shows nothing else.
+    convenience init(_ symbol: String, _ title: String, confirms: Bool = false, action: @escaping () -> Void) {
+        self.init(symbol, title, size: 28, pointSize: 13)
+        let run = MenuAction(title) { [weak self] in
+            action()
+            guard confirms, let self else { return }
+            let usual = image
+            image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: "Copied")
+            contentTintColor = Theme.done
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                self?.image = usual
+                self?.contentTintColor = .secondaryLabelColor
+            }
+        }
+        target = run
+        self.action = #selector(MenuAction.choose(_:))
+        // The button holds its target only weakly.
+        cell?.representedObject = run
+    }
+
+    /// Opens a menu below itself.
+    convenience init(_ symbol: String, _ title: String, menu: @escaping () -> NSMenu) {
+        weak var place: IconButton?
+        self.init(symbol, title) {
+            guard let place else { return }
+            menu().popUp(positioning: nil, at: NSPoint(x: 0, y: place.isFlipped ? place.bounds.maxY + 4 : -4), in: place)
+        }
+        place = self
+    }
+}
+
 /// One symbol, in a color that says what it does.
 final class ActionButton: QuietButton {
     static let size: CGFloat = 28

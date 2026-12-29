@@ -175,10 +175,18 @@ final class IssueViewController: NSViewController {
         let space = NSView()
         place.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(760), for: .horizontal)
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        let more = IconButton("ellipsis", "More", size: 26)
+        let more = IconButton("ellipsis", "More", size: 28, pointSize: 13)
         more.target = self
         more.action = #selector(showMore(_:))
         more.isEnabled = shown != nil
+        // The rest, and all of it in a narrow pane, is in the menu.
+        let buttons = shown.map { issue in
+            isRoomy ? [
+                IconButton("arrow.up.right.square", "Open in Linear") { Self.open(issue.url) },
+                IconButton("link", "Copy Title as Link", confirms: true) { Self.copy(issue) },
+                IconButton("arrow.triangle.branch", "Copy Branch Name", confirms: true) { Self.copy(issue.branch) },
+            ] : []
+        } ?? []
         var views: [NSView] = [shown.flatMap { IssueLook.icon($0.state, size: 15) }.map { NSImageView(image: $0) }, place, space].compactMap(\.self)
         if state.details != nil, let problem = state.problem {
             let warning = PullRequestLook.line(PullRequestLook.text("Not up to date", color: ReviewLook.running))
@@ -189,7 +197,19 @@ final class IssueViewController: NSViewController {
         branchButton.title = state.isOnBranch ? "On Its Branch" : "Create Branch\u{2026}"
         branchButton.toolTip = shown.map { state.isOnBranch ? "The current branch is for this issue" : "Start \($0.branch)" }
         claudeButton.isEnabled = state.details != nil
-        for view in views + [more, claudeButton] { stateBar.addArrangedSubview(view) }
+        for view in views + buttons + [more, claudeButton] { stateBar.addArrangedSubview(view) }
+        for view in buttons { stateBar.setCustomSpacing(4, after: view) }
+    }
+
+    private var isRoomy = true
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        let isRoomy = view.bounds.width >= 560
+        guard isRoomy != self.isRoomy else { return }
+        self.isRoomy = isRoomy
+        // Not during layout.
+        DispatchQueue.main.async { [weak self] in if let self, let shownState { showState(shownState) } }
     }
 
     private func showAuthor(_ details: LinearDetails) {

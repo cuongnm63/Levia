@@ -358,11 +358,39 @@ final class PullRequestViewController: NSViewController {
             warning.toolTip = problem
             views.append(warning)
         }
-        let more = IconButton("ellipsis", "More", size: 26)
-        more.target = self
-        more.action = #selector(showMore(_:))
         claudeButton.isEnabled = state.details != nil
-        for view in views + [more] { stateBar.addArrangedSubview(view) }
+        for view in views + (isRoomy ? actionButtons : [IconButton("ellipsis", "More") { [weak self] in self?.moreMenu() ?? NSMenu() }]) { stateBar.addArrangedSubview(view) }
+        stateBar.spacing = isRoomy ? 4 : 8
+    }
+
+    /// Room for what can be done with it as buttons; without it they are in one menu.
+    private var isRoomy = true
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        let isRoomy = view.bounds.width >= 640
+        guard isRoomy != self.isRoomy else { return }
+        self.isRoomy = isRoomy
+        // Not during layout.
+        DispatchQueue.main.async { [weak self] in if let self, let shownState { showState(shownState) } }
+    }
+
+    /// Only what is possible now: a review and a merge are not always.
+    private var actionButtons: [NSView] {
+        guard let details else { return [] }
+        var buttons = [
+            IconButton("arrow.up.right.square", "Open on \(id.service.name)") { [weak self] in self?.openPage(nil) },
+            IconButton("link", "Copy Link", confirms: true) { [weak self] in self?.copyLink(nil) },
+            IconButton("arrow.triangle.branch", "Copy Branch Name", confirms: true) { Self.copy(details.headBranch) },
+        ]
+        if Self.canAsk(details) { buttons.append(IconButton("person.badge.plus", "Ask for a Review") { [weak self] in self?.askForReview() }) }
+        if mergeActions.contains(where: \.isEnabled) { buttons.append(IconButton("arrow.triangle.merge", "Merge") { [weak self] in MenuAction.menu(self?.mergeActions ?? []) }) }
+        return buttons
+    }
+
+    private func askForReview() {
+        show(.overview)
+        pickReviewers()
     }
 
     /// Who wants it, and how much changes.
@@ -391,14 +419,10 @@ final class PullRequestViewController: NSViewController {
             MenuAction("Open on \(id.service.name)", isEnabled: details != nil) { [weak self] in self?.openPage(nil) },
             MenuAction("Copy Link", isEnabled: details != nil) { [weak self] in self?.copyLink(nil) },
             MenuAction("Copy Branch Name", isEnabled: branch != nil) { if let branch { Self.copy(branch) } },
-            MenuAction("Ask for a Review\u{2026}", isEnabled: canAsk) { [weak self] in
-                self?.show(.overview)
-                self?.pickReviewers()
-            },
+            MenuAction("Ask for a Review\u{2026}", isEnabled: canAsk) { [weak self] in self?.askForReview() },
         ] + mergeActions)
     }
 
-    @objc private func showMore(_ sender: NSButton) { moreMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.maxY + 4 : -4), in: sender) }
     @objc private func copyLink(_ sender: Any?) { if let details { Self.copy(details.url.absoluteString) } }
 
     private static func copy(_ text: String) {
