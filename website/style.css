@@ -123,11 +123,33 @@ html:not(.js) .js-only { display: none !important; }
 .fh .cnt { margin-left: auto; }
 .page { position: relative; max-width: 720px; margin: 0 auto; padding: 40px 20px 52px; }
 .big { position: relative; isolation: isolate; font: 700 clamp(34px, 9.6vw, 58px)/1.04 var(--sans); letter-spacing: -0.04em; text-wrap: balance; }
-/* The words that fall into the headline, in the pink of the page */
-.falls { white-space: nowrap; }
-.word { display: inline-block; color: var(--accent); }
-.word:nth-child(2) { --k: 1; }
-.word:nth-child(3) { --k: 2; }
+/* The second line of the first headline comes as a change: the old words struck out, the new ones typed */
+@property --typed { syntax: "<number>"; inherits: true; initial-value: 1; }
+.same, .now { display: block; }
+.now { position: relative; }
+.now::before { content: ""; position: absolute; inset: 0 0 -0.05em; z-index: -1; background: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); clip-path: inset(0 -100vmax); opacity: 0; pointer-events: none; }
+.now::after, .was::after { position: absolute; right: 100%; top: 50%; margin-right: 0.3em; transform: translateY(-50%); font: 500 0.42em/1 var(--mono); letter-spacing: 0; }
+.now::after { content: "+"; color: var(--add); opacity: 0; }
+.was { position: absolute; left: 0; top: 0; white-space: nowrap; visibility: hidden; }
+.was::after { content: "−"; color: var(--del); }
+.was i { position: relative; display: inline-block; color: #8f8a96; }
+.was i::before { content: attr(data-was); }
+.was i::after { content: ""; position: absolute; left: -0.03em; right: -0.03em; top: 54%; height: 0.055em; border-radius: 1px; background: var(--del); transform-origin: left; }
+/* One number moves the caret and the cut: animated apart, the cut came some frames late */
+.typed { position: relative; display: inline-block; }
+.typed::after { content: ""; position: absolute; left: calc(100% * var(--typed)); top: 0.08em; width: 0.055em; height: 0.92em; background: var(--text); opacity: 0; pointer-events: none; }
+.ink { display: inline-block; }
+.anim .ink { clip-path: inset(-0.4em calc((100% + 0.06em) * (1 - var(--typed)) - 0.06em) -0.4em -0.2em); }
+/* The underlined words say which agents, in the note below them */
+.ai { -webkit-appearance: none; appearance: none; padding: 0; letter-spacing: inherit; white-space: nowrap; -webkit-user-select: text; user-select: text; color: var(--accent); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: rgba(255, 138, 187, 0.6); text-decoration-thickness: 0.055em; text-underline-offset: 0.13em; cursor: help; transition: text-decoration-color 0.18s; }
+.ai:hover, .ai:focus-visible { text-decoration-color: var(--accent); }
+.ai[aria-expanded="true"] { text-decoration-style: solid; text-decoration-color: var(--accent); }
+#agents { position: absolute; z-index: 4; margin-top: 8px; display: grid; gap: 7px; min-width: 190px; padding: 12px 14px; background: var(--raised); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); font: 500 15px/1.3 var(--sans); opacity: 0; visibility: hidden; transform: translateY(-6px) scale(0.97); transform-origin: 24px 0; transition: opacity 0.16s, transform 0.2s var(--ease), visibility 0s 0.2s; pointer-events: none; }
+#agents b { font: 400 13px var(--sans); color: var(--soft); }
+#agents span { display: flex; align-items: center; gap: 10px; }
+#agents i { width: 8px; height: 8px; border-radius: 50%; background: var(--done); }
+#agents.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+html:not(.js) .big:has(.ai:hover) + #agents, html:not(.js) .big:has(.ai:focus) + #agents { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .lead { font-size: 19px; line-height: 1.45; color: #c5c6cf; margin-top: 18px; max-width: 32em; }
 .note { font-size: 16px; color: var(--soft); margin-top: 28px; max-width: 34em; }
 .note a { color: var(--accent); white-space: nowrap; }
@@ -342,15 +364,22 @@ html:has(.sheet[open]) { overflow: hidden; }
 /* What a new line looks like for a moment */
 @keyframes land { 0%, 30% { background-color: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); } 100% { background-color: transparent; box-shadow: 0 0 0 100vmax transparent; } }
 @keyframes wash { 0%, 30% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes drop {
-  0% { transform: translateY(-340px) rotate(-190deg); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
-  8% { opacity: 1; }
-  52% { transform: translateY(0) rotate(9deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
-  68% { transform: translateY(-26px) rotate(-5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
-  82% { transform: translateY(0) rotate(3deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
-  91% { transform: translateY(-7px) rotate(0deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
-  100% { transform: translateY(0) rotate(0deg); }
+@keyframes dim { from { color: var(--text); } }
+@keyframes strike { from { transform: scaleX(0); } }
+@keyframes mark { from { opacity: 0; transform: translateY(-50%) scale(0.3); } }
+@keyframes leave { from { opacity: 1; visibility: visible; transform: none; } to { opacity: 0; visibility: hidden; transform: translateY(0.22em); } }
+@keyframes band {
+  0% { opacity: 0; background: var(--delrow); box-shadow: 0 0 0 100vmax var(--delrow); }
+  7% { opacity: 1; }
+  15% { background: var(--delrow); box-shadow: 0 0 0 100vmax var(--delrow); }
+  19% { background: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); }
+  70% { opacity: 1; }
+  100% { opacity: 0; background: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); }
 }
+@keyframes plus { 0% { opacity: 0; transform: translateY(-50%) scale(0.3); } 12% { opacity: 1; transform: translateY(-50%); } 62% { opacity: 1; } 100% { opacity: 0; transform: translateY(-50%); } }
+@keyframes type { from { --typed: 0; } }
+@keyframes caret { from, to { opacity: 1; } }
+@keyframes blush { from { color: var(--text); text-decoration-color: transparent; } }
 @keyframes rowin { from { opacity: 0; transform: translateX(-10px); } }
 @keyframes bump { 40% { transform: scale(1.35); background: var(--fill); } }
 .bump { animation: bump 0.3s var(--ease); }
@@ -374,14 +403,23 @@ html:has(.sheet[open]) { overflow: hidden; }
 [data-in] { transition: opacity 0.4s var(--ease), transform 0.5s var(--ease); }
 .intro [data-in]:not(.in) { opacity: 0; transform: translateY(10px); }
 .intro .files li[data-in]:not(.in) { transform: translateX(-12px); }
-.intro #read .big:not(.in)::before { animation: none; }
-/* They come from above the pane, tumbling, and bounce once */
-.anim #read.seen .word { animation: drop 1.05s backwards; animation-delay: calc(0.35s + var(--k, 0) * 0.16s); }
-.intro #read .big:not(.in) .word { animation: none; opacity: 0; }
+/* The first headline has no wash: its second line is struck out after 1 s, and written anew from 1.5 s on */
+.anim #read .big::before { content: none; }
+.anim #read .was { animation: leave 0.2s 1.3s both; }
+.anim #read .was i { animation: dim 0.3s 1s backwards; }
+.anim #read .was i::after { animation: strike 0.32s 1s var(--ease) backwards; }
+.anim #read .was::after { animation: mark 0.3s 1s var(--ease) backwards; }
+.anim #read .now::before { animation: band 2.9s 1s both; }
+.anim #read .now::after { animation: plus 2.35s 1.55s both; }
+.anim #read .typed { animation: type 0.6s 1.55s linear backwards; }
+.anim #read .typed::after { animation: caret 0.6s 1.55s; }
+.anim #read .ai { animation: blush 0.5s 2.65s backwards; }
+.intro #read .big:not(.in) *, .intro #read .big:not(.in) *::before, .intro #read .big:not(.in) *::after { animation: none; }
 .anim #diff.in .ln { animation: rowin 0.45s var(--ease) both; animation-delay: calc(var(--n) * 34ms); }
 .intro #diff:not(.in) .ln { opacity: 0; }
 
 @media (max-width: 999.98px) {
+  .now::after, .was::after { font-size: 0.44em; margin-right: 0.28em; }
   /* On the body it would go to the window, which a phone still moves sideways */
   .app { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip; }
   .code { display: contents; }

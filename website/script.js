@@ -213,11 +213,24 @@
     flash(button, "In the chat");
   }));
 
+  // The underlined words of the headline: the note below them says which agents
+
+  const agents = $(".ai"), note = $("#agents");
+  let kept = false;
+  const shown = (on) => note.classList.toggle("open", on || kept);
+  const keep = (on) => { kept = on; agents.setAttribute("aria-expanded", on); shown(on); };
+  agents.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") shown(true); });
+  agents.addEventListener("pointerleave", () => shown(false));
+  agents.addEventListener("focus", () => { if (agents.matches(":focus-visible")) shown(true); });
+  agents.addEventListener("blur", () => keep(false));
+  agents.addEventListener("click", () => keep(!kept));
+
   // The buttons of the page
 
   document.addEventListener("click", (e) => {
     const ver = $(".ver");
     if (ver.open && !ver.contains(e.target)) ver.open = false;
+    if (kept && !agents.contains(e.target)) keep(false);
     const wanted = e.target.closest("[data-dl]");
     if (wanted && sheet.showModal && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); warn(wanted); }
     const picture = e.target.closest("a.zoom");
@@ -281,6 +294,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || sheet.open) return;
     if (box) return shrink();
+    if (note.classList.contains("open")) return keep(false);
     if ($(".ver").open) { $(".ver").open = false; return; }
     if (!ask.hidden) { asking(false); if (wide.matches) input.focus({ preventScroll: true }); }
   });
