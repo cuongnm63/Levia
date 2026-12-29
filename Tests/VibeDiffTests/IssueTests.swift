@@ -115,10 +115,9 @@ struct IssueTests {
         click(issue.branchButton)
         controller.window?.endSheet(try #require(controller.window?.attachedSheet), returnCode: .alertFirstButtonReturn)
         #expect(await waitUntil { controller.model.head == .branch("mai/tea-7-count-cups") && !issue.branchButton.isEnabled })
-        #expect(controller.issueButton.name == "TEA-7")
-        controller.showProject()
-        click(controller.issueButton)
-        #expect(controller.isOnIssues && controller.issueScreen.issue === issue)
+        // The header does not name it; the page knows that this is its branch.
+        #expect(controller.branchIssue?.number == "TEA-7" && issue.branchButton.title == "On Its Branch")
+        #expect(controller.window?.toolbar?.items.contains { $0.view is HeaderButton && ($0.view as? HeaderButton)?.name == "TEA-7" } == false)
     }
 
     @Test func linearIsShownOnlyWhereItIsWanted() async throws {

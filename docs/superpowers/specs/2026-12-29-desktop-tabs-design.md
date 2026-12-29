@@ -13,15 +13,15 @@ The look of the Mac app after the one of the phone: the same colors, the same pl
 
 ## The window
 
-    project / branch     Code  Changes 4  Pull requests 2  Issues  History     script  run  stop  search  settings
+    project / branch     Code  Changes 4  Pull requests 2  Issues          script  run  stop  search  settings
     list                 | path, counts, ways to see changes                  | chats            Asks  account
                          | tabs of files                                 1/4  | Claude Code
                          | code                                               |
     message, commit      | Ask Claude                            Next file    |
-    Terminal   dev localhost:5173   Scripts                                                    Node 22.22.0   ?
+    Terminal   dev localhost:5173   Scripts   History                                          Node 22.22.0   ?
 
 - `NavigationTabs` is the choice of what the window shows, in the middle of the toolbar. It takes the place of the icons at the left edge. In a narrow window only the shown one keeps its name.
-- `StatusBar` has what runs: the terminal, each running script with the address it serves (read from its output), the list of scripts, the version of Node.js, the tutorial.
+- `StatusBar` has what runs: the terminal, each running script with the address it serves (read from its output), the list of scripts, the history, the version of Node.js, the tutorial.
 - Three columns on one background, with lines of one pixel between them. The list has 296 points at first, the chat 436.
 - Pink is for what is chosen and for what is usually next: Commit, Next file, Approve. Everything else is gray.
 - Next file goes through the list of changes in its order. Ask Claude sends the open file, or what is selected in it.
@@ -29,7 +29,7 @@ The look of the Mac app after the one of the phone: the same colors, the same pl
 
 ## Where things went
 
-- The git log is a screen of its own, History, no longer a tab below the code.
+- The git log is a tab below the code, opened with History in the bar at the bottom.
 - The message of a commit is always below the list of changes.
 - The changes are one list at first; the tree is a click away, and the choice is kept.
 - The list of scripts stays below the files, and Scripts in the bar at the bottom shows or hides it. (call)
@@ -46,3 +46,11 @@ The look of the Mac app after the one of the phone: the same colors, the same pl
 `Theme` has those of `remote.css`. They are plain values: `NSApp.appearance` is dark from the launch on, so menus, sheets and fields of the system are dark as well.
 
 Claude Code chooses the colors of its terminal itself, with `/theme`.
+
+## Changed after a day of use
+
+The user asked for these on 29 December 2026, after 1.8.0:
+
+- History was a tab at the top and a screen of its own. It is in the bar at the bottom now, after Terminal and Scripts, and the log is a tab below the code again, as it was before 1.8.0.
+- Option with 1, 2 and 3 are Terminal, Scripts and History, in the order of the bar. They were Scripts, Git Log and Terminal.
+- The header named the issue of Linear that the branch belongs to, beside the branch. It does not any more; the page of an issue and a pull request still know it.

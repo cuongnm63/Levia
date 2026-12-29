@@ -1,7 +1,7 @@
 import AppKit
 import VibeDiffCore
 
-/// Below the code: a tab per terminal and script, in the order they were opened.
+/// Below the code: a tab per terminal and script and one for the history, in the order they were opened.
 final class BottomPanelViewController: NSViewController {
     private let runner: ScriptRunner
     private let makeTerminal: (String?) -> TerminalViewController
@@ -24,7 +24,7 @@ final class BottomPanelViewController: NSViewController {
         button.toolTip = "Hide the panel; terminals and scripts go on"
         return button
     }()
-    private(set) lazy var bar = TabBar(addTitle: "New Terminal", label: "Terminals and scripts", trailing: hideButton)
+    private(set) lazy var bar = TabBar(addTitle: "New Terminal", label: "Terminals, scripts and history", trailing: hideButton)
 
     init(runner: ScriptRunner, makeTerminal: @escaping (String?) -> TerminalViewController) {
         self.runner = runner
@@ -36,6 +36,8 @@ final class BottomPanelViewController: NSViewController {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     var terminals: [TerminalViewController] { tabs.compactMap { $0 as? TerminalViewController } }
+    var histories: [GitLogViewController] { tabs.compactMap { $0 as? GitLogViewController } }
+    var isGitLogShown: Bool { shown is GitLogViewController }
     var isTerminalShown: Bool { shown is TerminalViewController }
 
     override func loadView() {
@@ -102,6 +104,7 @@ final class BottomPanelViewController: NSViewController {
     }
 
     func show(_ tab: NSViewController) {
+        if tab is GitLogViewController, !tabs.contains(where: { $0 === tab }) { tabs.append(tab) }
         shown = tab
         place()
         if let terminal = tab as? TerminalViewController {
@@ -153,6 +156,7 @@ final class BottomPanelViewController: NSViewController {
             if terminal === closed { terminal = terminals.last ?? makeTerminal(nil) }
             place()
         } else {
+            (tab as? GitLogViewController)?.stop()
             remove(tab)
             place()
         }
@@ -193,7 +197,7 @@ final class BottomPanelViewController: NSViewController {
         switch shown {
         case let terminal as TerminalViewController: terminal.focus()
         case let run as ScriptRun: run.focus()
-        default: break
+        default: (shown as? GitLogViewController)?.focus()
         }
     }
 

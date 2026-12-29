@@ -116,23 +116,6 @@ final class IssueScreen: ListScreen {
     func show(_ new: IssueViewController) { open(new) }
 }
 
-/// The commits of the whole repository, read when it is shown first.
-final class HistoryScreen: NSViewController {
-    var make: () -> GitLogViewController? = { nil }
-    private(set) var log: GitLogViewController?
-
-    override func loadView() {
-        view = NSView()
-        view.becomeIsland()
-    }
-
-    func open() {
-        if log == nil { log = make() }
-        showOnly(log, in: view)
-        log?.refresh()
-    }
-}
-
 final class ReviewScreen: ListScreen {
     let list: ReviewsViewController
 
@@ -161,8 +144,6 @@ extension ProjectWindowController {
     var isReviewing: Bool { sidebar.shown == .reviews }
     /// The issues are.
     var isOnIssues: Bool { sidebar.shown == .issues }
-    /// The history of the whole repository is.
-    var isOnHistory: Bool { sidebar.shown == .history }
     var isInProject: Bool { !sidebar.shown.isScreen }
 
     /// Back to the project, with the list that was there before; false when it is on screen already.
@@ -185,10 +166,6 @@ extension ProjectWindowController {
             screen.place()
             rightPane.startShown()
         }
-        if isOnHistory {
-            history.open()
-            rightPane.startShown()
-        }
         threadPopover?.close()
         code.closeChange()
         // The keyboard must not stay in what is hidden.
@@ -200,9 +177,9 @@ extension ProjectWindowController {
         if isReviewing { reviewScreen.review?.focus() ?? sidebar.focus() } else if isOnIssues { issueScreen.issue?.focus() ?? sidebar.focus() } else { focusList() }
     }
 
-    private func focusList() { if isInProject { code.focus() } else if isOnHistory { history.log?.focus() } else { sidebar.focus() } }
+    private func focusList() { if isInProject { code.focus() } else { sidebar.focus() } }
 
-    enum Area: CaseIterable { case lists, scripts, code, panel, chat, reviews, review, issues, issue, history }
+    enum Area: CaseIterable { case lists, scripts, code, panel, chat, reviews, review, issues, issue }
 
     private func island(_ area: Area) -> NSView? {
         switch area {
@@ -215,7 +192,6 @@ extension ProjectWindowController {
         case .review: reviewScreen.pageIsland
         case .issues: issueScreen.listIsland
         case .issue: issueScreen.pageIsland
-        case .history: history.viewIfLoaded
         }
     }
 
@@ -231,7 +207,7 @@ extension ProjectWindowController {
         case .chat: rightPane.step(offset)
         case .panel: panel.step(offset)
         case .lists: showSidebar(sidebar.shown == .files ? .changes : .files)
-        case .reviews, .review, .issues, .issue, .history: break
+        case .reviews, .review, .issues, .issue: break
         default: return !isInProject
         }
         return true

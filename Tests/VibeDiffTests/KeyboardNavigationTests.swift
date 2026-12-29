@@ -47,14 +47,14 @@ struct KeyboardNavigationTests {
             #expect(controller.navigation.buttons[content]?.toolTip?.contains("\u{2318}\(number)") == true)
         }
         // Those at the bottom have theirs with Option, and do what a click on them does.
-        for (number, key, code, button) in [(1, "1", 18, controller.footer.scriptsButton), (2, "2", 19, controller.navigation.buttons[.history]!), (3, "3", 20, controller.footer.terminalButton)] as [(Int, String, UInt16, NSButton)] {
+        for (number, key, code, button) in [(1, "1", 18, controller.footer.terminalButton), (2, "2", 19, controller.footer.scriptsButton), (3, "3", 20, controller.footer.historyButton)] as [(Int, String, UInt16, NSButton)] {
             #expect(button.toolTip?.contains("\u{2325}\(number)") == true)
             let before = button.state
             #expect(keyboard.press(key, code: code, .option) && button.state != before)
             #expect(keyboard.press(key, code: code, .option) && button.state == before, "\(number)")
         }
         keyboard.show(5)
-        #expect(controller.isOnHistory && controller.history.log != nil)
+        #expect(controller.panel.isGitLogShown && controller.codeArea.isPanelShown)
         keyboard.show(4)
         #expect(controller.panel.isTerminalShown && controller.terminal.hasFocus)
         keyboard.show(7)

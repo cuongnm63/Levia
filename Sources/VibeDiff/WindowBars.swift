@@ -67,15 +67,17 @@ final class NavigationTabs: NSStackView {
     @objc private func clicked(_ sender: NSButton) { onChoose(Content.allCases[sender.tag]) }
 }
 
-/// The bar at the bottom of the window: the terminal, the scripts that run, and what they run with.
+/// The bar at the bottom of the window: the terminal, the scripts that run, the history, and what scripts run with.
 final class StatusBar: NSView {
     static let height: CGFloat = 36
     let terminalButton = BarButton(.status, "Terminal", symbol: BarSymbol.system("apple.terminal", 13))
     let scriptsButton = BarButton(.status, "Scripts", symbol: BarSymbol.system("shippingbox", 13))
+    let historyButton = BarButton(.status, "History", symbol: BarSymbol.history)
     private(set) var runButtons: [BarButton] = []
     private let runs = NSStackView()
     var onTerminal: () -> Void = {}
     var onScripts: () -> Void = {}
+    var onHistory: () -> Void = {}
     /// A click on one that runs, by its place.
     var onRun: (Int) -> Void = { _ in }
     var running: Int { runButtons.count }
@@ -90,7 +92,10 @@ final class StatusBar: NSView {
         scriptsButton.target = self
         scriptsButton.action = #selector(scriptsClicked(_:))
         Shortcuts.shared.tip(scriptsButton, "Scripts", #selector(ProjectWindowController.toggleScriptList(_:)))
-        let left = NSStackView(views: [terminalButton, runs, scriptsButton]), right = NSStackView(views: trailing), line = HairlineView()
+        historyButton.target = self
+        historyButton.action = #selector(historyClicked(_:))
+        Shortcuts.shared.tip(historyButton, "History", #selector(ProjectWindowController.toggleGitLog(_:)))
+        let left = NSStackView(views: [terminalButton, runs, scriptsButton, historyButton]), right = NSStackView(views: trailing), line = HairlineView()
         left.spacing = 6
         left.detachesHiddenViews = true
         runs.isHidden = true
@@ -115,6 +120,7 @@ final class StatusBar: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     func showTerminal(_ isShown: Bool) { terminalButton.state = isShown ? .on : .off }
+    func showHistory(_ isShown: Bool) { historyButton.state = isShown ? .on : .off }
 
     func showScripts(_ isShown: Bool, hasScripts: Bool) {
         scriptsButton.state = isShown ? .on : .off
@@ -142,5 +148,6 @@ final class StatusBar: NSView {
 
     @objc private func terminalClicked(_ sender: Any?) { onTerminal() }
     @objc private func scriptsClicked(_ sender: Any?) { onScripts() }
+    @objc private func historyClicked(_ sender: Any?) { onHistory() }
     @objc private func runClicked(_ sender: NSButton) { onRun(sender.tag) }
 }

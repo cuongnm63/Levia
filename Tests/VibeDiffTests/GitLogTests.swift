@@ -24,16 +24,16 @@ struct GitLogTests {
         return (fixture, controller)
     }
 
-    private func log(_ controller: ProjectWindowController) -> GitLogViewController? { controller.isOnHistory ? controller.history.log : nil }
+    private func log(_ controller: ProjectWindowController) -> GitLogViewController? { controller.panel.shown as? GitLogViewController }
 
     @Test func theIconShowsTheCommitsAndWhatTheyChanged() async throws {
         let (fixture, controller) = await opened()
         defer { fixture.tearDown() }
         controller.openFile("a.ts", line: nil)
-        let button = try #require(controller.navigation.buttons[.history])
+        let button = controller.footer.historyButton
         click(button)
         let log = try #require(log(controller))
-        #expect(!controller.isInProject && button.state == .on && !controller.history.view.isHiddenOrHasHiddenAncestor)
+        #expect(controller.isInProject && controller.codeArea.isPanelShown && button.state == .on && controller.panel.bar.tabs.map(\.item.title) == ["History"])
         #expect(await waitUntil { log.commits.map(\.subject) == ["Second", "First"] })
         log.table.selectRowIndexes([0], byExtendingSelection: false)
         #expect(await waitUntil { log.fileList.rows.map(\.name) == ["a.ts", "b.ts"] && log.message == "Second\n\nIt shouts." })
@@ -61,10 +61,13 @@ struct GitLogTests {
         controller.openFile("a.ts", line: nil)
         #expect(await waitUntil { controller.code.headerPath == "a.ts" && controller.code.codeView.diff?.new.count == 1 })
 
+        // The terminal takes its place in the panel, and the history comes back as it was.
+        controller.toggleTerminal(nil)
+        #expect(controller.panel.isTerminalShown && button.state == .off && controller.footer.terminalButton.state == .on)
         controller.toggleGitLog(nil)
-        #expect(controller.isOnHistory)
-        controller.toggleGitLog(nil)
-        #expect(controller.isInProject && button.state == .off)
+        #expect(self.log(controller) === log && button.state == .on && controller.footer.terminalButton.state == .off)
+        click(button)
+        #expect(!controller.codeArea.isPanelShown && button.state == .off)
     }
 
     @Test func aDoubleClickShowsTheCommit() async throws {
@@ -225,7 +228,7 @@ struct GitLogTests {
         var popup: HistoryPopup? { controller.historyPanel?.contentViewController as? HistoryPopup }
         try choose("Show Git History")
         #expect(await waitUntil { popup?.log.commits.map(\.subject) == ["Second", "First"] })
-        #expect(controller.historyPanel?.title == "History: a.ts" && controller.isInProject)
+        #expect(controller.historyPanel?.title == "History: a.ts" && controller.panel.histories.isEmpty)
         // Its latest change is shown at once, in the same window; the open file stays.
         #expect(await waitUntil { popup?.preview.file?.revision?.commit == popup?.log.commits[0].id && popup?.preview.code.codeView.rows.contains { $0.isChange } == true })
         #expect(controller.model.selection == open)

@@ -264,7 +264,7 @@ extension ProjectWindowController {
         navigation.showIssues(showsIssues)
         sidebar.issues.projects = project.linear.projects
         if !showsIssues, isOnIssues { showProject() }
-        showBranchIssue()
+        lookForBranchIssue()
         reviewScreen.review?.updateIssue()
     }
 }

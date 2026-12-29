@@ -187,10 +187,15 @@ extension ProjectWindowController {
 
     private func panelChanged() {
         showPanelInFooter()
+        if codeArea.isPanelShown { (panel.shown as? GitLogViewController)?.refresh() }
         store.showsTerminal = codeArea.isPanelShown && panel.isTerminalShown
     }
 
-    private func showPanelInFooter() { footer.showTerminal(isInProject && codeArea.isPanelShown && panel.isTerminalShown) }
+    private func showPanelInFooter() {
+        let isShown = isInProject && codeArea.isPanelShown
+        footer.showTerminal(isShown && panel.isTerminalShown)
+        footer.showHistory(isShown && panel.isGitLogShown)
+    }
 
     @objc func togglePanel(_ sender: Any?) {
         if !showProject(), codeArea.isPanelShown { hidePanel() } else { showPanel(); panel.focus() }

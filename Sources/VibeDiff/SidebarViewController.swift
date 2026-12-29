@@ -4,10 +4,10 @@ import VibeDiffCore
 /// The left pane: one of its lists, chosen with the `NavigationTabs`, and the npm scripts below it.
 final class SidebarViewController: NSViewController, NSSplitViewDelegate {
     enum Content: String, CaseIterable {
-        case files, changes, reviews, issues, history
+        case files, changes, reviews, issues
 
         /// It has the place of the lists and the code.
-        var isScreen: Bool { self == .reviews || self == .issues || self == .history }
+        var isScreen: Bool { self == .reviews || self == .issues }
 
         var title: String {
             switch self {
@@ -15,7 +15,6 @@ final class SidebarViewController: NSViewController, NSSplitViewDelegate {
             case .changes: "Changes"
             case .reviews: "Pull requests"
             case .issues: "Issues"
-            case .history: "History"
             }
         }
 
@@ -26,7 +25,6 @@ final class SidebarViewController: NSViewController, NSSplitViewDelegate {
             case .changes: #selector(ProjectWindowController.showChanges(_:))
             case .reviews: #selector(ProjectWindowController.showReviews(_:))
             case .issues: #selector(ProjectWindowController.showIssues(_:))
-            case .history: #selector(ProjectWindowController.toggleGitLog(_:))
             }
         }
 
@@ -36,7 +34,6 @@ final class SidebarViewController: NSViewController, NSSplitViewDelegate {
             case .changes: BarSymbol.changes
             case .reviews: BarSymbol.pull
             case .issues: BarSymbol.system("checklist")
-            case .history: BarSymbol.history
             }
         }
     }
@@ -94,14 +91,12 @@ final class SidebarViewController: NSViewController, NSSplitViewDelegate {
         placeScripts()
     }
 
-    /// The history is no list.
     private func controller(_ content: Content) -> (any NSViewController & SidebarList)? {
         switch content {
         case .files: files
         case .changes: changes
         case .reviews: reviews
         case .issues: issues
-        case .history: nil
         }
     }
 

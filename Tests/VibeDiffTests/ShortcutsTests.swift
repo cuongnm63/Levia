@@ -26,7 +26,7 @@ struct ShortcutsTests {
     @Test func everyActionHasKeysOfItsOwn() {
         let (shortcuts, _) = shortcuts(), used = shortcuts.entries.compactMap { shortcuts.shortcut(of: $0)?.text }
         #expect(Set(used).count == used.count && Set(shortcuts.entries.map(\.id)).count == shortcuts.entries.count)
-        #expect(shortcuts.text(pull) == "\u{21E7}\u{2318}P" && shortcuts.text(#selector(ProjectWindowController.toggleTerminal(_:))) == "\u{21E7}\u{2318}J, \u{2325}3")
+        #expect(shortcuts.text(pull) == "\u{21E7}\u{2318}P" && shortcuts.text(#selector(ProjectWindowController.toggleTerminal(_:))) == "\u{21E7}\u{2318}J, \u{2325}1")
         for step in TutorialStep.all { #expect(step.keys.allSatisfy { shortcuts.entry($0.action, tag: $0.tag) != nil }, "\(step.title)") }
     }
 

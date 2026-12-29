@@ -12,12 +12,10 @@ extension ProjectWindowController {
         list.onConnect = { [weak self] in self?.askForLinearKey() }
         list.onDisconnect = { [weak self] in self?.askToDisconnect() }
         list.onSettings = { [weak self] in self?.showProjectSettings(nil) }
-        issueButton.target = self
-        issueButton.action = #selector(showIssueOfBranch(_:))
         linearObserver = linear.observe { [weak self] in
             self?.sidebar.issues.update()
             self?.issueScreen.issue?.update()
-            self?.showBranchIssue()
+            self?.lookForBranchIssue()
             self?.reviewScreen.review?.updateIssue()
         }
         navigation.showIssues(showsIssues)
@@ -63,18 +61,11 @@ extension ProjectWindowController {
     func issue(of branch: String) -> LinearIssue? { showsIssues ? linear.issue(of: branch) : nil }
     func lookForIssue(of branch: String) { if showsIssues { linear.look(for: branch) } }
 
-    func showBranchIssue() {
+    /// The page of an issue says whether the current branch is its own.
+    func lookForBranchIssue() {
         if case .branch(let name)? = model.head { lookForIssue(of: name) }
-        let issue = branchIssue
-        if let issue {
-            issueButton.show(issue.number)
-            issueButton.toolTip = "\(issue.title)\nThe issue of this branch"
-        }
-        showToolbarItem(Self.issueItem, issue != nil)
         issueScreen.issue?.update()
     }
-
-    @objc private func showIssueOfBranch(_ sender: Any?) { if let branchIssue { showIssue(branchIssue.number, branchIssue) } }
 
     private func askForBranch(for issue: LinearIssue) { askForBranch(at: "HEAD", named: model.head?.title ?? "here", text: issue.branch) }
 
