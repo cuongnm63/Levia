@@ -133,7 +133,7 @@ struct CodeViewTests {
         let diff = FileDiff(old: old, new: new, hunks: [Hunk(old: 1..<3, new: 1..<3), Hunk(old: 3..<3, new: 3..<3)])
         fixture.show(diff, path: "new/name.swift", oldPath: "old/name.swift")
         #expect(fixture.controller.headerPath == "old/name.swift \u{2192} new/name.swift")
-        #expect(fixture.controller.headerCounts.string == "+2  \u{2212}2")
+        #expect(fixture.controller.headerCounts.string == "+2 \u{2212}2")
         #expect(fixture.controller.isShowingCode)
         #expect(fixture.controller.message == nil)
     }

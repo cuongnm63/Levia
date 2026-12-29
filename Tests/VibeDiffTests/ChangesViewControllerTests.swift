@@ -95,10 +95,11 @@ struct ChangesViewControllerTests {
         #expect(await waitUntil { table.numberOfRows == 4 })
 
         #expect(label(controller, "No changes")?.isHidden == true)
-        #expect(texts(cell(table, 0)) == ["src", "2"])
-        #expect(texts(cell(table, 1)) == ["moved.ts", ""])
-        #expect(texts(cell(table, 2)) == ["new.ts", ""])
-        #expect(texts(cell(table, 3)) == ["a.ts", ""])
+        // The name, what follows it, and the lines that came and went: these arrive a moment after the list.
+        #expect(await waitUntil { texts(cell(table, 3)) == ["a.ts", "", "+1 \u{2212}1"] })
+        #expect(texts(cell(table, 0)) == ["src", "2", ""])
+        #expect(texts(cell(table, 1)) == ["moved.ts", "", ""])
+        #expect(texts(cell(table, 2)) == ["new.ts", "", ""])
         #expect(cell(table, 3)?.toolTip == "a.ts\nModified")
         #expect(cell(table, 1)?.toolTip == "src/old.ts \u{2192} src/moved.ts\nRenamed")
 
@@ -115,7 +116,7 @@ struct ChangesViewControllerTests {
         let controller = fixture.open(command: nil), changes = controller.changes, list = changes.list
         #expect(await waitUntil { list.rows.count == 4 && changes.layoutControl.selected == 1 })
         click(changes.layoutControl.buttons[0])
-        #expect(list.rows.map(\.name) == ["a.ts", "moved.ts", "new.ts"] && list.rows.map(\.trailing) == ["", "src", "src"])
+        #expect(list.rows.map(\.name) == ["a.ts", "moved.ts", "new.ts"] && list.rows.map(\.trailing) == ["", "src/", "src/"])
         #expect(fixture.storage.read("VibeDiff.changesAsList") as? Bool == true && changes.layoutControl.selected == 0)
         click(changes.layoutControl.buttons[1])
         #expect(list.rows.count == 4 && list.rows[0].isFolder)

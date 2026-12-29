@@ -16,9 +16,9 @@ struct TerminalPaddingTests {
             return
         }
         let frame = host.convert(terminal.frame, from: terminal.superview)
-        #expect(frame.minX == 8)
+        #expect(frame.minX == 16)
         let top = host.isFlipped ? frame.minY : host.bounds.maxY - frame.maxY
-        #expect(top == 6)
+        #expect(top == 12)
         let background = host.layer?.backgroundColor.flatMap { NSColor(cgColor: $0) }
         #expect(background.map(srgb) == srgb(terminal.nativeBackgroundColor))
     }

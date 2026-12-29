@@ -67,7 +67,7 @@ struct DiffModeTests {
         #expect(fixture.codeView.deletions == [3])
         fixture.controller.mode = .unified
         #expect(fixture.codeView.deletions.isEmpty)
-        #expect(fixture.controller.headerCounts.string == "+4  \u{2212}5")
+        #expect(fixture.controller.headerCounts.string == "+4 \u{2212}5")
     }
 
     @Test func switchingKeepsTheLineBeingReadAtTheSameHeight() {

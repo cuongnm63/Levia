@@ -44,7 +44,8 @@ struct CodeViewPixelTests {
     @Test(arguments: [NSAppearance.Name.darkAqua])
     func textNumbersSignsAndFoldLabelUseTheThemeColors(_ name: NSAppearance.Name) {
         let fixture = CodeFixture(width: 900, height: 400)
-        fixture.show(CodeFixture.sample(["let value = 1", "keep going"]))
+        // A file without a language: every word has the color of plain text.
+        fixture.show(CodeFixture.sample(["let value = 1", "keep going"]), path: "a.txt")
         let view = fixture.codeView
         let (rep, scale, appearance) = render(fixture, name)
         let line = Theme.lineHeight

@@ -201,7 +201,8 @@ struct AccountTests {
         controller.split.splitView.setPosition(controller.split.splitView.bounds.width - 280, ofDividerAt: 0)
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         #expect(pane.view.bounds.width < 300 && probe.button.title.contains("\u{2026}"))
-        #expect(pane.bar.addButton.frame.maxX < probe.button.frame.minX && probe.button.frame.maxX <= pane.bar.bounds.width)
+        let place = pane.bar.convert(probe.button.bounds, from: probe.button)
+        #expect(pane.bar.addButton.frame.maxX < place.minX && place.maxX <= pane.bar.bounds.width)
         // The list opens the pane where the button is.
         controller.split.sideItem.isCollapsed = true
         #expect(try probe.list().isVisible && !controller.split.sideItem.isCollapsed)
