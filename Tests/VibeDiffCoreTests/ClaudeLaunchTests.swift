@@ -61,4 +61,20 @@ struct ClaudeLaunchTests {
         #expect(try launch(environment: ["CLAUDE_CONFIG_DIR": "/c", "HOME": "/h"]).configDirectory.path == "/c")
         #expect(try launch(environment: ["HOME": "/h"]).configDirectory.path == "/h/.claude")
     }
+
+    /// Codex goes on with what it kept for the folder; it has no hooks of ours and takes over no copy.
+    @Test func codexHasItsOwnArguments() throws {
+        let folder = try TemporaryFolder(), codex = try folder.executable("codex")
+        _ = try folder.executable("claude")
+        func prepared(_ session: ClaudeLaunch.Session, _ environment: [String: String] = [:]) throws -> ClaudeLaunch {
+            var launch = try ClaudeLaunch.prepare(folder: folder.url, session: session, environment: environment.merging(["PATH": folder.url.path]) { old, _ in old }, tool: .codex).get()
+            launch.record = ChatRecord(in: folder.url)
+            return launch
+        }
+        #expect(try prepared(.new).executable.path == codex.path && prepared(.new).tool == .codex)
+        #expect(try prepared(.new).arguments == [] && prepared(.continueLast).arguments == ["resume", "--last"] && prepared(.resume("a-1")).arguments == ["resume", "a-1"])
+        #expect(try prepared(.copy(of: URL(fileURLWithPath: "/c.jsonl"))).arguments == [])
+        #expect(try prepared(.new, ["CODEX_HOME": "/c", "HOME": "/h"]).configDirectory.path == "/c" && prepared(.new, ["HOME": "/h"]).configDirectory.path == "/h/.codex")
+        #expect(ClaudeLaunch.prepare(folder: folder.url, session: .new, environment: ["PATH": "/nowhere"], tool: .codex) == .failure(.notFound))
+    }
 }

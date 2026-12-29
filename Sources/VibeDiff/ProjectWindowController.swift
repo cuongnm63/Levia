@@ -338,6 +338,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     let accounts: ClaudeAccounts
     /// Finds `claude` as the shell has it, without an account of ours.
     let launcher: ClaudeLaunch.Launcher
+    /// The same for `codex`.
+    let codexLauncher: ClaudeLaunch.Launcher
     let monitor: AccountMonitor
     var accountObservers: [NSObjectProtocol] = []
     /// That of the service where the project's remotes are; one that asks nothing until those were read.
@@ -369,8 +371,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     var terminal: TerminalViewController { panel.terminal }
     var hasRunningCommand: Bool { panel.hasRunningCommand }
 
-    /// `chat`: nil finds the real `claude` as the login shell has it.
-    init(folder: URL, startupCommand: String? = nil, chat launcher: ClaudeLaunch.Launcher? = nil,
+    /// `chat`: nil finds the real `claude` as the login shell has it, and then `codex` too unless one is given.
+    init(folder: URL, startupCommand: String? = nil, chat launcher: ClaudeLaunch.Launcher? = nil, codex: ClaudeLaunch.Launcher? = nil,
          storage: KeyValueStorage = UserDefaults.standard, monitor: AccountMonitor = AccountMonitor(), reviews: ReviewMonitors = ReviewMonitors(),
          linear: LinearMonitor = LinearMonitor()) {
         self.monitor = monitor
@@ -380,14 +382,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         store = WindowLayoutStore(storage: storage)
         let model = ProjectModel(folder: folder)
         self.model = model
+        // With a stand-in for Claude Code, as in tests, no real Codex is looked for either.
+        let noCodex: ClaudeLaunch.Launcher = { _ in .failure(.notFound) }
+        let codexLauncher: ClaudeLaunch.Launcher = codex ?? (launcher == nil ? ClaudeLaunch.live(folder: folder, tool: .codex) : noCodex)
         let launcher = launcher ?? ClaudeLaunch.live(folder: folder)
         self.launcher = launcher
+        self.codexLauncher = codexLauncher
         let project = ProjectStore(storage: storage, path: RecentProjects.path(folder)), accounts = ClaudeAccounts(storage: storage)
         self.project = project
         // Changes never lists files that git does not know.
         model.showsUnversioned = false
         self.accounts = accounts
-        rightPane = RightPaneViewController { given in ClaudeTab(account: given ?? accounts.chosen(for: project), launcher: launcher) }
+        rightPane = RightPaneViewController { given in ClaudeTab(account: given ?? accounts.chosen(for: project), launcher: launcher, codexLauncher: codexLauncher) }
         searchPanel = SearchPanel { [weak model] text, options, limit in try await model?.search(text, options: options, limit: limit) ?? [] }
         finder = FileFinder { [weak model] in
             guard let model else { throw CancellationError() }

@@ -282,6 +282,29 @@ struct FileActionTests {
 
 @Suite @MainActor
 struct FoundAccountTests {
+    @Test func takesOverTheFoldersOfCodex() throws {
+        let home = try TemporaryFolder(), manager = FileManager.default
+        // The third was never one of Codex.
+        for (name, file) in [(".codex", "config.toml"), (".codex-work", "auth.json"), (".codex-notes", "readme")] {
+            let url = home.url.appendingPathComponent(name)
+            try manager.createDirectory(at: url, withIntermediateDirectories: true)
+            try Data().write(to: url.appendingPathComponent(file))
+        }
+        let accounts = ClaudeAccounts(storage: MemoryStorage())
+        accounts.home = home.url.path
+        accounts.find()
+        accounts.find()
+        #expect(accounts.all.map(\.name) == ["Codex", "Codex Work"] && accounts.all.allSatisfy { $0.tool == .codex } && accounts.main == nil)
+        #expect(accounts.all.map(\.folder) == [".codex", ".codex-work"].map { home.url.path + "/" + $0 })
+        // What an account runs stays with it, and a new one gets a folder of that kind.
+        #expect(accounts.add("Side", tool: .codex).folder == home.url.path + "/.codex-side" && accounts.add("Side 2").folder == home.url.path + "/.claude-side-2")
+        accounts.rename(accounts.all[1], to: "Job")
+        #expect(accounts.all.map(\.name) == ["Codex", "Job", "Side", "Side 2"] && accounts.all.map(\.tool) == [.codex, .codex, .codex, .claude])
+        accounts.remove(accounts.all[0])
+        accounts.find()
+        #expect(accounts.all.map(\.name) == ["Job", "Side", "Side 2"])
+    }
+
     @Test func takesOverTheFoldersOfTheTerminal() throws {
         let home = try TemporaryFolder(), storage = MemoryStorage(), manager = FileManager.default
         func folder(_ name: String) throws -> URL {

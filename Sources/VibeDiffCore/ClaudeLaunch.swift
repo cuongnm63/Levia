@@ -2,7 +2,7 @@ import Foundation
 
 public enum ClaudeLaunchError: Error, Equatable, Sendable { case notFound }
 
-/// Everything needed to start `claude` in its own terminal window, in one folder.
+/// Everything needed to start `claude`, or `codex`, in its own terminal window, in one folder.
 public struct ClaudeLaunch: Equatable, Sendable {
     public enum Session: Equatable, Sendable {
         case new, continueLast
@@ -17,8 +17,21 @@ public struct ClaudeLaunch: Equatable, Sendable {
     public var session: Session
     /// Where its hooks write; without one it gets none.
     public var record: ChatRecord?
+    public let tool: ChatTool
+
+    public init(executable: URL, folder: URL, environment: [String: String], session: Session, record: ChatRecord? = nil, tool: ChatTool = .claude) {
+        (self.executable, self.folder, self.environment, self.session, self.record, self.tool) = (executable, folder, environment, session, record, tool)
+    }
 
     public var arguments: [String] {
+        if tool == .codex {
+            // Codex keeps its conversations by the folder; it cannot take over a copy, and has no hooks of ours.
+            return switch session {
+            case .new, .copy: []
+            case .continueLast: ["resume", "--last"]
+            case .resume(let id): ["resume", id]
+            }
+        }
         let start = switch session {
         case .new: [String]()
         case .continueLast: ["--continue"]
@@ -29,34 +42,34 @@ public struct ClaudeLaunch: Equatable, Sendable {
     }
 
     /// Login environment (cached per app run, loaded again after a .notFound), repository root from GitClient, else folder,
-    /// and the ClaudePath user default.
-    public static func live(folder: URL) -> Launcher {
+    /// and the ClaudePath user default, or CodexPath.
+    public static func live(folder: URL, tool: ChatTool = .claude) -> Launcher {
         { session in
             let root = (try? await GitClient.open(folder))?.layout.root ?? folder
             let environment = await LoginEnvironmentCache.environment()
             let result = ClaudeLaunch.prepare(folder: root, session: session, environment: environment,
-                                              claudePath: UserDefaults.standard.string(forKey: "ClaudePath"))
+                                              claudePath: UserDefaults.standard.string(forKey: tool == .claude ? "ClaudePath" : "CodexPath"), tool: tool)
             if case .failure(.notFound) = result { LoginEnvironmentCache.forget() }
             return result.map { launch in
                 var launch = launch
-                launch.record = ChatRecord(in: ChatRecord.base)
+                if tool == .claude { launch.record = ChatRecord(in: ChatRecord.base) }
                 return launch
             }
         }
     }
 
     public var configDirectory: URL {
-        if let directory = environment["CLAUDE_CONFIG_DIR"], !directory.isEmpty {
+        if let directory = environment[tool.folderVariable], !directory.isEmpty {
             return URL(fileURLWithPath: directory, isDirectory: true)
         }
         let home = environment["HOME"] ?? NSHomeDirectory()
-        return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(".claude", isDirectory: true)
+        return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(tool.usualFolder, isDirectory: true)
     }
 
     /// environment: the login environment, passed on unchanged.
-    /// claudePath: the ClaudePath user default; when set it is used instead of a PATH lookup, and must be executable.
+    /// claudePath: the ClaudePath user default, or CodexPath; when set it is used instead of a PATH lookup, and must be executable.
     public static func prepare(folder: URL, session: Session, environment: [String: String],
-                               claudePath: String? = nil) -> Result<ClaudeLaunch, ClaudeLaunchError> {
+                               claudePath: String? = nil, tool: ChatTool = .claude) -> Result<ClaudeLaunch, ClaudeLaunchError> {
         let executable: URL?
         if var claudePath, !claudePath.isEmpty {
             if claudePath == "~" || claudePath.hasPrefix("~/") {
@@ -64,9 +77,9 @@ public struct ClaudeLaunch: Equatable, Sendable {
             }
             executable = LoginEnvironment.isExecutableFile(claudePath) ? URL(fileURLWithPath: claudePath) : nil
         } else {
-            executable = LoginEnvironment.executable(named: "claude", path: environment["PATH"])
+            executable = LoginEnvironment.executable(named: tool.command, path: environment["PATH"])
         }
         guard let executable else { return .failure(.notFound) }
-        return .success(ClaudeLaunch(executable: executable, folder: folder, environment: environment, session: session))
+        return .success(ClaudeLaunch(executable: executable, folder: folder, environment: environment, session: session, tool: tool))
     }
 }

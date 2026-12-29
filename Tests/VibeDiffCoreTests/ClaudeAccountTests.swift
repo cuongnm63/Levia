@@ -37,6 +37,27 @@ struct ClaudeAccountTests {
         return await ClaudeLaunch(executable: file, folder: folder.url, environment: [:], session: .continueLast).using(work).login(timeout: timeout)
     }
 
+    @Test func anAccountOfCodexNamesItsOwnFolder() async throws {
+        let codex = ClaudeAccount(id: "2", name: "Codex", folder: "/h/.codex-work", tool: .codex)
+        let shell = ["PATH": "/bin", "ANTHROPIC_API_KEY": "k", "CODEX_HOME": "/other", "CLAUDE_CONFIG_DIR": "/c"]
+        // What Claude Code would log in with is nothing to Codex, and stays.
+        #expect(codex.environment(from: shell) == ["PATH": "/bin", "ANTHROPIC_API_KEY": "k", "CODEX_HOME": "/h/.codex-work", "CLAUDE_CONFIG_DIR": "/c"])
+        #expect(ClaudeAccount.folder(named: "C\u{F4}ng ty", home: "/h", tool: .codex) == "/h/.codex-cong-ty")
+        let launch = ClaudeLaunch(executable: URL(fileURLWithPath: "/opt/my tools/codex"), folder: URL(fileURLWithPath: "/p"), environment: [:], session: .new, tool: .codex)
+        #expect(launch.using(codex).tool == .codex && launch.using(codex).configDirectory.path == "/h/.codex-work")
+        #expect(launch.loginCommand == "env -u CODEX_HOME '/opt/my tools/codex' login")
+        #expect(launch.using(codex).loginCommand == "env CODEX_HOME='/h/.codex-work' '/opt/my tools/codex' login")
+
+        // `codex login status` says yes or no with its exit code only.
+        let folder = try TemporaryFolder(), file = try folder.executable("codex")
+        for (script, isLoggedIn) in [("exit 0", true), ("exit 1", false)] {
+            try "#!/bin/sh\n[ \"$1 $2\" = \"login status\" ] || exit 9\n[ \"$CODEX_HOME\" = /h/.codex-work ] || exit 8\n\(script)\n".write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+            let login = await ClaudeLaunch(executable: file, folder: folder.url, environment: [:], session: .new, tool: .codex).using(codex).login()
+            #expect(login == ClaudeLogin(isLoggedIn: isLoggedIn, email: nil))
+        }
+    }
+
     @Test func asksWhoIsLoggedIn() async throws {
         #expect(try await login(#"echo '{"authMethod":"claude.ai","email":"'"$CLAUDE_CONFIG_DIR"'"}'"#) == ClaudeLogin(isLoggedIn: true, email: "/h/.claude-work"))
         #expect(try await login(#"echo '{"authMethod":"none"}'; exit 1"#) == ClaudeLogin(isLoggedIn: false, email: nil))

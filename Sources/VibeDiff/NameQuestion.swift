@@ -27,7 +27,7 @@ extension NSWindow {
     }
 }
 
-private final class NameField: NSTextField {
+final class NameField: NSTextField {
     var onChange: (String) -> Void = { _ in }
     var name: String { stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
 

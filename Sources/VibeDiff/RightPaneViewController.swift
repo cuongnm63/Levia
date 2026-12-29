@@ -171,7 +171,8 @@ final class RightPaneViewController: NSViewController {
 
     func title(_ chat: ClaudeTab) -> String {
         let words = chat.conversationTitle.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !words.isEmpty, words != "Claude Code" else { return "New Chat" }
+        // What the tools call a terminal in which nothing was said yet.
+        guard !words.isEmpty, !["claude code", "codex", "openai codex"].contains(words.lowercased()) else { return "New Chat" }
         return words.count > 40 ? words.prefix(40) + "\u{2026}" : words
     }
 

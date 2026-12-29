@@ -286,7 +286,7 @@ final class RemoteSession {
             "files": .array(model.files.map(value)),
             "unpushed": .list(unpushed) { .object(["id": .string($0.id), "short": .string($0.shortID), "subject": .string($0.subject), "author": .string($0.author), "date": .date($0.date)]) },
             "chats": .array(window.rightPane.chats.map { chat in
-                .object(["id": .string(id(chat)), "was": chat.predecessor.map { .string(tabID($0)) } ?? .null, "status": (statuses[ObjectIdentifier(chat)] ?? ChatStatus()).value, "title": .string(window.rightPane.title(chat)), "account": .string(chat.account?.name ?? ClaudeAccounts.defaultName), "usage": Self.usage(of: chat.account, in: window), "problem": chat.problem.map(JSONValue.string) ?? .null])
+                .object(["id": .string(id(chat)), "was": chat.predecessor.map { .string(tabID($0)) } ?? .null, "status": (statuses[ObjectIdentifier(chat)] ?? ChatStatus()).value, "title": .string(window.rightPane.title(chat)), "account": .string(chat.account?.name ?? ClaudeAccounts.defaultName), "tool": .string(chat.tool.rawValue), "usage": Self.usage(of: chat.account, in: window), "problem": chat.problem.map(JSONValue.string) ?? .null])
             }),
             "terminals": withTerminals ? .array(window.panel.terminals.map { terminal in
                 .object(["id": .string(id(terminal)), "title": .string(terminal.title ?? "Terminal"), "isBusy": .bool(terminal.hasRunningCommand),
@@ -311,7 +311,8 @@ final class RemoteSession {
 
     private func commands(_ message: JSONValue) async throws -> JSONValue {
         let window = try shown(), chat = try chat(message)
-        guard case .success(let launch) = await window.launcher(.new) else { return .array([]) }
+        // The list is Claude Code's; Codex shows its own in its terminal.
+        guard chat.tool == .claude, case .success(let launch) = await window.launcher(.new) else { return .array([]) }
         return .list(await Self.commands(launch.folder, launch.using(chat.account).configDirectory)) { .array([.string($0.name), .string($0.hint), .string($0.detail)]) }
     }
 
@@ -332,7 +333,7 @@ final class RemoteSession {
         }
         return .list(choices) { account in
             .object(["id": .string(account?.id ?? ProjectStore.defaultAccount), "name": .string(account?.name ?? ClaudeAccounts.defaultName),
-                     "login": .string(window.login(of: account)), "usage": Self.usage(of: account, in: window), "isCurrent": .bool(account?.id == chat.account?.id)])
+                     "login": .string(window.login(of: account)), "tool": .string((account?.tool ?? .claude).rawValue), "usage": Self.usage(of: account, in: window), "isCurrent": .bool(account?.id == chat.account?.id)])
         }
     }
 
@@ -449,7 +450,8 @@ final class RemoteSession {
     private func attach(_ chat: ClaudeTab, asTerminal: Bool) {
         show(chat)
         chat.startUnseen()
-        if asTerminal { followScreen(of: chat) } else { followConversation(of: chat) }
+        // Codex writes no conversation that could be read: its chat is its terminal.
+        if asTerminal || chat.tool == .codex { followScreen(of: chat) } else { followConversation(of: chat) }
     }
 
     /// Messages instead of the terminal: the conversation from its file, and a question from the screen.

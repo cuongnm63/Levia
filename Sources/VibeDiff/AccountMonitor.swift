@@ -38,6 +38,8 @@ final class AccountMonitor {
 
     /// Not again within `pause`, also after no answer.
     func readUsage(of account: ClaudeAccount?, pause: Duration = AccountMonitor.pause, with launcher: @escaping ClaudeLaunch.Launcher) async {
+        // Only Claude Code says how much of a plan is used.
+        guard account?.tool != .codex else { return }
         let id = Self.id(account)
         if let task = asking[id] { return await task.value }
         guard asked[id].map({ ContinuousClock.now - $0 >= pause }) ?? true else { return }

@@ -10,6 +10,7 @@ final class AccountPanel: NSPanel {
         var login = ""
         var isCurrent = false
         var name: String { account?.name ?? ClaudeAccounts.defaultName }
+        var tool: ChatTool { account?.tool ?? .claude }
     }
 
     private static let width: CGFloat = 250, padding: CGFloat = 6
@@ -131,7 +132,7 @@ final class AccountPanel: NSPanel {
     var wasClosedByCurrentEvent: Bool { closingEvent != nil && closingEvent == NSApp.currentEvent?.timestamp }
 }
 
-/// The letters of an account, its name, and who is logged in.
+/// The letters of an account, its name with the sign of what it runs, and who is logged in.
 final class AccountRow: QuietButton {
     var choice: AccountPanel.Choice { didSet { describe() } }
     var isMarked = false { didSet { needsDisplay = true } }
@@ -171,7 +172,7 @@ final class AccountRow: QuietButton {
 
     private func describe() {
         toolTip = choice.login.isEmpty ? nil : choice.login
-        setAccessibilityLabel([choice.name, choice.login].filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityLabel([choice.name, choice.tool.title, choice.login].filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilityValue(choice.isCurrent)
         needsDisplay = true
     }
@@ -194,13 +195,16 @@ final class AccountRow: QuietButton {
         badge.draw(in: NSRect(x: 8, y: ((bounds.height - size.height) / 2).rounded(), width: size.width, height: size.height),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         let x = 8 + size.width + 8, room = (onRename == nil ? bounds.maxX - 8 : renameButton.frame.minX - 4) - x
-        func draw(_ text: String, _ font: NSFont, _ color: NSColor, y: CGFloat) {
+        func draw(_ text: String, _ font: NSFont, _ color: NSColor, y: CGFloat, width: CGFloat) {
             let style = NSMutableParagraphStyle()
             style.lineBreakMode = .byTruncatingTail
-            (text as NSString).draw(in: NSRect(x: x, y: y, width: room, height: 18), withAttributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
+            (text as NSString).draw(in: NSRect(x: x, y: y, width: width, height: 18), withAttributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
         }
-        draw(choice.name, .systemFont(ofSize: 13, weight: .medium), .labelColor, y: choice.login.isEmpty ? 12 : 4)
-        draw(choice.login, .systemFont(ofSize: 12), .secondaryLabelColor, y: 20)
+        let nameFont = NSFont.systemFont(ofSize: 13, weight: .medium), mark = ToolMark.image(choice.tool), nameY: CGFloat = choice.login.isEmpty ? 12 : 4
+        let nameWidth = min(room - mark.size.width - 6, ceil((choice.name as NSString).size(withAttributes: [.font: nameFont]).width))
+        draw(choice.name, nameFont, .labelColor, y: nameY, width: nameWidth)
+        mark.draw(in: NSRect(x: x + nameWidth + 6, y: nameY + 2, width: mark.size.width, height: mark.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        draw(choice.login, .systemFont(ofSize: 12), .secondaryLabelColor, y: 20, width: room)
     }
 }
 

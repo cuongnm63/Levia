@@ -23,7 +23,8 @@ nonisolated struct ChatStatus: Equatable, Sendable {
 
 extension ClaudeTab {
     func status() async -> ChatStatus {
-        guard isRunning, let terminalView else { return ChatStatus() }
+        // What is read here are the hooks, the file and the screen of Claude Code: of Codex nothing is known.
+        guard tool == .claude, isRunning, let terminalView else { return ChatStatus() }
         let (status, next) = await Self.look(terminalView, record, (terminalView as? ProjectTerminalView)?.folder, glance)
         glance = next
         return status

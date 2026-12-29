@@ -111,6 +111,13 @@ final class HeaderButton: QuietButton {
     private let hasArrow: Bool
     /// Less important than the others.
     var isSoft = false
+    /// A small picture before the name, in place of the icon.
+    var mark: NSImage? {
+        didSet {
+            invalidateIntrinsicContentSize()
+            needsDisplay = true
+        }
+    }
     /// Before the name.
     var prefix = ""
     /// Behind it, for the next button.
@@ -184,7 +191,8 @@ final class HeaderButton: QuietButton {
     private var newsImage: NSImage? { Self.symbol("arrow.down", 12, Theme.news, weight: .bold) }
 
     private func image(_ color: NSColor) -> NSImage? {
-        switch icon {
+        if let mark { return mark }
+        return switch icon {
         case .none: nil
         case .symbol(let name): Self.symbol(name, textFont.pointSize, color)
         case .file(let path): FileIcons.image(of: path)

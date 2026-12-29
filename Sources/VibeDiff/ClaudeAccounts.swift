@@ -28,11 +28,12 @@ final class ClaudeAccounts {
         get {
             ((storage.read(Self.key) as? [[String: String]]) ?? []).compactMap { value in
                 guard let id = value["id"], let name = value["name"], let folder = value["folder"] else { return nil }
-                return ClaudeAccount(id: id, name: name, folder: folder)
+                // Those of earlier versions name no tool: they are Claude Code's.
+                return ClaudeAccount(id: id, name: name, folder: folder, tool: value["tool"].flatMap(ChatTool.init) ?? .claude)
             }
         }
         set {
-            storage.write(newValue.map { ["id": $0.id, "name": $0.name, "folder": $0.folder] }, Self.key)
+            storage.write(newValue.map { ["id": $0.id, "name": $0.name, "folder": $0.folder, "tool": $0.tool.rawValue] }, Self.key)
             NotificationCenter.default.post(name: Self.changed, object: storage)
         }
     }
@@ -49,8 +50,8 @@ final class ClaudeAccounts {
     }
 
     /// Where an account of this name would be kept: never in the folder of another one.
-    func folder(for name: String) -> String {
-        let first = ClaudeAccount.folder(named: name, home: home), taken = Set(all.map(\.folder))
+    func folder(for name: String, tool: ChatTool = .claude) -> String {
+        let first = ClaudeAccount.folder(named: name, home: home, tool: tool), taken = Set(all.map(\.folder))
         var folder = first, count = 2
         while taken.contains(folder) {
             folder = "\(first)-\(count)"
@@ -59,8 +60,8 @@ final class ClaudeAccounts {
         return folder
     }
 
-    func add(_ name: String) -> ClaudeAccount {
-        let account = ClaudeAccount(id: UUID().uuidString, name: name, folder: folder(for: name))
+    func add(_ name: String, tool: ChatTool = .claude) -> ClaudeAccount {
+        let account = ClaudeAccount(id: UUID().uuidString, name: name, folder: folder(for: name, tool: tool), tool: tool)
         all.append(account)
         removed.remove(account.folder)
         return account
@@ -72,7 +73,7 @@ final class ClaudeAccounts {
         set { storage.write(newValue.sorted(), Self.removedKey) }
     }
 
-    /// Takes over the config folders that Claude Code already uses in the terminal, such as `~/.claude-work`.
+    /// Takes over the config folders that Claude Code and Codex already use in the terminal, such as `~/.claude-work`.
     func find() {
         let manager = FileManager.default, known = Set(all.map(\.folder)).union(removed)
         for name in ((try? manager.contentsOfDirectory(atPath: home)) ?? []).sorted() where name.hasPrefix(".claude-") || name == ".claude" {
@@ -87,6 +88,20 @@ final class ClaudeAccounts {
             let title = name.dropFirst(".claude-".count).split { "-_".contains($0) }.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
             all.append(ClaudeAccount(id: UUID().uuidString, name: accepts(title) ? title : name, folder: folder))
         }
+        findCodex(known: known)
+    }
+
+    /// The folder that Codex uses by itself, and those named like it: `~/.codex` and `~/.codex-work`.
+    private func findCodex(known: Set<String>) {
+        let manager = FileManager.default, usual = ChatTool.codex.usualFolder
+        for name in ((try? manager.contentsOfDirectory(atPath: home)) ?? []).sorted() where name == usual || name.hasPrefix(usual + "-") {
+            let folder = home + "/" + name
+            // Codex keeps its settings there, and its login unless the keychain has it.
+            guard !known.contains(folder), ["config.toml", "auth.json"].contains(where: { manager.fileExists(atPath: folder + "/" + $0) }) else { continue }
+            let rest = name.dropFirst(usual.count + 1).split { "-_".contains($0) }.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+            let title = rest.isEmpty ? ChatTool.codex.title : ChatTool.codex.title + " " + rest
+            all.append(ClaudeAccount(id: UUID().uuidString, name: accepts(title) ? title : name, folder: folder, tool: .codex))
+        }
     }
 
     /// `~/.claude` named in `CLAUDE_CONFIG_DIR`. With it, the default account is only the same folder without its login.
@@ -97,12 +112,12 @@ final class ClaudeAccounts {
         if project.account == ProjectStore.defaultAccount, let main { project.account = main.id }
         guard project.account == nil else { return }
         let url = URL(fileURLWithPath: project.path, isDirectory: true)
-        guard let account = all.first(where: { $0.id != main?.id && TranscriptHistory.latest(configDirectory: URL(fileURLWithPath: $0.folder, isDirectory: true), cwd: url) != nil }) ?? main else { return }
+        guard let account = all.first(where: { $0.tool == .claude && $0.id != main?.id && TranscriptHistory.latest(configDirectory: URL(fileURLWithPath: $0.folder, isDirectory: true), cwd: url) != nil }) ?? main else { return }
         project.account = account.id
     }
 
     func rename(_ account: ClaudeAccount, to name: String) {
-        all = all.map { $0.id == account.id ? ClaudeAccount(id: $0.id, name: name, folder: $0.folder) : $0 }
+        all = all.map { $0.id == account.id ? ClaudeAccount(id: $0.id, name: name, folder: $0.folder, tool: $0.tool) : $0 }
     }
 
     /// Its folder, with the login and the conversations, stays.

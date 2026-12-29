@@ -3,7 +3,7 @@ import os
 import SwiftTerm
 import VibeDiffCore
 
-/// One chat: Claude Code in its own terminal window, run in the project with one account, which it keeps.
+/// One chat: Claude Code, or Codex, in its own terminal window, run in the project with one account, which it keeps.
 /// It starts when the tab is first shown in an open pane.
 final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     var account: ClaudeAccount? {
@@ -11,13 +11,17 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     }
     private(set) var session: ClaudeLaunch.Session
     private let launcher: ClaudeLaunch.Launcher
+    /// For an account of Codex; without one Codex counts as not found.
+    private let codexLauncher: ClaudeLaunch.Launcher?
+    /// What the account runs.
+    var tool: ChatTool { account?.tool ?? .claude }
     /// The chat whose place it took, which a page may still show.
     var predecessor: ObjectIdentifier?
     private(set) var terminalView: LocalProcessTerminalView?
     private let clipboardGuard = ClipboardGuard()
     private let host = NSView()
     private let bar = NSStackView()
-    private let barLabel = NSTextField(labelWithString: "")
+    private let barLabel = NSTextField(wrappingLabelWithString: "")
     /// The title, the run or the account changed.
     var onChange: (() -> Void)?
 
@@ -44,10 +48,11 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     /// What Claude Code calls the conversation, in the terminal's title.
     private(set) var conversationTitle = ""
 
-    init(account: ClaudeAccount?, session: ClaudeLaunch.Session = .new, launcher: @escaping ClaudeLaunch.Launcher) {
+    init(account: ClaudeAccount?, session: ClaudeLaunch.Session = .new, launcher: @escaping ClaudeLaunch.Launcher, codexLauncher: ClaudeLaunch.Launcher? = nil) {
         self.account = account
         self.session = session
         self.launcher = launcher
+        self.codexLauncher = codexLauncher
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -57,7 +62,10 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         let root = NSView()
         host.wantsLayer = true
 
-        barLabel.lineBreakMode = .byTruncatingTail
+        // What is wrong, and what to do then, has to be readable in a narrow pane.
+        barLabel.maximumNumberOfLines = 3
+        barLabel.cell?.truncatesLastVisibleLine = true
+        barLabel.isSelectable = false
         barLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         barLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let again = PillButton("Start Again", target: self, action: #selector(startAgain(_:)))
@@ -200,14 +208,15 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     }
 
     private func start() {
-        let session = session, account = account
-        Task { [weak self, launcher] in
-            let result = await launcher(session)
+        let session = session, account = account, tool = tool
+        Task { [weak self, launcher, codexLauncher] in
+            let result = tool == .claude ? await launcher(session) : await codexLauncher?(session) ?? .failure(.notFound)
             guard let self, !isShutDown, let terminalView else { return }
             switch result {
             case .success(let launch):
                 let launch = launch.using(account)
-                if session == .new, !isChosen, waiting.isEmpty {
+                // Only Claude Code keeps conversations where the app can list them; Codex has its own `/resume`.
+                if tool == .claude, session == .new, !isChosen, waiting.isEmpty {
                     let found = await TranscriptHistory.all(configDirectory: launch.configDirectory, cwd: launch.folder)
                     guard !isShutDown, self.terminalView === terminalView else { return }
                     guard self.account?.id == account?.id else { return start() }
@@ -227,11 +236,11 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
                 if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
                 terminalView.startProcess(executable: launch.executable.path, args: launch.arguments,
                                           environment: environment.map { "\($0.key)=\($0.value)" },
-                                          execName: "claude", currentDirectory: launch.folder.path)
+                                          execName: tool.command, currentDirectory: launch.folder.path)
                 isRunning = true
                 problem = nil
             case .failure:
-                fail("Claude Code was not found. Install it, or check that your shell\u{2019}s PATH includes it.")
+                fail("\(tool.title) was not found. Install it, or check that your shell\u{2019}s PATH includes it.")
             }
             onChange?()
         }
@@ -338,13 +347,14 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         guard !isShutDown, source === terminalView else { return }
-        fail(exitCode == 0 ? "Claude Code has ended." : exitCode.map { "Claude Code ended with code \($0)." } ?? "Claude Code was stopped by a signal.")
+        let name = tool.title
+        fail(exitCode == 0 ? "\(name) has ended." : exitCode.map { "\(name) ended with code \($0)." } ?? "\(name) was stopped by a signal.")
         onChange?()
     }
 
     func processFailedToStart(source: TerminalView, error: LocalProcessError) {
         guard !isShutDown, source === terminalView else { return }
-        fail("Claude Code could not start: \(TerminalViewController.reason(error))")
+        fail("\(tool.title) could not start: \(TerminalViewController.reason(error))")
         onChange?()
     }
 }

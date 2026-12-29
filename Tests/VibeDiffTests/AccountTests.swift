@@ -76,6 +76,23 @@ struct AccountTests {
         #expect(again.chat.account?.name == "Work" && other.chat.account == nil)
     }
 
+    @Test func theOtherToolIsChosenWithoutAQuestion() async throws {
+        let probe = try Probe(hidesPane: true)
+        defer { probe.fixture.tearDown() }
+        let controller = probe.controller!, first = controller.chat
+        let codex = controller.accounts.add("Codex", tool: .codex)
+        #expect(codex.folder == probe.fixture.folder.path + "/.codex-codex")
+        #expect(try probe.list().rows.map(\.choice.tool) == [.claude, .codex])
+        click(try probe.row("Codex"))
+        // Neither can go on with what the other said: nothing is asked, and the chat of Claude Code stays as it is.
+        #expect(controller.window?.attachedSheet == nil && controller.project.account == codex.id)
+        #expect(controller.rightPane.chats.count == 2 && controller.rightPane.chats[0] === first && first.tool == .claude && first.account == nil)
+        // The stand-in is one of Claude Code only: no real Codex is looked for.
+        #expect(await waitUntil { controller.chat.problem?.hasPrefix("Codex was not found.") == true })
+        #expect(controller.chat.tool == .codex && probe.button.name == "Codex" && probe.button.toolTip?.hasPrefix("The Codex account of the chat") == true)
+        #expect(controller.change(of: first, to: codex).handOver == nil)
+    }
+
     @Test func aChatThatHasNotStartedTakesTheAccount() throws {
         let probe = try Probe(hidesPane: true)
         defer { probe.fixture.tearDown() }

@@ -791,6 +791,8 @@ function showTabs() {
   showAccount(one)
   isChat = side === "chats"
   if ($("composer").hidden !== !one) { $("composer").hidden = !one; grow() }
+  // Codex has no messages that could be read: its chat is its terminal, also when the page learns late what the chat runs.
+  if (isChat && one?.tool === "codex" && !isRaw) showRaw(true)
   showMode()
   if (project) showDoing()
 }
@@ -803,6 +805,9 @@ function showMode() {
   $("screen").hidden = $("keys").hidden = isTalk
   $("screen").classList.toggle("fixed-size", isChat)
   $("raw").hidden = !(isChat && isRaw)
+  const isCodex = isChat && shownTab()?.tool === "codex"
+  $("raw").firstElementChild.textContent = isCodex ? "Codex in its terminal, as wide as on the Mac" : "Claude Code’s terminal, as wide as on the Mac"
+  $("to-talk").hidden = isCodex
   $("question").hidden = !isTalk || !asked
   $("stop").hidden = !isTalk || !isBusy
   $("panel").hidden = !isTalk || !panel
@@ -820,7 +825,7 @@ function select(id) {
   $("text").value = drafts.get(id) ?? ""
   grow()
   isChat = side === "chats"
-  isRaw = false
+  isRaw = isChat && tabs().find(one => one.id === id)?.tool === "codex"
   clearTalk()
   $("rows").replaceChildren()
   $("cursor").hidden = true
@@ -839,7 +844,7 @@ $("add").onclick = () => {
   const add = (action, values) => () => attempt(ask(action, values).then(id => { select(id); if (!isTouch.matches || action !== "newChat") $("text").focus() }))
   if (side === "terminals") return add("newTerminal")()
   const choices = [["New chat", add("newChat")], ["Continue last conversation", add("newChat", { continues: true })]]
-  if (tab && isChat && !past) choices.push(isRaw ? ["Show this chat as messages", () => showRaw(false)] : ["Show Claude Code’s terminal", () => showRaw(true)])
+  if (tab && isChat && !past && shownTab()?.tool !== "codex") choices.push(isRaw ? ["Show this chat as messages", () => showRaw(false)] : ["Show Claude Code’s terminal", () => showRaw(true)])
   choose(choices)
 }
 
@@ -898,7 +903,8 @@ function meter(limit) {
 
 function accountCard(chat, one, isLast) {
   const card = make(one.isCurrent ? "div" : "button", `account ${one.isCurrent ? "current" : ""}`), who = make("span", "who"), about = make("span")
-  about.append(make("strong", "", one.name), make("span", "", one.login || (isLast ? "Login not known" : "Asking who is logged in…")))
+  const login = one.login || (isLast ? "Login not known" : "Asking who is logged in…")
+  about.append(make("strong", "", one.name), make("span", "", one.tool === "codex" ? `Codex: ${login}` : login))
   who.append(make("i", "letter", [...one.name][0]?.toUpperCase()), about, make("em", "", one.isCurrent ? "In use" : "Switch"))
   card.append(who)
   if (one.usage.length) {
@@ -912,7 +918,7 @@ function accountCard(chat, one, isLast) {
 
 $("account").onclick = async () => {
   const chat = tab, number = ++sheetNumber
-  const show = (all, isLast) => showSheet("Claude accounts", isLast ? "For this chat" : "Asking how much is used…", "Done", ...all.toSorted((a, b) => b.isCurrent - a.isCurrent).map(one => accountCard(chat, one, isLast)))
+  const show = (all, isLast) => showSheet("Accounts", isLast ? "For this chat" : "Asking how much is used…", "Done", ...all.toSorted((a, b) => b.isCurrent - a.isCurrent).map(one => accountCard(chat, one, isLast)))
   try {
     show(await ask("accounts", { tab: chat }))
     for (const asks of ["login", "usage"]) {
@@ -1517,7 +1523,7 @@ $("composer").onsubmit = async event => {
         // Some commands leave nothing in the conversation.
         setTimeout(() => { if (!isBusy && sent.includes(one)) { sent = sent.filter(other => other !== one || other.outcome); showSent() } }, 8000)
       }
-    } else note(isRaw ? "Claude Code did not take the text. Is it asking something? Answer with the keys first." : "Claude Code did not take the text. Answer its question first, or look at its terminal with +.")
+    } else note(isRaw ? `${shownTab()?.tool === "codex" ? "Codex" : "Claude Code"} did not take the text. Is it asking something? Answer with the keys first.` : "Claude Code did not take the text. Answer its question first, or look at its terminal with +.")
   } catch (error) { note(error.message) }
   isSending = false
 }
