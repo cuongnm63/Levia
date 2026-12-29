@@ -381,6 +381,9 @@ struct ReviewTests {
         func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
         controller.window?.setContentSize(NSSize(width: 1500, height: 800))
         #expect(await waitUntil { controller.window?.contentView?.layoutSubtreeIfNeeded(); return review.facts.isColumn && frame(review.facts).minX > frame(review.titleField).maxX })
+        // The branches have the room below the title, and what can be done stands in the header.
+        #expect(texts(review.places).contains("coupon") && !texts(review.facts).contains("coupon"))
+        #expect(review.stateBar.arrangedSubviews.compactMap { ($0 as? NSButton)?.toolTip }.prefix(3) == ["Open on GitHub", "Copy Link", "Copy Branch Name"])
         // Without room for both, the facts are between the title and the description.
         controller.window?.setContentSize(NSSize(width: 1000, height: 800))
         #expect(await waitUntil {
