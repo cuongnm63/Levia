@@ -241,8 +241,11 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 
 /* What comes next */
 .actions { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--back); border-top: 1px solid var(--line); }
-.next { margin-left: auto; gap: 9px; }
-.next code { font: 400 12.5px var(--mono); opacity: 0.92; }
+.next { margin-left: auto; gap: 9px; min-width: 0; }
+.next span, .next code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* On a small phone the name of the file gives way first */
+.next code { font: 400 12.5px var(--mono); opacity: 0.92; flex-shrink: 999; }
+.next code:empty { display: none; }
 .next.swap code, .next.swap span { animation: swap 0.3s var(--ease); }
 
 /* The chat: here as on a phone, beside the code as a terminal */
@@ -360,7 +363,8 @@ html:has(.sheet[open]) { overflow: hidden; }
 .anim .file.seen .page > :nth-child(4) { transition-delay: 0.21s; }
 .anim .file.seen .page > :nth-child(5) { transition-delay: 0.28s; }
 .anim .file.seen .page > :nth-child(n + 6) { transition-delay: 0.35s; }
-.anim .file.seen .big::before { content: ""; position: absolute; inset: -10px -100vmax; z-index: -1; background: var(--addrow); opacity: 0; animation: wash 1.4s var(--ease) both; pointer-events: none; }
+/* Its sides are a shadow: a box that wide could be scrolled to on a phone */
+.anim .file.seen .big::before { content: ""; position: absolute; inset: -10px 0; z-index: -1; background: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); clip-path: inset(0 -100vmax); opacity: 0; animation: wash 1.4s var(--ease) both; pointer-events: none; }
 .anim .file:not(.seen) .stat i { transform: scaleX(0); }
 .anim .phones figure { transition: opacity 0.5s var(--ease), transform 0.7s var(--ease); }
 .anim .file:not(.seen) .phones figure { opacity: 0; transform: translateY(26px); }
@@ -378,7 +382,8 @@ html:has(.sheet[open]) { overflow: hidden; }
 .intro #diff:not(.in) .ln { opacity: 0; }
 
 @media (max-width: 999.98px) {
-  .app { display: flex; flex-direction: column; min-height: 100dvh; }
+  /* On the body it would go to the window, which a phone still moves sideways */
+  .app { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip; }
   .code { display: contents; }
   .bar { order: 0; }
   .ft { order: 1; }
@@ -388,6 +393,9 @@ html:has(.sheet[open]) { overflow: hidden; }
   .status { order: 6; }
   .actions { order: 7; }
   .term .more { display: none; }
+}
+@media (max-width: 374.98px) {
+  #askbtn .i { display: none; }
 }
 @media (max-width: 520px) {
   .ver, .gh { display: none; }
