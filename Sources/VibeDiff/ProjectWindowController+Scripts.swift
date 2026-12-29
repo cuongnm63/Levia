@@ -111,7 +111,7 @@ extension ProjectWindowController {
         guard store.asksToInstall else { return model.answeredInstall() }
         guard let window, window.isVisible, let root = model.root else { return }
         let commands = folders.map { folder in "\(PackageManager.used(in: folder, root: root).rawValue) install" + (folder.isEmpty ? "" : " in \(folder)") }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "Install the packages of \u{201C}\(branch)\u{201D}?"
         alert.informativeText = "A package.json or its lock file differs on this branch. VibeDiff will run:\n\n" + commands.joined(separator: "\n")
         let install = alert.addButton(withTitle: "Install")

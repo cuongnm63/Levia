@@ -8,9 +8,9 @@ final class GroupSheet: NSViewController, NSTextFieldDelegate {
     private(set) var checked: Set<String>
     let nameField = NSTextField()
     let list = TreeListView(label: "Projects of the group")
-    let addButton = NSButton(title: "Add Folder\u{2026}", target: nil, action: nil)
-    let confirmButton = NSButton(title: "", target: nil, action: nil)
-    private let cancelButton = NSButton(title: "Cancel", target: nil, action: nil)
+    let addButton: NSButton = FilledButton("Add Folder\u{2026}")
+    let confirmButton: NSButton = FilledButton("", isMain: true)
+    private let cancelButton: NSButton = FilledButton("Cancel")
     /// True when something was changed.
     var onDone: (Bool) -> Void = { _ in }
     var chooseFolders: (NSWindow, @escaping ([URL]) -> Void) -> Void = { window, done in
@@ -36,6 +36,9 @@ final class GroupSheet: NSViewController, NSTextFieldDelegate {
         guard let window, window.attachedSheet == nil else { return NSSound.beep() }
         let content = GroupSheet(group, checking: paths, in: recent), sheet = NSWindow(contentViewController: content)
         sheet.styleMask = [.titled, .resizable]
+        sheet.backgroundColor = Theme.background
+        // A button without the system's border does not become it by its key alone.
+        sheet.defaultButtonCell = content.confirmButton.cell as? NSButtonCell
         sheet.minSize = NSSize(width: 360, height: 280)
         sheet.setContentSize(NSSize(width: 460, height: 400))
         content.onDone = { [weak window, weak sheet] changed in
@@ -50,6 +53,7 @@ final class GroupSheet: NSViewController, NSTextFieldDelegate {
         let title = NSTextField(labelWithString: group.map { "Edit \u{201C}\($0)\u{201D}" } ?? "New Group")
         title.font = .systemFont(ofSize: 14, weight: .semibold)
         nameField.placeholderString = "Name, such as Work"
+        nameField.font = .systemFont(ofSize: 13)
         nameField.stringValue = group ?? ""
         nameField.delegate = self
         nameField.setAccessibilityLabel("Name of the group")
@@ -64,9 +68,9 @@ final class GroupSheet: NSViewController, NSTextFieldDelegate {
         list.onCheck = { [weak self] in self?.toggle($0) }
         list.onOpen = { [weak self] in self?.toggle($0.id) }
         list.onReturn = { [weak self] in self?.confirm(nil) }
-        let buttons = NSStackView(views: [addButton, NSView(), cancelButton, confirmButton]), line = NSBox(), root = NSView()
-        line.boxType = .separator
-        for child in [title, nameField, line, list, buttons] as [NSView] {
+        let buttons = NSStackView(views: [addButton, NSView(), cancelButton, confirmButton]), line = HairlineView(), root = NSView(), nameBox = FieldBox(nameField)
+        buttons.spacing = 10
+        for child in [title, nameBox, line, list, buttons] as [NSView] {
             child.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(child)
         }
@@ -74,10 +78,10 @@ final class GroupSheet: NSViewController, NSTextFieldDelegate {
             title.topAnchor.constraint(equalTo: root.topAnchor, constant: 16),
             title.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
             title.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
-            nameField.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 10),
-            nameField.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            nameField.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
-            line.topAnchor.constraint(equalTo: nameField.bottomAnchor, constant: 12),
+            nameBox.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 10),
+            nameBox.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            nameBox.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            line.topAnchor.constraint(equalTo: nameBox.bottomAnchor, constant: 12), line.heightAnchor.constraint(equalToConstant: 1),
             line.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             list.topAnchor.constraint(equalTo: line.bottomAnchor, constant: 4),

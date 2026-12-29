@@ -12,7 +12,7 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
     var onConnect: () -> Void = {}
     var onDone: () -> Void = {}
 
-    let linearSwitch = NSSwitch()
+    let linearSwitch = ToggleSwitch()
     let projectsField = SelectField("square.stack.3d.up", label: "Projects of Linear")
     let commandField = NSTextField()
     let connectButton = PillButton("Connect Linear\u{2026}")
@@ -42,7 +42,6 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
 
         let title = NSTextField(labelWithString: "Show Linear")
         title.font = .systemFont(ofSize: 13, weight: .medium)
-        linearSwitch.controlSize = .small
         linearSwitch.setAccessibilityLabel("Show Linear")
         for (button, action) in [(linearSwitch, #selector(switched(_:))), (connectButton, #selector(connect(_:))), (doneButton, #selector(done(_:)))] as [(NSControl, Selector)] {
             button.target = self
@@ -58,11 +57,9 @@ final class ProjectSettingsSheet: NSViewController, NSTextFieldDelegate {
         commandField.placeholderString = "No command"
         commandField.stringValue = linear.command ?? ""
         commandField.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-        commandField.bezelStyle = .roundedBezel
-        commandField.controlSize = .large
         commandField.setAccessibilityLabel("Command for Send to Claude")
         commandField.delegate = self
-        commandBox = Self.column([Self.label("Send to Claude begins with"), commandField, Self.note("A skill or command of Claude Code. It gets the number and the title of the issue. Without one, Claude gets the description too.")], spacing: 5)
+        commandBox = Self.column([Self.label("Send to Claude begins with"), FieldBox(commandField), Self.note("A skill or command of Claude Code. It gets the number and the title of the issue. Without one, Claude gets the description too.")], spacing: 5)
         let connectRow = NSStackView(views: [connectButton, NSView()])
         connectBox = Self.column([Self.note("Linear is not connected yet. One API key is enough for all projects."), connectRow], spacing: 8)
 

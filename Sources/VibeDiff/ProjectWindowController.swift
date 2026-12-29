@@ -298,7 +298,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     var accountPanel: AccountPanel?
     /// Those of the branch dropdown that were opened or closed by hand.
     var openBranchFolders: [String: Bool] = [:]
-    var installQuestion: NSAlert?
+    var installQuestion: Question?
     /// Those that are not done.
     var installs: Set<ScriptID> = []
     /// What the panel was like before them.
@@ -773,7 +773,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard panel.hasRunningCommand || runner.isRunning else { return true }
         guard sender.attachedSheet == nil else { return false }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "Close this window?"
         alert.informativeText = panel.hasRunningCommand ? "A command is still running in the terminal. Closing the window stops it."
             : "A script is still running. Closing the window stops it."

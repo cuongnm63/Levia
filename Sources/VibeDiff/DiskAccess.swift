@@ -12,7 +12,7 @@ enum DiskAccess {
     private static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
 
     static func ask() {
-        let alert = NSAlert(), isGranted = isGranted
+        let alert = Question(), isGranted = isGranted
         alert.messageText = isGranted ? "VibeDiff has Full Disk Access" : "Open projects without being asked"
         alert.informativeText = isGranted
             ? "macOS does not ask about folders. You can take it back in System Settings."

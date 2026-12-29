@@ -19,6 +19,7 @@ final class ChatStartView: NSView {
             return .init(id: one.id, title: one.title, detail: one.branch.isEmpty ? when : "\(when), \(one.branch)", toolTip: one.title, symbol: "bubble.left")
         }
         list.emptyText = "No conversation has these words."
+        list.marksOnlyPointed = true
         list.onChoose = { row in choose(row.id == Self.newChat ? nil : row.id) }
         for label in [heading, hint] {
             label.lineBreakMode = .byTruncatingTail

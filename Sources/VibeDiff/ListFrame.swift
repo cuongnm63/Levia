@@ -20,7 +20,7 @@ final class ListFrame: NSView {
     private let content = NSStackView()
     /// Above the list, while an older one can still be shown.
     let noteLabel = NSTextField(wrappingLabelWithString: "")
-    let actionButton = NSButton(title: "", target: nil, action: nil)
+    let actionButton: NSButton = FilledButton("", isMain: true)
 
     init(_ title: String) {
         titleLabel = NSTextField(labelWithString: title)
@@ -33,7 +33,6 @@ final class ListFrame: NSView {
         noteLabel.maximumNumberOfLines = 4
         noteLabel.lineBreakMode = .byTruncatingTail
         noteLabel.cell?.truncatesLastVisibleLine = true
-        actionButton.bezelStyle = .push
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("row"))
         column.resizingMask = .autoresizingMask

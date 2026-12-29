@@ -284,7 +284,7 @@ final class TutorialBubble: NSPanel {
     static let usualHint = "Click the keys to change them."
     private let heading = NSTextField(labelWithString: ""), text = NSTextField(wrappingLabelWithString: ""), hint = NSTextField(wrappingLabelWithString: ""), count = NSTextField(labelWithString: "")
     private let keys = NSStackView(), all = NSStackView()
-    let skipButton = NSButton(title: "Skip", target: nil, action: nil), backButton = NSButton(title: "Back", target: nil, action: nil), nextButton = NSButton(title: "Next", target: nil, action: nil)
+    let skipButton = PillButton("Skip"), backButton = PillButton("Back"), nextButton = PillButton("Next")
     var onNext: () -> Void = {}, onBack: () -> Void = {}, onSkip: () -> Void = {}
 
     init() {
@@ -308,8 +308,8 @@ final class TutorialBubble: NSPanel {
         for (button, action) in [(skipButton, #selector(skip(_:))), (backButton, #selector(back(_:))), (nextButton, #selector(next(_:)))] {
             button.target = self
             button.action = action
-            button.bezelStyle = .push
         }
+        nextButton.fill = Theme.fill
         nextButton.keyEquivalent = "\r"
         keys.orientation = .vertical
         keys.alignment = .leading

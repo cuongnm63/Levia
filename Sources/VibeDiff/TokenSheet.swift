@@ -22,22 +22,21 @@ extension ProjectWindowController {
     /// `page`: where the user makes it.
     func askForSecret(_ title: String, _ text: String, name: String, link linkTitle: String, page: URL, button: String, then work: @escaping (ProjectWindowController, String) -> Void) {
         guard let window, window.attachedSheet == nil else { return NSSound.beep() }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = title
         alert.informativeText = text
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 32, width: 300, height: 24))
+        let field = NSSecureTextField()
+        field.font = .systemFont(ofSize: 13)
         field.placeholderString = name
         field.setAccessibilityLabel(name)
-        let link = NSButton(title: linkTitle, target: nil, action: nil)
-        link.isBordered = false
-        link.contentTintColor = .linkColor
-        link.sizeToFit()
+        let box = FieldBox(field)
+        box.frame = NSRect(x: 0, y: 34, width: 420, height: 32)
         let opener = MenuAction("") { NSWorkspace.shared.open(page) }
-        link.target = opener
-        link.action = #selector(MenuAction.choose(_:))
-        link.setFrameOrigin(.zero)
-        let content = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 56))
-        content.addSubview(field)
+        let link = PillButton(linkTitle, target: opener, action: #selector(MenuAction.choose(_:)))
+        link.linkSymbol = "arrow.up.right"
+        link.frame = NSRect(origin: NSPoint(x: -10, y: 0), size: link.intrinsicContentSize)
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 66))
+        content.addSubview(box)
         content.addSubview(link)
         alert.accessoryView = content
         alert.addButton(withTitle: button)

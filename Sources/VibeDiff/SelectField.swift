@@ -83,6 +83,74 @@ final class SelectField: QuietButton {
 }
 
 /// A word that is switched on and off, with others beside it.
+/// A few choices beside each other, of which one is chosen.
+final class ChoiceControl: NSControl {
+    private static let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+    private let labels: [String]
+    private let widths: [CGFloat]
+    var selectedSegment = 0 {
+        didSet {
+            needsDisplay = true
+            setAccessibilityValue(labels[selectedSegment])
+        }
+    }
+    private var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
+
+    init(labels: [String], label: String) {
+        self.labels = labels
+        widths = labels.map { ceil(($0 as NSString).size(withAttributes: [.font: Self.font]).width) + 24 }
+        super.init(frame: .zero)
+        setAccessibilityRole(.radioGroup)
+        setAccessibilityLabel(label)
+        setAccessibilityValue(labels[0])
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var isFlipped: Bool { true }
+    override var intrinsicContentSize: NSSize { NSSize(width: widths.reduce(0, +) + 4, height: 28) }
+
+    private func rect(_ index: Int) -> NSRect { NSRect(x: 2 + widths[..<index].reduce(0, +), y: 2, width: widths[index], height: bounds.height - 4) }
+    private func index(at event: NSEvent) -> Int? {
+        let point = convert(event.locationInWindow, from: nil)
+        return labels.indices.first { rect($0).contains(point) }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
+        Theme.field.setFill()
+        shape.fill()
+        Theme.separator.setStroke()
+        shape.stroke()
+        for (index, label) in labels.enumerated() {
+            let rect = rect(index), isChosen = index == selectedSegment
+            if isChosen || index == hovered {
+                (isChosen ? Theme.badge : Theme.fieldHovered).setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
+            }
+            let text = NSAttributedString(string: label, attributes: [.font: Self.font, .foregroundColor: isChosen ? NSColor.labelColor : Theme.soft]), size = text.size()
+            text.draw(at: NSPoint(x: (rect.midX - size.width / 2).rounded(), y: (rect.midY - size.height / 2).rounded()))
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        PointerArea.add(to: self, [.mouseEnteredAndExited, .mouseMoved, .activeInActiveApp])
+    }
+
+    override func mouseMoved(with event: NSEvent) { hovered = index(at: event) }
+    override func mouseEntered(with event: NSEvent) { hovered = index(at: event) }
+    override func mouseExited(with event: NSEvent) { hovered = nil }
+
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled, let index = index(at: event), index != selectedSegment else { return }
+        selectedSegment = index
+        sendAction(action, to: target)
+    }
+}
+
 final class OptionChip: QuietButton {
     private static let font = NSFont.systemFont(ofSize: 13)
 

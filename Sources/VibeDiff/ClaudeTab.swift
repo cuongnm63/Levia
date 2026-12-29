@@ -60,7 +60,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
         barLabel.lineBreakMode = .byTruncatingTail
         barLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         barLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let again = NSButton(title: "Start Again", target: self, action: #selector(startAgain(_:)))
+        let again = PillButton("Start Again", target: self, action: #selector(startAgain(_:)))
         bar.orientation = .horizontal
         bar.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
         bar.addArrangedSubview(barLabel)

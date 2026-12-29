@@ -108,6 +108,7 @@ extension ProjectWindowController {
         popover.animates = false
         popover.contentViewController = content
         popover.show(relativeTo: area, of: view ?? code.codeView, preferredEdge: .maxY)
+        popover.becomeFlat()
         linkHint = popover
     }
 }

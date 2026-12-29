@@ -40,7 +40,7 @@ enum MainMenu {
 
     private static func appMenu() -> NSMenu {
         let menu = NSMenu(title: "VibeDiff")
-        menu.addItem(item("About VibeDiff", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+        menu.addItem(item("About VibeDiff", #selector(AppDelegate.showAbout(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Keyboard Shortcuts\u{2026}", #selector(AppDelegate.showShortcuts(_:)), ","))
         menu.addItem(item("Project Settings\u{2026}", #selector(ProjectWindowController.showProjectSettings(_:))))

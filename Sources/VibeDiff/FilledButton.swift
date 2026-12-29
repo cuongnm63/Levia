@@ -115,6 +115,125 @@ final class CheckBox: NSButton {
     }
 }
 
+/// A switch in the color of the app.
+final class ToggleSwitch: NSButton {
+    private static let size = NSSize(width: 38, height: 22)
+
+    init() {
+        super.init(frame: .zero)
+        setButtonType(.toggle)
+        title = ""
+        isBordered = false
+        refusesFirstResponder = true
+        setAccessibilityRole(.checkBox)
+        setAccessibilitySubrole(.switch)
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    private static let slideTime = 0.15
+    /// When the knob set off for the other side, while it is on its way.
+    private var slideStart: TimeInterval?
+
+    override var state: NSControl.StateValue {
+        didSet {
+            if state != oldValue, window != nil { slideStart = ProcessInfo.processInfo.systemUptime }
+            needsDisplay = true
+        }
+    }
+
+    /// Where the knob is now, from 0 at the left to 1. By the clock, so that it arrives also where nothing was drawn in between.
+    var knob: CGFloat {
+        let place: CGFloat = state == .on ? 1 : 0
+        guard let slideStart else { return place }
+        let part = (ProcessInfo.processInfo.systemUptime - slideStart) / Self.slideTime
+        guard part < 1 else {
+            self.slideStart = nil
+            return place
+        }
+        let eased = CGFloat(part * part * (3 - 2 * part))
+        return place == 1 ? eased : 1 - eased
+    }
+    override var isEnabled: Bool { didSet { needsDisplay = true } }
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
+    override var intrinsicContentSize: NSSize { Self.size }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let size = Self.size, track = NSRect(x: 0, y: ((bounds.height - size.height) / 2).rounded(), width: size.width, height: size.height), isOn = state == .on
+        (isOn ? (isHighlighted ? Theme.fillHovered : Theme.fill) : Theme.badge).withAlphaComponent(isEnabled ? 1 : 0.5).setFill()
+        NSBezierPath(roundedRect: track, xRadius: size.height / 2, yRadius: size.height / 2).fill()
+        NSColor.white.withAlphaComponent(isEnabled ? 1 : 0.7).setFill()
+        NSBezierPath(ovalIn: NSRect(x: track.minX + 2 + knob * (size.width - 22), y: track.minY + 2, width: 18, height: 18)).fill()
+        if slideStart != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) { [weak self] in self?.needsDisplay = true } }
+    }
+}
+
+/// A text field, or a text of several lines, in a flat box with a thin edge.
+final class FieldBox: NSView {
+    /// What is typed in: the field, or the text of several lines.
+    private let typed: NSView
+    private var focusWatch: NSKeyValueObservation?
+    private var hasFocus = false { didSet { if hasFocus != oldValue { needsDisplay = true } } }
+
+    init(_ field: NSTextField, height: CGFloat = 32) {
+        typed = field
+        super.init(frame: .zero)
+        wantsLayer = true
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(field)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: height), field.centerYAnchor.constraint(equalTo: centerYAnchor),
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10), field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+        ])
+    }
+
+    /// Around a text of several lines.
+    init(_ scroll: NSScrollView, text: NSTextView) {
+        typed = text
+        super.init(frame: .zero)
+        wantsLayer = true
+        text.drawsBackground = false
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scroll)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: topAnchor, constant: 7), scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -7),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 5), scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -5),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.cornerRadius = 8
+        layer?.backgroundColor = Theme.field.cgColor
+        layer?.borderWidth = 1
+        layer?.borderColor = (hasFocus ? Theme.fill : Theme.separator).cgColor
+    }
+
+    private var isTypedIn: Bool { (typed as? NSTextField).map { $0.currentEditor() != nil } ?? (window?.firstResponder === typed) }
+
+    /// The edge says which field is typed in: there is no focus ring.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        focusWatch = window?.observe(\.firstResponder, options: [.initial]) { [weak self] _, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.hasFocus = self?.isTypedIn == true } }
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(typed) }
+}
+
 extension LineCount {
     /// "+5 −7"; what is zero is left out.
     func text(size: CGFloat = 12.5) -> NSAttributedString {

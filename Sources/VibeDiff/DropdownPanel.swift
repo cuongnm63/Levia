@@ -156,10 +156,10 @@ final class DropdownPanel: NSPanel {
         ])
     }
 
-    private func separator() -> NSBox {
-        let line = NSBox()
-        line.boxType = .separator
+    private func separator() -> NSView {
+        let line = HairlineView()
         line.translatesAutoresizingMaskIntoConstraints = false
+        line.heightAnchor.constraint(equalToConstant: 1).isActive = true
         return line
     }
 

@@ -100,7 +100,7 @@ extension ProjectWindowController {
         // The chat has it already; only the next ones change.
         let change = chat.account?.id == account?.id ? AccountChange(title: "Switch to \u{201C}\(account?.name ?? ClaudeAccounts.defaultName)\u{201D}?", text: "New chats of this project use it from now on.", handOver: nil) : change(of: chat, to: account)
         guard let handOver = change.handOver else { return ask(change.title, change.text, button: "Switch") { $0.use(account, for: chat) } }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = change.title
         alert.informativeText = "\(change.text)\n\nContinue Conversation: \(handOver)\n\nNew Chat: this one stays open with its account."
         for title in ["Continue Conversation", "New Chat", "Cancel"] { alert.addButton(withTitle: title) }

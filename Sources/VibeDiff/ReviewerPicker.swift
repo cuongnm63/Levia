@@ -5,7 +5,7 @@ import VibeDiffCore
 final class ReviewerPicker: NSViewController {
     let field = QueryField(placeholder: "Find a person")
     let list = TreeListView(label: "People")
-    let sendButton = NSButton(title: "", target: nil, action: nil)
+    let sendButton = PillButton("")
     private let messageLabel = NSTextField(wrappingLabelWithString: "Loading\u{2026}")
     private let load: () async throws -> [ReviewerCandidate]
     private let send: ([ReviewerCandidate]) async throws -> Void
@@ -41,25 +41,26 @@ final class ReviewerPicker: NSViewController {
         messageLabel.textColor = .secondaryLabelColor
         sendButton.target = self
         sendButton.action = #selector(sendPressed(_:))
-        let root = NSView()
-        for child in [field, list, messageLabel, sendButton] as [NSView] {
+        sendButton.fill = Theme.fill
+        let root = NSView(), search = QueryBox(field)
+        for child in [search, list, messageLabel, sendButton] as [NSView] {
             child.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(child)
         }
         NSLayoutConstraint.activate([
             root.widthAnchor.constraint(equalToConstant: 320),
             root.heightAnchor.constraint(equalToConstant: 340),
-            field.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
-            field.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
-            field.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
-            list.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
+            search.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
+            search.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
+            search.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+            list.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 8),
             list.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             list.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             list.bottomAnchor.constraint(equalTo: messageLabel.topAnchor, constant: -6),
-            messageLabel.leadingAnchor.constraint(equalTo: field.leadingAnchor),
-            messageLabel.trailingAnchor.constraint(equalTo: field.trailingAnchor),
+            messageLabel.leadingAnchor.constraint(equalTo: search.leadingAnchor),
+            messageLabel.trailingAnchor.constraint(equalTo: search.trailingAnchor),
             messageLabel.bottomAnchor.constraint(equalTo: sendButton.topAnchor, constant: -6),
-            sendButton.trailingAnchor.constraint(equalTo: field.trailingAnchor),
+            sendButton.trailingAnchor.constraint(equalTo: search.trailingAnchor),
             sendButton.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
         ])
         view = root

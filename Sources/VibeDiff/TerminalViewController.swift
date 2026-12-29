@@ -96,7 +96,7 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
         barLabel.lineBreakMode = .byTruncatingTail
         barLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         barLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let button = NSButton(title: "Reopen Terminal", target: self, action: #selector(reopen(_:)))
+        let button = PillButton("Reopen Terminal", target: self, action: #selector(reopen(_:)))
         bar.orientation = .horizontal
         bar.distribution = .fill
         bar.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)

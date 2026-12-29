@@ -209,6 +209,7 @@ extension ProjectWindowController {
         }
         (threadPopover, openSpot) = (popover, draft)
         popover.show(relativeTo: area, of: view, preferredEdge: .maxY)
+        popover.becomeFlat()
     }
 
     // MARK: Answering

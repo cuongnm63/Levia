@@ -3,7 +3,7 @@ import AppKit
 /// Shown when no project is open: the recent projects, and a way to open another folder.
 final class WelcomeWindowController: NSWindowController, NSWindowDelegate {
     let list = FilterListView(twoLines: true, label: "Recent projects")
-    let openButton = NSButton(title: "Open Folder\u{2026}", target: nil, action: nil), groupButton = NSButton(title: "New Group\u{2026}", target: nil, action: nil)
+    let openButton = PillButton("Open Folder\u{2026}"), groupButton = PillButton("New Group\u{2026}")
     private var readAgain: () -> Void = {}
     var onOpen: ([URL]) -> Void = { _ in }
     var onOpenFolder: () -> Void = {}
@@ -21,6 +21,7 @@ final class WelcomeWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         window.contentView = layOut()
+        window.becomeFlat()
         window.setContentSize(NSSize(width: 560, height: 480))
         window.center()
     }
@@ -45,13 +46,8 @@ final class WelcomeWindowController: NSWindowController, NSWindowDelegate {
         groupButton.target = self
         groupButton.action = #selector(newGroup(_:))
         groupButton.toolTip = "Put projects together. Right-click a group or a project to change it."
-        for button in [openButton, groupButton] {
-            button.bezelStyle = .rounded
-            // The list keeps the keyboard.
-            button.refusesFirstResponder = true
-        }
-        let line = NSBox()
-        line.boxType = .separator
+        openButton.fill = Theme.fill
+        let line = HairlineView()
         for view in [heading, hint, openButton, groupButton, line, list] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
@@ -66,7 +62,7 @@ final class WelcomeWindowController: NSWindowController, NSWindowDelegate {
             groupButton.centerYAnchor.constraint(equalTo: openButton.centerYAnchor),
             openButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             openButton.centerYAnchor.constraint(equalTo: heading.bottomAnchor),
-            line.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 12),
+            line.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 12), line.heightAnchor.constraint(equalToConstant: 1),
             line.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             list.topAnchor.constraint(equalTo: line.bottomAnchor, constant: 4),

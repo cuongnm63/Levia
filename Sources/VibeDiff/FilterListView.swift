@@ -390,8 +390,9 @@ final class FilterListCell: NSTableCellView {
         trailing.textColor = .secondaryLabelColor
         news.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         news.textColor = Theme.news
-        removeButton.controlSize = .small
-        removeButton.bezelStyle = .rounded
+        removeButton.isBordered = false
+        removeButton.font = .systemFont(ofSize: 12, weight: .medium)
+        removeButton.contentTintColor = Theme.accent
         removeButton.target = self
         removeButton.action = #selector(removeClicked(_:))
         removeButton.refusesFirstResponder = true

@@ -109,7 +109,7 @@ extension NSViewController {
     func askToClose(_ title: String, _ text: String, then close: @escaping () -> Void) {
         guard let window = view.window else { return close() }
         guard window.attachedSheet == nil else { return }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "Close \u{201C}\(title)\u{201D}?"
         alert.informativeText = text
         alert.addButton(withTitle: "Close")

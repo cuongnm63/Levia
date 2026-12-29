@@ -35,10 +35,9 @@ final class ActionPanel: NSPanel {
         content.addSubview(stack)
         for item in items {
             if item.isSeparatorItem {
-                let line = NSBox()
-                line.boxType = .separator
+                let line = HairlineView()
                 stack.addArrangedSubview(line)
-                line.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+                NSLayoutConstraint.activate([line.widthAnchor.constraint(equalTo: stack.widthAnchor), line.heightAnchor.constraint(equalToConstant: 1)])
                 continue
             }
             let button = ActionRow(item.title)

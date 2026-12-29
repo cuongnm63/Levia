@@ -135,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func sayNoticesAreOff() {
         guard let window = frontController?.window ?? welcome?.window, window.attachedSheet == nil else { return }
         notices.hasTold = true
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "Notifications are off for VibeDiff"
         alert.informativeText = "macOS does not let VibeDiff say when Claude asks or is done. Allow it in System Settings, under Notifications."
         alert.addButton(withTitle: "Open System Settings")
@@ -180,6 +180,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return controllers.values.min { a, b in (a.window.flatMap(windows.firstIndex) ?? .max) < (b.window.flatMap(windows.firstIndex) ?? .max) }
     }
 
+    private var about: AboutWindowController?
+
+    @objc func showAbout(_ sender: Any?) {
+        let about = about ?? AboutWindowController()
+        self.about = about
+        about.showWindow(nil)
+        about.window?.makeKeyAndOrderFront(nil)
+    }
+
     @objc func showShortcuts(_ sender: Any?) {
         let shortcuts = shortcuts ?? ShortcutsWindowController()
         self.shortcuts = shortcuts
@@ -204,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Logging out or restarting the Mac waits for no question that is only about habit.
         let isSystem = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
         guard busy > 0 || !quitsWithoutAsking && !isSystem else { return .terminateNow }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "Quit VibeDiff?"
         alert.informativeText = busy > 0
             ? "Claude, a command or a script is still working in \(busy) \(busy == 1 ? "window" : "windows"). Quitting stops it."

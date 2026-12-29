@@ -5,18 +5,19 @@ import VibeDiffCore
 /// Remote access: the way to this Mac, and the phones that are paired.
 final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
     private let hub: RemoteHub
-    private let onSwitch = NSSwitch()
+    private let onSwitch = ToggleSwitch()
     private let status = NSTextField(wrappingLabelWithString: "")
-    private let addButton = NSButton(title: "Add Phone\u{2026}", target: nil, action: nil)
-    private let pinBox = NSButton(checkboxWithTitle: "Ask for a 6-digit PIN on the phone", target: nil, action: nil)
-    private let way = NSPopUpButton()
-    private let downloadButton = NSButton(title: "Get Tailscale", target: nil, action: nil), httpsButton = NSButton(title: "Open DNS Page", target: nil, action: nil)
+    private let addButton = PillButton("Add Phone\u{2026}")
+    private let pinBox = CheckBox("Ask for a 6-digit PIN on the phone")
+    private static let ways = ["Tailscale", "Cloudflare Tunnel", "A server of your own"]
+    private let way = SelectField("point.3.connected.trianglepath.dotted", label: "Connect through")
+    private let downloadButton = PillButton("Get Tailscale"), httpsButton = PillButton("Open DNS Page")
     private var tailscaleRows: [NSGridRow] = [], domainRow: NSGridRow?, tunnelRows: [NSGridRow] = [], serverRows: [NSGridRow] = []
-    private let tokenButton = NSButton(title: "Set Token\u{2026}", target: nil, action: nil), tunnelPageButton = NSButton(title: "Open Cloudflare", target: nil, action: nil)
+    private let tokenButton = PillButton("Set Token\u{2026}"), tunnelPageButton = PillButton("Open Cloudflare")
     private let domain = NSTextField(), server = NSTextField()
-    private let setUpButton = NSButton(title: "Copy Setup Command", target: nil, action: nil)
-    private let terminalsBox = NSButton(checkboxWithTitle: "Allow terminals", target: nil, action: nil)
-    private let awakeBox = NSButton(checkboxWithTitle: "Keep this Mac awake while remote access is on", target: nil, action: nil)
+    private let setUpButton = PillButton("Copy Setup Command")
+    private let terminalsBox = CheckBox("Allow terminals")
+    private let awakeBox = CheckBox("Keep this Mac awake while remote access is on")
     private let devices = NSStackView()
     private var isSwitching = false
 
@@ -28,14 +29,12 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         window.hidesOnDeactivate = false
         super.init(window: window)
 
-        for (button, action) in [(addButton, #selector(addPhone(_:))), (downloadButton, #selector(getTailscale(_:))), (httpsButton, #selector(openDNSPage(_:))), (pinBox, #selector(pinClicked(_:))), (setUpButton, #selector(copySetUp(_:))), (tokenButton, #selector(setToken(_:))), (tunnelPageButton, #selector(openTunnelPage(_:))), (terminalsBox, #selector(terminalsClicked(_:))), (awakeBox, #selector(awakeClicked(_:)))] {
+        for (button, action) in [(addButton, #selector(addPhone(_:))), (downloadButton, #selector(getTailscale(_:))), (httpsButton, #selector(openDNSPage(_:))), (pinBox, #selector(pinClicked(_:))), (setUpButton, #selector(copySetUp(_:))), (tokenButton, #selector(setToken(_:))), (tunnelPageButton, #selector(openTunnelPage(_:))), (terminalsBox, #selector(terminalsClicked(_:))), (awakeBox, #selector(awakeClicked(_:)))] as [(NSButton, Selector)] {
             button.target = self
             button.action = action
         }
-        way.addItems(withTitles: ["Tailscale", "Cloudflare Tunnel", "A server of your own"])
-        way.target = self
-        way.action = #selector(wayChosen(_:))
-        way.setAccessibilityLabel("Connect through")
+        way.onOpen = { [weak self] _ in self?.chooseWay() }
+        way.widthAnchor.constraint(equalToConstant: 300).isActive = true
         onSwitch.target = self
         onSwitch.action = #selector(switched(_:))
         onSwitch.setAccessibilityLabel("Remote access")
@@ -43,9 +42,12 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         server.placeholderString = "203.0.113.7 or server.example.com:22"
         domain.setAccessibilityLabel("Address")
         server.setAccessibilityLabel("Server")
-        for field in [domain, server] {
+        let boxes = [domain, server].map { field in
             field.delegate = self
-            field.widthAnchor.constraint(equalToConstant: 300).isActive = true
+            field.font = .systemFont(ofSize: 13)
+            let box = FieldBox(field)
+            box.widthAnchor.constraint(equalToConstant: 300).isActive = true
+            return box
         }
         devices.orientation = .vertical
         devices.alignment = .leading
@@ -63,12 +65,12 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             [NSGridCell.emptyContentView, downloadButton],
             [NSGridCell.emptyContentView, note("Once, on Tailscale\u{2019}s DNS page, turn on MagicDNS and HTTPS Certificates. The name of this Mac is then in a public list of certificates; you can change it in Tailscale first.")],
             [NSGridCell.emptyContentView, httpsButton],
-            [label("Address:"), domain],
+            [label("Address:"), boxes[0]],
             [label("Tunnel:"), NSStackView(views: [tokenButton, tunnelPageButton])],
             [NSGridCell.emptyContentView, note("At Cloudflare, make a tunnel and copy its token; its install command is not needed. Then add a route to it: a published application with the address above and the service \(RemoteTunnel.pageAddress).")],
             [NSGridCell.emptyContentView, note("cloudflared has to be on this Mac: brew install cloudflared. Nothing is opened in your router. Cloudflare passes everything on and could read it.")],
             [NSGridCell.emptyContentView, note("A name that you own and that points to your server.")],
-            [label("Server:"), server],
+            [label("Server:"), boxes[1]],
             [NSGridCell.emptyContentView, setUpButton],
             [NSGridCell.emptyContentView, note("Paste it once on the server, as root. It lets this Mac listen on port 443 there and nothing else. The server needs Linux with systemd.")],
             [label("Options:"), terminalsBox],
@@ -83,10 +85,13 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         domainRow = grid.row(at: 5)
         tunnelRows = (6...8).map(grid.row(at:))
         serverRows = (9...12).map(grid.row(at:))
-        grid.rowSpacing = 8
-        grid.columnSpacing = 10
+        grid.rowSpacing = 10
+        grid.columnSpacing = 12
         grid.column(at: 0).xPlacement = .trailing
-        grid.rowAlignment = .firstBaseline
+        // The buttons and boxes draw themselves and have no baseline.
+        grid.rowAlignment = .none
+        grid.yPlacement = .center
+        grid.row(at: grid.numberOfRows - 2).yPlacement = .top
         let content = NSStackView(views: [top, status, grid])
         content.orientation = .vertical
         content.alignment = .leading
@@ -94,6 +99,8 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         content.edgeInsets = NSEdgeInsets(top: 18, left: 20, bottom: 20, right: 20)
         window.contentView = content
         content.widthAnchor.constraint(equalToConstant: 520).isActive = true
+        window.becomeFlat()
+        window.addTitleLine()
         domain.stringValue = hub.serverDomain
         server.stringValue = hub.serverName
         hub.onChange = { [weak self] in self?.show() }
@@ -104,7 +111,12 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    private func label(_ text: String) -> NSTextField { NSTextField(labelWithString: text) }
+    private func label(_ text: String) -> NSTextField {
+        let label = NSTextField(labelWithString: text)
+        label.font = .systemFont(ofSize: 13, weight: .medium)
+        label.textColor = .secondaryLabelColor
+        return label
+    }
 
     private func note(_ text: String) -> NSTextField {
         let note = NSTextField(wrappingLabelWithString: text)
@@ -125,12 +137,12 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         addButton.isEnabled = hub.isServing
         terminalsBox.state = hub.allowsTerminals ? .on : .off
         awakeBox.state = hub.keepsAwake ? .on : .off
-        let (text, color): (String, NSColor) = if let problem = hub.problem { (problem, .systemRed) } else {
+        let (text, color): (String, NSColor) = if let problem = hub.problem { (problem, Theme.removedCount) } else {
             switch hub.tunnel.state {
             case .off: ("Use this Mac\u{2019}s projects from your phone.", .secondaryLabelColor)
             case .connecting: ("Connecting\u{2026}" + (hub.way == .cloudflare ? "" : " The certificate can take a minute the first time."), .secondaryLabelColor)
-            case .connected: ("Phones reach this Mac at https://\(hub.domain).", .systemGreen)
-            case .failed(let reason): (reason, .systemRed)
+            case .connected: ("Phones reach this Mac at https://\(hub.domain).", Theme.done)
+            case .failed(let reason): (reason, Theme.removedCount)
             }
         }
         status.stringValue = text
@@ -145,7 +157,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
     }
 
     private func enable() {
-        way.selectItem(at: RemoteHub.Way.allCases.firstIndex(of: hub.way) ?? 0)
+        way.show(Self.ways[RemoteHub.Way.allCases.firstIndex(of: hub.way) ?? 0])
         way.isEnabled = !hub.isOn && !isSwitching
         tailscaleRows.forEach { $0.isHidden = hub.way != .tailscale }
         domainRow?.isHidden = hub.way == .tailscale
@@ -171,7 +183,9 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             let action = MenuAction("") { [hub] in Task { await hub.login.remove(device.id) } }
             let button = NSButton(title: "Remove", target: action, action: #selector(MenuAction.choose(_:)))
             button.cell?.representedObject = action
-            button.controlSize = .small
+            button.isBordered = false
+            button.font = .systemFont(ofSize: 12, weight: .medium)
+            button.contentTintColor = Theme.accent
             button.setAccessibilityLabel("Remove \(device.name)")
             devices.addArrangedSubview(NSStackView(views: [name, seen, button]))
         }
@@ -193,8 +207,22 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         }
     }
 
-    @objc private func wayChosen(_ sender: Any?) {
-        hub.way = RemoteHub.Way.allCases[max(0, way.indexOfSelectedItem)]
+    private func chooseWay() {
+        let menu = NSMenu()
+        for (index, title) in Self.ways.enumerated() {
+            let item = NSMenuItem(title: title, action: #selector(wayChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = RemoteHub.Way.allCases[index] == hub.way ? .on : .off
+            menu.addItem(item)
+        }
+        way.isOpen = true
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: way.bounds.height + 4), in: way)
+        way.isOpen = false
+    }
+
+    @objc private func wayChosen(_ sender: NSMenuItem) {
+        hub.way = RemoteHub.Way.allCases[sender.tag]
         show()
     }
 
@@ -207,11 +235,13 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
 
     private func askForToken(problem: String?) {
         guard let window, window.attachedSheet == nil else { return }
-        let alert = NSAlert(), field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        let alert = Question(), field = NSSecureTextField(), box = FieldBox(field)
         alert.messageText = "Token of the Tunnel"
         alert.informativeText = problem ?? "Whoever has it can take the place of this Mac at your address. It stays in the keychain."
+        field.font = .systemFont(ofSize: 13)
         field.setAccessibilityLabel("Token")
-        alert.accessoryView = field
+        box.frame.size = NSSize(width: 420, height: 32)
+        alert.accessoryView = box
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
@@ -246,7 +276,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
 
     private func report(_ text: String) {
         guard let window else { return }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "That did not work"
         alert.informativeText = text
         alert.beginSheetModal(for: window)
@@ -263,7 +293,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             let code = await hub.login.startPairing()
             // Another sheet may have come in the meantime.
             guard window.attachedSheet == nil else { return }
-            let alert = NSAlert()
+            let alert = Question()
             alert.messageText = "Add a Phone"
             alert.informativeText = "Scan this with the camera of the phone. On another computer, open https://\(hub.domain) and type the code. It is good for one phone and ten minutes.\(hub.way == .tailscale ? " Tailscale has to be on there." : "")"
             let picture = NSImageView(image: Self.picture(hub.address(code: code))), text = NSTextField(labelWithString: "\(code.prefix(4)) \(code.suffix(4))")
@@ -272,7 +302,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
             text.isSelectable = true
             let views = NSStackView(views: [picture, text])
             views.orientation = .vertical
-            views.frame.size = views.fittingSize
+            views.frame.size = NSSize(width: 420, height: views.fittingSize.height)
             alert.accessoryView = views
             alert.addButton(withTitle: "Cancel")
             pairingSheet = alert.window
@@ -297,7 +327,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         pairingSheet = nil
         pairingEnd?.cancel()
         window.endSheet(shown)
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "Allow \u{201C}\(request.name)\u{201D}?"
         alert.informativeText = "Its screen has to show \(request.number). It can then use your projects, Claude Code and terminals on this Mac until you remove it."
         alert.addButton(withTitle: "Allow")
@@ -317,17 +347,23 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
 
     private func askForPIN(problem: String?) {
         guard let window, window.attachedSheet == nil else { return }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "Choose a PIN"
         alert.informativeText = problem ?? "Six digits, which every phone has to type to get in."
         let pin = NSSecureTextField(), again = NSSecureTextField()
-        for (field, text) in [(pin, "PIN"), (again, "PIN again")] {
+        let boxes = [(pin, "PIN"), (again, "PIN again")].map { field, text in
             field.setAccessibilityLabel(text)
-            field.widthAnchor.constraint(equalToConstant: 120).isActive = true
+            field.font = .systemFont(ofSize: 13)
+            let box = FieldBox(field)
+            box.widthAnchor.constraint(equalToConstant: 140).isActive = true
+            return box
         }
-        let grid = NSGridView(views: [[label("PIN:"), pin], [label("Again:"), again]])
+        let grid = NSGridView(views: [[label("PIN:"), boxes[0]], [label("Again:"), boxes[1]]])
         grid.column(at: 0).xPlacement = .trailing
+        grid.rowAlignment = .none
+        grid.yPlacement = .center
         grid.rowSpacing = 8
+        grid.columnSpacing = 10
         grid.frame.size = grid.fittingSize
         alert.accessoryView = grid
         alert.addButton(withTitle: "Save")

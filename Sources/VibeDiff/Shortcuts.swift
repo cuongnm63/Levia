@@ -165,7 +165,8 @@ final class Shortcuts {
 }
 
 /// Shows a shortcut; after a click it takes the next keys that are pressed.
-final class ShortcutField: NSButton {
+final class ShortcutField: QuietButton {
+    private static let keysFont = NSFont.systemFont(ofSize: 13, weight: .medium)
     private let entry: Shortcuts.Entry
     private var monitor: Any?
     private(set) var isRecording = false { didSet { showKeys() } }
@@ -175,8 +176,7 @@ final class ShortcutField: NSButton {
     init(_ entry: Shortcuts.Entry) {
         self.entry = entry
         super.init(frame: .zero)
-        bezelStyle = .push
-        font = .systemFont(ofSize: 13)
+        isBordered = false
         target = self
         action = #selector(clicked(_:))
         toolTip = "Click, then press the new keys. \u{232B} takes them away, Esc leaves them as they are."
@@ -192,8 +192,22 @@ final class ShortcutField: NSButton {
 
     private func showKeys() {
         title = isRecording ? "Press keys\u{2026}" : Shortcuts.shared.shortcut(of: entry)?.text ?? "None"
-        contentTintColor = isRecording ? .controlAccentColor : nil
+        invalidateIntrinsicContentSize()
+        needsDisplay = true
         setAccessibilityValue(title)
+    }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: ceil((title as NSString).size(withAttributes: [.font: Self.keysFont]).width) + 24, height: 26) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7)
+        (isHovered || isHighlighted ? Theme.fieldHovered : Theme.field).setFill()
+        shape.fill()
+        (isRecording ? Theme.accent : Theme.separator).setStroke()
+        shape.stroke()
+        let color: NSColor = isRecording ? Theme.accent : Shortcuts.shared.shortcut(of: entry) == nil ? Theme.soft : .labelColor
+        let text = NSAttributedString(string: title, attributes: [.font: Self.keysFont, .foregroundColor: color]), size = text.size()
+        text.draw(at: NSPoint(x: ((bounds.width - size.width) / 2).rounded(), y: ((bounds.height - size.height) / 2).rounded()))
     }
 
     @objc private func clicked(_ sender: Any?) { isRecording ? stop() : record() }

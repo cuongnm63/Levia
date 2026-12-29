@@ -12,6 +12,8 @@ final class PopupPanel: NSPanel {
         minSize = NSSize(width: 480, height: 300)
         contentViewController = content
         setContentSize(size)
+        becomeFlat()
+        addTitleLine()
     }
 
     var onClose: () -> Void = {}
@@ -111,8 +113,7 @@ final class HistoryPopup: NSViewController {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func loadView() {
-        let root = NSView(), line = NSBox()
-        line.boxType = .separator
+        let root = NSView(), line = HairlineView()
         addChild(log)
         addChild(preview.code)
         for child in [log.view, line, preview.code.view] {
@@ -123,7 +124,7 @@ final class HistoryPopup: NSViewController {
         NSLayoutConstraint.activate([
             log.view.topAnchor.constraint(equalTo: root.topAnchor),
             log.view.heightAnchor.constraint(equalTo: root.heightAnchor, multiplier: 0.32),
-            line.topAnchor.constraint(equalTo: log.view.bottomAnchor),
+            line.topAnchor.constraint(equalTo: log.view.bottomAnchor), line.heightAnchor.constraint(equalToConstant: 1),
             preview.code.view.topAnchor.constraint(equalTo: line.bottomAnchor),
             preview.code.view.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
@@ -143,9 +144,9 @@ final class RevertViewController: NSViewController {
     /// nil for a list, which shows the changes in a window of their own.
     let preview: DiffPreview?
     let list = TreeListView(label: "Files to revert")
-    let allBox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
-    let revertButton = NSButton(title: "Revert", target: nil, action: nil)
-    private let cancelButton = NSButton(title: "Cancel", target: nil, action: nil)
+    let allBox: NSButton = CheckBox()
+    let revertButton: NSButton = FilledButton("Revert", isMain: true)
+    private let cancelButton: NSButton = FilledButton("Cancel")
     var onShow: (ChangedFile) -> Void = { _ in }
     /// nil: cancelled.
     var onDone: ([ChangedFile]?) -> Void = { _ in }
@@ -259,7 +260,7 @@ final class FilesPopup: NSViewController, NSSplitViewDelegate {
     /// One list with a field that finds files, instead of folders.
     private let isFlat: Bool
     let filter = QueryField(placeholder: "Filter files\u{2026}")
-    private let split = NSSplitView()
+    private let split = IslandSplitView()
     private var isPlaced = false
     private var narrowest: NSLayoutConstraint?
     /// Only for what went wrong.
@@ -302,7 +303,6 @@ final class FilesPopup: NSViewController, NSSplitViewDelegate {
         preview.code.onChooseMode = { [weak modes] in modes?.onChoose($0) }
         let root = NSView()
         split.isVertical = true
-        split.dividerStyle = .thin
         split.delegate = self
         addChild(preview.code)
         split.addArrangedSubview(isFlat ? filtered() : list)

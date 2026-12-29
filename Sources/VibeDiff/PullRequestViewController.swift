@@ -402,7 +402,7 @@ final class PullRequestViewController: NSViewController {
         text.lineBreakMode = .byTruncatingTail
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         text.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        let seen = NSButton(title: "OK", target: self, action: #selector(sawNewCommits(_:)))
+        let seen = PillButton("OK", target: self, action: #selector(sawNewCommits(_:)))
         for view in [image, text, seen] as [NSView] { newCommits.addArrangedSubview(view) }
     }
 
@@ -479,6 +479,7 @@ final class PullRequestViewController: NSViewController {
         facts.layoutSubtreeIfNeeded()
         // At the place of the row, not at the row itself, which is made anew with every change.
         popover.show(relativeTo: addRow.map { $0.convert($0.bounds, to: facts) } ?? facts.bounds, of: facts, preferredEdge: .maxY)
+        popover.becomeFlat()
     }
 
     func checkMenu(_ checks: [PullRequestCheck]) -> NSMenu {

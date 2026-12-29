@@ -78,7 +78,7 @@ extension ProjectWindowController {
 
     private func askHowToPull(_ plan: PullPlan, _ place: String?, _ news: String) {
         guard let window, window.isVisible else { return }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "\(plan.branch ?? "") and \(plan.upstream.name) both have new commits"
         alert.informativeText = "\(Self.commits(plan.behind)) there, \(Self.commits(plan.ahead)) of yours here.\n\nMerge joins them with a commit of its own. Rebase puts yours on top of theirs."
         let choices = plan.prefersRebase ? ["Rebase", "Merge"] : ["Merge", "Rebase"]
@@ -328,7 +328,7 @@ extension ProjectWindowController {
     func askToReset(to commit: Commit) {
         withHead(commit.id) { controller, head, _ in
             guard let window = controller.window, window.isVisible, head != commit.id else { return controller.note("Already there") }
-            let alert = NSAlert()
+            let alert = Question()
             alert.messageText = "Reset \(controller.model.head?.title ?? "the branch") to \(commit.shortID)?"
             alert.informativeText = "\u{201C}\(commit.subject)\u{201D}\n\nThe commits after it leave the branch. Keep Changes leaves what they changed in your files. Go Back changes the files too, and git refuses if that would lose something you did not commit."
             for title in ["Keep Changes", "Go Back", "Cancel"] { alert.addButton(withTitle: title) }
@@ -442,27 +442,30 @@ extension ProjectWindowController {
     func askForText(_ title: String, _ detail: String, text: String = "", placeholder: String = "", isLong: Bool = false, box: String? = nil, button: String, mayBeEmpty: Bool = false,
                     then work: @escaping (ProjectWindowController, String, Bool) -> Void) {
         guard let window, window.isVisible, window.attachedSheet == nil else { return }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = title
         alert.informativeText = detail
-        let check = NSButton(checkboxWithTitle: box ?? "", target: nil, action: nil)
-        let height: CGFloat = isLong ? 120 : 24, below: CGFloat = box == nil ? 0 : 28
-        let whole = NSView(frame: NSRect(x: 0, y: 0, width: isLong ? 420 : 300, height: height + below))
+        let check = CheckBox(box ?? "")
+        let height: CGFloat = isLong ? 120 : 32, below: CGFloat = box == nil ? 0 : 30
+        let whole = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: height + below))
         let read: () -> String, first: NSView
         if isLong {
             let scroll = NSTextView.scrollableTextView(), view = scroll.documentView as! NSTextView
             view.isRichText = false
             view.font = .systemFont(ofSize: 13)
             view.string = text
-            scroll.borderType = .bezelBorder
-            scroll.frame = NSRect(x: 0, y: below, width: whole.frame.width, height: height)
-            whole.addSubview(scroll)
+            let frame = FieldBox(scroll, text: view)
+            frame.frame = NSRect(x: 0, y: below, width: whole.frame.width, height: height)
+            whole.addSubview(frame)
             (read, first) = ({ view.string }, view)
         } else {
-            let field = NSTextField(frame: NSRect(x: 0, y: below, width: whole.frame.width, height: height))
+            let field = NSTextField()
+            field.font = .systemFont(ofSize: 13)
             field.stringValue = text
             field.placeholderString = placeholder
-            whole.addSubview(field)
+            let frame = FieldBox(field)
+            frame.frame = NSRect(x: 0, y: below, width: whole.frame.width, height: height)
+            whole.addSubview(frame)
             (read, first) = ({ field.stringValue }, field)
         }
         if box != nil {

@@ -12,9 +12,9 @@ final class ThreadViewController: NSViewController {
     private let scroll = NSScrollView()
     private lazy var listHeight = scroll.heightAnchor.constraint(equalToConstant: 0)
     let textView = CommitTextView(usingTextLayoutManager: true)
-    let sendButton = NSButton(title: "Comment", target: nil, action: nil)
-    let cancelButton = NSButton(title: "Cancel", target: nil, action: nil)
-    let resolveButton = NSButton(title: "Resolve", target: nil, action: nil)
+    let sendButton = PillButton("Comment")
+    let cancelButton = PillButton("Cancel")
+    let resolveButton = PillButton("Resolve")
     /// Whether the thread is resolved; nil without one, or if the user may not change it.
     var isResolved: Bool? { didSet { enable() } }
     var onResolve: (Bool) -> Void = { _ in }
@@ -70,16 +70,14 @@ final class ThreadViewController: NSViewController {
         box.cornerRadius = 8
         box.addSubview(field)
         errorLabel.font = .systemFont(ofSize: 12)
-        errorLabel.textColor = .systemRed
+        errorLabel.textColor = Theme.removedCount
         errorLabel.isHidden = true
         for (button, action) in [(sendButton, #selector(send(_:))), (cancelButton, #selector(cancel(_:))), (resolveButton, #selector(resolve(_:)))] {
-            button.bezelStyle = .push
             button.target = self
             button.action = action
-            button.refusesFirstResponder = true
         }
         sendButton.toolTip = "Send (\u{2318}\u{21A9})"
-        sendButton.bezelColor = .controlAccentColor
+        sendButton.fill = Theme.fill
         let space = NSView()
         space.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
         let buttons = NSStackView(views: [resolveButton, space, cancelButton, sendButton])

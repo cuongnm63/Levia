@@ -447,7 +447,7 @@ extension ProjectWindowController {
                      then work: @escaping (ProjectWindowController) -> Void) {
         // Behind another question it waits for its turn.
         guard let window, window.isVisible else { return }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = title
         alert.informativeText = text
         let confirm = alert.addButton(withTitle: button)
@@ -457,13 +457,11 @@ extension ProjectWindowController {
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn, let self { work(self) }
         }
-        // An alert takes Return away from a red button while it opens, so it is given back afterwards.
-        if !isFinal { alert.window.defaultButtonCell = confirm.cell as? NSButtonCell }
     }
 
     func report(_ title: String, _ detail: String) {
         guard let window, window.isVisible else { return }
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = title
         // A thousand lines would push the button off the screen. Git begins with the reason, a hook often ends with it.
         let lines = detail.split(separator: "\n", omittingEmptySubsequences: false)

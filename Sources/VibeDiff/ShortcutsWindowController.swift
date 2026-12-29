@@ -5,7 +5,7 @@ final class ShortcutsWindowController: NSWindowController {
     private let filter = QueryField(placeholder: "Search by name or keys")
     private let rows = NSStackView()
     private let message = NSTextField(labelWithString: "")
-    private let resetButton = NSButton(title: "Restore Defaults", target: nil, action: nil)
+    private let resetButton = PillButton("Restore Defaults")
 
     init() {
         let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -25,30 +25,34 @@ final class ShortcutsWindowController: NSWindowController {
         message.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         resetButton.target = self
         resetButton.action = #selector(resetAll(_:))
-        let scroll = NSScrollView(), flipped = FlippedView(), content = NSView()
+        let scroll = NSScrollView(), flipped = FlippedView(), content = NSView(), search = QueryBox(filter), line = HairlineView()
         scroll.documentView = flipped
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         flipped.translatesAutoresizingMaskIntoConstraints = false
         rows.translatesAutoresizingMaskIntoConstraints = false
         flipped.addSubview(rows)
-        for view in [filter, scroll, message, resetButton] as [NSView] {
+        for view in [search, scroll, line, message, resetButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            filter.topAnchor.constraint(equalTo: content.topAnchor, constant: 14),
-            filter.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20), filter.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
-            scroll.topAnchor.constraint(equalTo: filter.bottomAnchor, constant: 10), scroll.bottomAnchor.constraint(equalTo: resetButton.topAnchor, constant: -10),
+            search.topAnchor.constraint(equalTo: content.topAnchor, constant: 14),
+            search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20), search.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 10), scroll.bottomAnchor.constraint(equalTo: line.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            line.heightAnchor.constraint(equalToConstant: 1), line.bottomAnchor.constraint(equalTo: resetButton.topAnchor, constant: -10),
+            line.leadingAnchor.constraint(equalTo: content.leadingAnchor), line.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             flipped.topAnchor.constraint(equalTo: scroll.contentView.topAnchor), flipped.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor), flipped.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
             rows.topAnchor.constraint(equalTo: flipped.topAnchor), rows.bottomAnchor.constraint(equalTo: flipped.bottomAnchor),
             rows.leadingAnchor.constraint(equalTo: flipped.leadingAnchor), rows.trailingAnchor.constraint(equalTo: flipped.trailingAnchor),
-            resetButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20), resetButton.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -14),
+            resetButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20), resetButton.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
             message.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20), message.centerYAnchor.constraint(equalTo: resetButton.centerYAnchor),
             message.trailingAnchor.constraint(lessThanOrEqualTo: resetButton.leadingAnchor, constant: -12),
         ])
         window.contentView = content
+        window.becomeFlat()
+        window.addTitleLine()
         window.setContentSize(NSSize(width: 520, height: 600))
         window.center()
         NotificationCenter.default.addObserver(self, selector: #selector(shortcutsChanged(_:)), name: Shortcuts.changed, object: nil)
@@ -70,7 +74,8 @@ final class ShortcutsWindowController: NSWindowController {
             if entry.group != group {
                 group = entry.group
                 let title = NSTextField(labelWithString: group)
-                title.font = .systemFont(ofSize: 13, weight: .semibold)
+                title.font = .systemFont(ofSize: 12, weight: .semibold)
+                title.textColor = Theme.soft
                 if let last = rows.arrangedSubviews.last { rows.setCustomSpacing(18, after: last) }
                 rows.addArrangedSubview(title)
             }

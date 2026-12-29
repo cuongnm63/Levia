@@ -15,13 +15,14 @@ final class SearchPanel: FloatingPanel {
 
     let table = NSTableView()
     let caseButton = SearchPanel.toggle("Cc", "Match Case (\u{2325}C)"), wordsButton = SearchPanel.toggle("W", "Words (\u{2325}W)"), regexButton = SearchPanel.toggle(".*", "Regex (\u{2325}X)")
-    let maskBox = NSButton(checkboxWithTitle: "File mask:", target: nil, action: nil)
+    let maskBox: NSButton = CheckBox("File mask:")
     let maskField = QueryField(placeholder: "*.ts, !*.test.ts")
-    let scopeControl = NSSegmentedControl(labels: ["In Project", "Directory"], trackingMode: .selectOne, target: nil, action: nil)
+    let scopeControl = ChoiceControl(labels: ["In Project", "Directory"], label: "Search in")
     let folderField = QueryField(placeholder: "src/components")
-    private let openButton = NSButton(title: "Open File", target: nil, action: nil)
+    private lazy var folderBox = QueryBox(folderField)
+    private let openButton = PillButton("Open File")
     private let statusLabel = NSTextField(labelWithString: "")
-    private let split = NSSplitView()
+    private let split = IslandSplitView()
     private let previewPane = NSView()
     private(set) var preview: DiffPreview?
     private let search: (String, SearchOptions, Int) async throws -> [SearchMatch]
@@ -78,12 +79,8 @@ final class SearchPanel: FloatingPanel {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private static func toggle(_ title: String, _ toolTip: String) -> NSButton {
-        let button = NSButton(title: title, target: nil, action: nil)
-        button.setButtonType(.pushOnPushOff)
-        button.bezelStyle = .accessoryBar
-        button.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+        let button = OptionChip(title, toolTip: toolTip)
         button.refusesFirstResponder = true
-        button.toolTip = toolTip
         button.setAccessibilityLabel(String(toolTip.prefix { $0 != "(" }))
         return button
     }
@@ -117,7 +114,6 @@ final class SearchPanel: FloatingPanel {
         for small in [maskField, folderField] {
             small.font = .systemFont(ofSize: 13)
         }
-        maskBox.font = .systemFont(ofSize: 13)
         for view in [statusLabel, field, folderField] {
             view.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(1), for: .horizontal)
             view.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
@@ -131,16 +127,16 @@ final class SearchPanel: FloatingPanel {
         hint.lineBreakMode = .byTruncatingTail
         hint.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(1), for: .horizontal)
         func line() -> NSView {
-            let line = NSBox()
-            line.boxType = .separator
+            let line = HairlineView()
+            line.heightAnchor.constraint(equalToConstant: 1).isActive = true
             return line
         }
-        let top = NSStackView(views: [title, statusLabel, maskBox, maskField]), middle = NSStackView(views: [glass, field, caseButton, wordsButton, regexButton])
-        let scope = NSStackView(views: [scopeControl, folderField]), bottom = NSStackView(views: [hint, NSView(), openButton])
+        let maskFrame = QueryBox(maskField)
+        let top = NSStackView(views: [title, statusLabel, maskBox, maskFrame]), middle = NSStackView(views: [glass, field, caseButton, wordsButton, regexButton])
+        let scope = NSStackView(views: [scopeControl, folderBox]), bottom = NSStackView(views: [hint, NSView(), openButton])
         middle.spacing = 6
         for stack in [top, middle, scope, bottom] { stack.setHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal) }
         split.isVertical = false
-        split.dividerStyle = .thin
         split.addArrangedSubview(scroll)
         split.addArrangedSubview(previewPane)
         // Weaker than the wish for the panel's height.
@@ -157,14 +153,14 @@ final class SearchPanel: FloatingPanel {
             ])
             above = view.bottomAnchor
         }
-        let maskWidth = maskField.widthAnchor.constraint(equalToConstant: 150)
+        let maskWidth = maskFrame.widthAnchor.constraint(equalToConstant: 166)
         maskWidth.priority = NSLayoutConstraint.Priority(200)
         NSLayoutConstraint.activate([bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -8), maskWidth])
     }
 
     private func showOptions() {
         maskField.isEnabled = maskBox.state == .on
-        folderField.isHidden = scopeControl.selectedSegment == 0
+        folderBox.isHidden = scopeControl.selectedSegment == 0
     }
 
     private func optionsChanged() {

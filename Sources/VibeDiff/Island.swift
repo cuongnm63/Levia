@@ -20,6 +20,36 @@ extension NSView {
     }
 }
 
+extension NSWindow {
+    /// Like the window of a project: one background, up to the top edge.
+    func becomeFlat() {
+        titlebarAppearsTransparent = true
+        backgroundColor = Theme.background
+    }
+
+    /// A line below the title bar, above everything in the window.
+    func addTitleLine() {
+        guard let content = contentView else { return }
+        let line = HairlineView()
+        line.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(line)
+        NSLayoutConstraint.activate([
+            line.topAnchor.constraint(equalTo: content.topAnchor), line.heightAnchor.constraint(equalToConstant: 1),
+            line.leadingAnchor.constraint(equalTo: content.leadingAnchor), line.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+        ])
+    }
+}
+
+extension NSPopover {
+    /// The background of the app in place of the material of macOS, also behind the arrow. After it is shown.
+    func becomeFlat() {
+        guard let frame = contentViewController?.view.window?.contentView?.superview, !frame.subviews.contains(where: { $0 is IslandBackground }) else { return }
+        let background = IslandBackground(frame: frame.bounds)
+        background.autoresizingMask = [.width, .height]
+        frame.addSubview(background, positioned: .below, relativeTo: frame.subviews.first)
+    }
+}
+
 /// One color, which a layer shows without a bitmap.
 class IslandBackground: NSView {
     override var wantsUpdateLayer: Bool { true }

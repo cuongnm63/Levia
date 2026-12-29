@@ -18,7 +18,7 @@ extension ProjectWindowController {
         code.setUpTyping()
         code.onCannotType = { [weak self] problem in
             guard let window = self?.window, window.attachedSheet == nil else { return }
-            let alert = NSAlert()
+            let alert = Question()
             alert.messageText = "This file cannot be changed here."
             alert.informativeText = problem
             alert.beginSheetModal(for: window)
@@ -31,7 +31,7 @@ extension ProjectWindowController {
 
     /// Nothing typed is lost, and nothing that Claude Code wrote is replaced, without a word.
     private func askAbout(_ text: UnsavedText) {
-        let alert = NSAlert()
+        let alert = Question()
         alert.messageText = "What you typed in \((text.path as NSString).lastPathComponent) is not saved."
         alert.informativeText = "\(text.problem) Saving it now replaces what is in the file."
         alert.addButton(withTitle: "Keep the File")
@@ -40,7 +40,12 @@ extension ProjectWindowController {
         let answer = { [weak self] (response: NSApplication.ModalResponse) in
             if response == .alertThirdButtonReturn { Self.copy(text.text) }
             guard response == .alertSecondButtonReturn else { return }
-            do { try text.write() } catch { NSAlert(error: error).runModal() }
+            do { try text.write() } catch {
+                let failed = Question()
+                failed.messageText = "The text could not be saved."
+                failed.informativeText = error.localizedDescription
+                failed.runModal()
+            }
             self?.model.start()
         }
         // A window that closes has no time for a sheet.
@@ -255,6 +260,9 @@ extension ProjectWindowController {
         let content = RevertViewController(files: files, checked: checked, preview: isList ? nil : makePreview(since: commit))
         let sheet = NSWindow(contentViewController: content)
         sheet.styleMask = [.titled, .resizable]
+        sheet.backgroundColor = Theme.background
+        // A button without the system's border does not become it by its key alone.
+        sheet.defaultButtonCell = content.revertButton.cell as? NSButtonCell
         let room = window.frame.size
         sheet.setContentSize(isList ? NSSize(width: min(560, room.width - 80), height: min(460, room.height - 120)) : NSSize(width: min(1000, room.width - 80), height: min(680, room.height - 120)))
         sheet.minSize = NSSize(width: 420, height: 300)
