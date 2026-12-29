@@ -140,8 +140,11 @@ enum MainMenu {
         let menu = NSMenu(title: "Navigate")
         menu.addItem(item("Next Change", #selector(ProjectWindowController.nextChange(_:)), arrow(NSDownArrowFunctionKey), .option))
         menu.addItem(item("Previous Change", #selector(ProjectWindowController.previousChange(_:)), arrow(NSUpArrowFunctionKey), .option))
-        menu.addItem(item("Next File", #selector(ProjectWindowController.nextFile(_:)), "]"))
-        menu.addItem(item("Previous File", #selector(ProjectWindowController.previousFile(_:)), "["))
+        menu.addItem(item("Next File", #selector(ProjectWindowController.nextFile(_:)), "n"))
+        menu.addItem(item("Previous File", #selector(ProjectWindowController.previousFile(_:)), "p"))
+        // The keys they had until 1.8.0, which hands still know.
+        menu.addItem(hidden(item("Next File", #selector(ProjectWindowController.nextFile(_:)), "]")))
+        menu.addItem(hidden(item("Previous File", #selector(ProjectWindowController.previousFile(_:)), "[")))
         menu.addItem(item("Back", #selector(ProjectWindowController.goBack(_:)), arrow(NSLeftArrowFunctionKey), [.command, .option]))
         menu.addItem(item("Forward", #selector(ProjectWindowController.goForward(_:)), arrow(NSRightArrowFunctionKey), [.command, .option]))
         menu.addItem(.separator())

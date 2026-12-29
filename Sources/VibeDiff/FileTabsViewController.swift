@@ -32,7 +32,9 @@ final class FileTabsViewController: NSViewController {
     private(set) lazy var bar = TabBar(addTitle: "Go to File or Folder", label: "Files", look: .files, trailing: placeLabel)
     /// Which of the changed files it is.
     private let placeLabel = NSTextField(labelWithString: "")
-    let askButton = FilledButton("Ask Claude", symbol: "bubble.left"), nextButton = FilledButton("Next file", isMain: true)
+    /// Below the code: back and on through the changed files, each with its keys, and the file for the chat between them.
+    let previousButton = FilledButton("Prev"), askButton = FilledButton("Ask Claude", symbol: "bubble.left"), nextButton = FilledButton("Next", isMain: true)
+    private var keysObserver: NSObjectProtocol?
     private let steps = NSView()
     private var stepsHeight: NSLayoutConstraint?
     static let stepsHeight: CGFloat = 54
@@ -77,11 +79,14 @@ final class FileTabsViewController: NSViewController {
         model.onChoose = { [weak self] in if let self, !isFollowing { onChoose() } }
         addChild(code)
         let line = HairlineView()
-        for view in [askButton, nextButton, line] as [NSView] {
+        for view in [previousButton, askButton, nextButton, line] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             steps.addSubview(view)
         }
-        nextButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // In a narrow pane the one in the middle gives way.
+        askButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        keysObserver = NotificationCenter.default.addObserver(forName: Shortcuts.changed, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.showKeys() } }
+        showKeys()
         steps.clipsToBounds = true
         let height = steps.heightAnchor.constraint(equalToConstant: 0)
         stepsHeight = height
@@ -106,9 +111,11 @@ final class FileTabsViewController: NSViewController {
             height,
             line.topAnchor.constraint(equalTo: steps.topAnchor), line.heightAnchor.constraint(equalToConstant: 1),
             line.leadingAnchor.constraint(equalTo: steps.leadingAnchor), line.trailingAnchor.constraint(equalTo: steps.trailingAnchor),
-            askButton.topAnchor.constraint(equalTo: steps.topAnchor, constant: 10),
-            askButton.leadingAnchor.constraint(equalTo: steps.leadingAnchor, constant: 16),
-            nextButton.centerYAnchor.constraint(equalTo: askButton.centerYAnchor),
+            previousButton.topAnchor.constraint(equalTo: steps.topAnchor, constant: 10),
+            previousButton.leadingAnchor.constraint(equalTo: steps.leadingAnchor, constant: 16),
+            askButton.centerYAnchor.constraint(equalTo: previousButton.centerYAnchor),
+            askButton.leadingAnchor.constraint(equalTo: previousButton.trailingAnchor, constant: 10),
+            nextButton.centerYAnchor.constraint(equalTo: previousButton.centerYAnchor),
             nextButton.trailingAnchor.constraint(equalTo: steps.trailingAnchor, constant: -16),
             nextButton.leadingAnchor.constraint(greaterThanOrEqualTo: askButton.trailingAnchor, constant: 10),
         ])
@@ -123,9 +130,20 @@ final class FileTabsViewController: NSViewController {
         placeLabel.stringValue = index.map { "\($0 + 1)/\(files.count)" } ?? ""
         stepsHeight?.constant = index == nil ? 0 : Self.stepsHeight
         steps.isHidden = index == nil
-        let next = index.flatMap { files.indices.contains($0 + 1) ? files[$0 + 1] : nil }
-        nextButton.isHidden = next == nil
-        nextButton.detail = next.map { ($0.path as NSString).lastPathComponent } ?? ""
+        let previous = index.flatMap { $0 > 0 ? files[$0 - 1] : nil }, next = index.flatMap { files.indices.contains($0 + 1) ? files[$0 + 1] : nil }
+        // At an end the button stays in its place, dimmed, so that the others do not move.
+        previousButton.isEnabled = previous != nil
+        nextButton.isEnabled = next != nil
+        // Where it leads is in the tooltip, with the keys once more.
+        func name(_ file: ChangedFile?, _ title: String) -> String { file.map { "\(title): \(($0.path as NSString).lastPathComponent)" } ?? title }
+        Shortcuts.shared.tip(previousButton, name(previous, "Previous file"), #selector(ProjectWindowController.previousFile(_:)))
+        Shortcuts.shared.tip(nextButton, name(next, "Next file"), #selector(ProjectWindowController.nextFile(_:)))
+    }
+
+    /// The keys stand on the buttons, as the user has them now.
+    private func showKeys() {
+        previousButton.detail = Shortcuts.shared.text(#selector(ProjectWindowController.previousFile(_:)))
+        nextButton.detail = Shortcuts.shared.text(#selector(ProjectWindowController.nextFile(_:)))
     }
 
     private func tab(_ id: ObjectIdentifier) -> Tab? { tabs.first { ObjectIdentifier($0) == id } }

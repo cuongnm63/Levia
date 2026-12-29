@@ -542,7 +542,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
     }
 
-    @objc func showChanges(_ sender: Any?) { showSidebar(.changes) }
+    @objc func showChanges(_ sender: Any?) {
+        showSidebar(.changes)
+        openFirstChange()
+    }
     /// Below the list that is shown.
     @objc func showScriptList(_ sender: Any?) {
         showProject()

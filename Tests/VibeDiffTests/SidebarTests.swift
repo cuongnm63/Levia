@@ -102,7 +102,8 @@ struct SidebarTests {
         let clip = files.list.scrollView.contentView
         clip.scroll(to: NSPoint(x: 0, y: 900))
         files.list.scrollView.reflectScrolledClipView(clip)
-        controller.showChanges(nil)
+        // Not as the tab or the menu does it: that would open the first change.
+        controller.showSidebar(.changes)
         #expect(controller.model.fileTree == nil)
         controller.showSidebar(.files)
         #expect(await waitUntil { controller.model.fileTree != nil })

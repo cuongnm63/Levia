@@ -7,7 +7,9 @@ extension ProjectWindowController {
     func setUpScripts() {
         navigation.onChoose = { [weak self] content in
             guard let self else { return }
-            if !content.isScreen, sidebar.shown == content, !split.changesItem.isCollapsed { split.toggle(split.changesItem) } else { showSidebar(content) }
+            if !content.isScreen, sidebar.shown == content, !split.changesItem.isCollapsed { return split.toggle(split.changesItem) }
+            showSidebar(content)
+            if content == .changes { openFirstChange() }
         }
         footer.onScripts = { [weak self] in self?.toggleScriptList(nil) }
         footer.onRun = { [weak self] place in
@@ -55,6 +57,14 @@ extension ProjectWindowController {
         sidebar.show(content)
         showSidebar()
         sidebar.focus()
+    }
+
+    /// Who chooses Changes wants to read them: a change that is open stays, else the first of the list is opened.
+    func openFirstChange() {
+        let files = changes.shownFiles
+        guard let first = files.first else { return }
+        if let shown = model.selection, shown.revision == nil, files.contains(where: { $0.path == shown.path }) { return }
+        model.selection = first
     }
 
     func showSidebar() {

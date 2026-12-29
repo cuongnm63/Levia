@@ -85,6 +85,32 @@ struct ChangesViewControllerTests {
         #expect(await waitUntil { list.rows.count == 4 })
     }
 
+    @Test func choosingChangesOpensTheFirstChange() async {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.write("plain.txt", "x\n")
+        fixture.makeRepo(changing: ["a.txt": [3], "b.txt": [3]])
+        let controller = fixture.open(command: nil)
+        #expect(await waitUntil { controller.model.files.count == 2 && controller.model.selection != nil })
+        // A file without a change is open: who chooses Changes gets the first of them.
+        controller.showSidebar(.files)
+        controller.model.open(path: "plain.txt")
+        #expect(await waitUntil { controller.model.selection?.path == "plain.txt" })
+        controller.showChanges(nil)
+        #expect(await waitUntil { controller.model.selection?.path == "a.txt" })
+        // A change that is open stays.
+        controller.model.selection = controller.model.files.first { $0.path == "b.txt" }
+        controller.showSidebar(.files)
+        controller.showChanges(nil)
+        await pump(0.2)
+        #expect(controller.model.selection?.path == "b.txt")
+        // Below the code are both ways through them, each with its keys; at an end one is dimmed.
+        let tabs = controller.fileTabs
+        #expect(tabs.previousButton.title == "Prev" && tabs.nextButton.title == "Next")
+        #expect(tabs.previousButton.detail == "\u{2318}P" && tabs.nextButton.detail == "\u{2318}N")
+        #expect(tabs.previousButton.isEnabled && !tabs.nextButton.isEnabled)
+    }
+
     @Test func showsATreeWithColorsAndTooltips() async {
         let fixture = WindowFixture()
         fixture.showsUnversioned = true

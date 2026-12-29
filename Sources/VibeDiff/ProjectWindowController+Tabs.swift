@@ -5,7 +5,7 @@ import VibeDiffCore
 
 extension ProjectWindowController {
     func setUpTabs() {
-        for (button, action, title) in [(fileTabs.askButton, #selector(addFileToClaude(_:)), "Send the file, or the selected code, to Claude"), (fileTabs.nextButton, #selector(nextFile(_:)), "Next File")] {
+        for (button, action, title) in [(fileTabs.askButton, #selector(addFileToClaude(_:)), "Send the file, or the selected code, to Claude"), (fileTabs.previousButton, #selector(previousFile(_:)), "Previous file"), (fileTabs.nextButton, #selector(nextFile(_:)), "Next file")] {
             button.target = self
             button.action = action
             Shortcuts.shared.tip(button, title, action)

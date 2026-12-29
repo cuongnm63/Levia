@@ -164,7 +164,7 @@ The two controls in the middle of the top choose how a change is shown and what 
 | Keys | Action |
 |---|---|
 | ⌥↓ / ⌥↑ | next / previous change, continuing into the next file |
-| ⌘] / ⌘[ | next / previous file |
+| ⌘N / ⌘P | next / previous file, as the two buttons below the code say; ⌘] and ⌘[ work too |
 | ⌘1 | show the open file in the file tree, with its folders opened |
 | ⌘2 / ⌘3 / ⌘4 | changes / pull requests / issues |
 | ⌥1 / ⌥2 / ⌥3 | show or hide the terminal / the scripts / the history |
