@@ -86,16 +86,38 @@ function take(message) {
 // Notes and questions
 
 let noteTimer = 0
-function note(text) {
-  $("note").textContent = text
-  // Shown anew, it stands above a dialog that was opened since.
-  if ($("note").showPopover) { $("note").hidePopover(); $("note").showPopover() }
-  $("note").classList.add("on")
+/// `is`: done, error or info.
+function note(text, is = "info") {
+  const box = $("note"), time = Math.min(12000, (is === "error" ? 4000 : 2500) + text.length * 40)
   clearTimeout(noteTimer)
-  noteTimer = setTimeout(() => $("note").classList.remove("on"), Math.min(12000, 2500 + text.length * 40))
+  box.querySelector("p").textContent = text
+  box.dataset.is = is
+  box.ariaLive = is === "error" ? "assertive" : "polite"
+  box.style.setProperty("--time", `${time}ms`)
+  box.style.translate = ""
+  box.classList.remove("on", "off")
+  // Shown anew, it stands above a dialog that was opened since, and moves again.
+  if (box.showPopover) { box.hidePopover(); box.showPopover() }
+  void box.offsetWidth
+  box.classList.add("on")
+  noteTimer = setTimeout(endNote, time)
 }
-$("note").onclick = () => $("note").classList.remove("on")
-const attempt = work => work.catch(error => note(error.message))
+function endNote() {
+  const box = $("note")
+  if (!box.classList.contains("on")) return
+  clearTimeout(noteTimer)
+  box.classList.replace("on", "off")
+}
+/// A tap ends it, and so does pushing it up.
+$("note").onpointerdown = event => {
+  const box = $("note"), from = event.clientY
+  box.setPointerCapture(event.pointerId)
+  box.onpointermove = ({ clientY }) => { box.style.translate = `0 ${Math.min(0, clientY - from)}px` }
+  box.onpointerup = ({ clientY }) => { if (Math.abs(clientY - from) < 6 || clientY < from - 20) endNote(); else box.style.translate = "" }
+  box.onpointercancel = () => { box.style.translate = "" }
+  box.onlostpointercapture = () => { box.onpointermove = box.onpointerup = null }
+}
+const attempt = work => work.catch(error => note(error.message, "error"))
 
 /// Without `button` it only says something.
 function question(title, text, button, lines = []) {
@@ -116,9 +138,10 @@ function question(title, text, button, lines = []) {
 
 function choose(choices) {
   const menu = $("menu")
-  menu.querySelector("ul").replaceChildren(...choices.map(([title, work, detail]) => {
+  menu.querySelector("ul").replaceChildren(...choices.map(([title, work, detail, before]) => {
     if (!work) return make("li", "group", title)
     const item = make("li"), button = make("button", "", title)
+    if (before) { button.className = "with-icon"; button.prepend(before) }
     if (detail) button.append(typeof detail === "string" ? make("span", "", detail) : detail)
     button.onclick = () => { menu.close(); work() }
     item.append(button)
@@ -288,13 +311,13 @@ const fromBase64 = text => Uint8Array.from(atob(text.replace(/-/g, "+").replace(
 
 async function turnOnPush() {
   // First of all: Safari only asks right after a tap.
-  if (await Notification.requestPermission() !== "granted") return note("Notifications are not allowed. Allow them for VibeDiff in the settings of this phone.")
+  if (await Notification.requestPermission() !== "granted") return note("Notifications are not allowed. Allow them for VibeDiff in the settings of this phone.", "error")
   const key = await ask("pushKey"), worker = await navigator.serviceWorker.ready
   // It may belong to an earlier key of the Mac.
   await (await worker.pushManager.getSubscription())?.unsubscribe()
   const { endpoint, keys } = (await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64(key) })).toJSON()
   await ask("push", { endpoint, key: keys.p256dh, auth: keys.auth })
-  note("This phone tells you when Claude asks or is done")
+  note("This phone tells you when Claude asks or is done", "done")
 }
 
 async function turnOffPush() {
@@ -384,7 +407,7 @@ async function enter(next) {
   screen.isNew = true
   try { await ask("watch", { path }) } catch (error) {
     if (!socket) return
-    note(error.message)
+    note(error.message, "error")
     return showProjects()
   }
   if (tab) attach(tab)
@@ -524,6 +547,7 @@ function showProject(next) {
   const isOther = names => JSON.stringify(names.map(name => before?.[name])) !== JSON.stringify(names.map(name => next[name]))
   if (isOther(["files", "unpushed"])) showFiles()
   if (isOther(["files"])) changesCame()
+  if (isOther(["branch"]) && known.issue) showIssue()
   enable()
   showTabs()
   showDoing()
@@ -597,7 +621,7 @@ async function work(action) {
   if (isWorking) return
   isWorking = true
   enable()
-  try { await action() } catch (error) { note(error.message) }
+  try { await action() } catch (error) { note(error.message, "error") }
   isWorking = false
   enable()
 }
@@ -606,16 +630,16 @@ async function commit() {
   const message = $("message").value
   await ask("commit", { paths: chosen(), message })
   if ($("message").value === message) $("message").value = ""
-  note("Committed")
+  note("Committed", "done")
 }
 
 async function push() {
   const plan = await ask("plan")
-  if (!plan.commit) return note(plan.text)
+  if (!plan.commit) return note(plan.text, plan.text.startsWith("Nothing") ? "info" : "error")
   const what = plan.count ? `${plan.count} ${plan.count === 1 ? "commit" : "commits"} to ${plan.target}` : plan.target
   if (!await question("Push?", plan.isNew ? `${what}, a new branch there.` : `${what}.`, "Push", plan.commits)) return
   await ask("push", { commit: plan.commit })
-  note("Pushed")
+  note("Pushed", "done")
 }
 $("commit").onclick = () => work(commit)
 $("commit-push").onclick = () => work(async () => { await commit(); await push() })
@@ -932,7 +956,7 @@ $("account").onclick = async () => {
       if (!sheet.open || number !== sheetNumber) return
       show(all, asks === "usage")
     }
-  } catch (error) { note(error.message) }
+  } catch (error) { note(error.message, "error") }
 }
 
 /// Asks what becomes of the conversation, as the Mac does.
@@ -955,14 +979,14 @@ async function changeAccount(chat, one) {
     showSheet(title, one.login, "Cancel", ...(handOver
       ? [way("chat", "Continue this conversation", handOver, true, "first"), way("plus", "New chat", `This one stays open with its account. ${text}`, false)]
       : [way("check", "Switch", text, false, "first")]))
-  } catch (error) { note(error.message) }
+  } catch (error) { note(error.message, "error") }
 }
 
 async function closeTab(one) {
   if (one.isChat && !await question(`Close “${one.title}”?`, "This ends Claude Code in this tab, on the Mac too. The conversation is kept.", "Close")) return
   try {
     if (await ask("close", { tab: one.id }) === "busy" && await question(`Close “${one.title}”?`, "A command is still running in it. Closing the terminal stops it.", "Close")) await ask("close", { tab: one.id, isSure: true })
-  } catch (error) { note(error.message) }
+  } catch (error) { note(error.message, "error") }
 }
 $("again").onclick = () => attempt(ask("again", { tab }))
 
@@ -1137,7 +1161,7 @@ function codeBlock({ text, language = "" }) {
   const box = make("div", "block"), bar = make("div", "bar"), copy = make("button", "bare", "Copy"), pre = make("pre")
   const whole = text.map(run => typeof run === "string" ? run : run[0]).join("")
   copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(whole) } catch { return note("The browser did not allow copying") }
+    try { await navigator.clipboard.writeText(whole) } catch { return note("The browser did not allow copying", "error") }
     copy.textContent = "Copied"
     setTimeout(() => copy.textContent = "Copy", 1500)
   }
@@ -1463,10 +1487,10 @@ async function addPictures(files) {
   const chat = tab
   for (const file of files) {
     let look
-    try { look = await shrink(file) } catch { note("This picture could not be read"); continue }
+    try { look = await shrink(file) } catch { note("This picture could not be read", "error"); continue }
     const one = { chat, look }
     one.coming = ask("picture", { data: look.slice(look.indexOf(",") + 1) }).then(name => { one.name = name; one.button?.classList.remove("coming") })
-    one.coming.catch(error => { note(error.message); setPictures(chat, (picturesOf.get(chat) ?? []).filter(other => other !== one)) })
+    one.coming.catch(error => { note(error.message, "error"); setPictures(chat, (picturesOf.get(chat) ?? []).filter(other => other !== one)) })
     setPictures(chat, [...picturesOf.get(chat) ?? [], one])
   }
 }
@@ -1479,7 +1503,7 @@ async function pastePicture() {
       if (type) files.push(await item.getType(type))
     }
     if (files.length) addPictures(files); else note("There is no picture to paste")
-  } catch { note("The browser did not allow pasting") }
+  } catch { note("The browser did not allow pasting", "error") }
 }
 
 $("picker").onchange = () => { addPictures([...$("picker").files]); $("picker").value = "" }
@@ -1527,8 +1551,8 @@ $("composer").onsubmit = async event => {
         // Some commands leave nothing in the conversation.
         setTimeout(() => { if (!isBusy && sent.includes(one)) { sent = sent.filter(other => other !== one || other.outcome); showSent() } }, 8000)
       }
-    } else note(isRaw ? `${shownTab()?.tool === "codex" ? "Codex" : "Claude Code"} did not take the text. Is it asking something? Answer with the keys first.` : "Claude Code did not take the text. Answer its question first, or look at its terminal with +.")
-  } catch (error) { note(error.message) }
+    } else note(isRaw ? `${shownTab()?.tool === "codex" ? "Codex" : "Claude Code"} did not take the text. Is it asking something? Answer with the keys first.` : "Claude Code did not take the text. Answer its question first, or look at its terminal with +.", "error")
+  } catch (error) { note(error.message, "error") }
   isSending = false
 }
 

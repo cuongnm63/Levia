@@ -254,6 +254,34 @@ struct RemoteProjectTests {
         #expect(sent.values.isEmpty)
     }
 
+    @Test func anIssueComesWithAllThatTheMacShows() async throws {
+        let linear = try FakeGitHub("curl"), folder = try TemporaryFolder(), cups = FakeLinear.issue(7, "Count cups", FakeLinear.parent(3, "Count all"))
+        try linear.answerHTTP("assignedIssues", FakeLinear.inbox([cups]))
+        try linear.answerHTTP("\"id\":\"TEA-7\"", FakeLinear.details(cups, comments: [FakeLinear.comment("a", "Also mugs?", resolved: true), FakeLinear.comment("b", "Yes", parent: "a", minute: 1)],
+                                                                       ["estimate": 3, "children": ["nodes": [FakeLinear.issue(8, "Count mugs")]]]))
+        let fixture = WindowFixture(), file = folder.url.appendingPathComponent("test.keychain-db").path
+        defer { fixture.tearDown() }
+        try makeKeychain(file)
+        let key = KeychainToken(name: "VibeDiff test", keychain: file)
+        try await key.write("lin_api_test")
+        fixture.storage.write(true, "VibeDiff.usesLinear")
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        let issues = LinearMonitor(key: key, storage: fixture.storage, pauses: .init(list: .milliseconds(100), open: .milliseconds(100)), isActive: { false }) {
+            LinearClient(key: $0, environment: linear.environment, executable: linear.executable)
+        }
+        let (controller, project, sent) = await open(fixture, linear: issues)
+        defer { project.end() }
+        controller.setLinear(.init(isShown: true))
+        _ = try await project.work("look", object(["list": .string("issues"), "issue": .string("TEA-7")]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "issue" && $0.value["creator"] == .string("mai") } })
+        let issue = try #require(sent.values.last { $0.name == "issue" }?.value)
+        #expect(issue["assignee"] == .string("linh") && issue["team"] == .string("Tea") && issue["estimate"] == .string("3"))
+        #expect(issue["parent"]?["number"] == .string("TEA-3") && issue["parent"]?["title"] == .string("Count all"))
+        #expect(issue["copies"]?["text"] == .string("[TEA-7: Count cups](https://linear.app/tea/issue/TEA-7)"))
+        #expect(list(issue["children"]).map { $0["number"] } == [.string("TEA-8")])
+        #expect(list(issue["comments"]).map { $0["isAnswer"] } == [.bool(false), .bool(true)] && list(issue["comments"]).first?["isResolved"] == .bool(true))
+    }
+
     @Test func iconsAreThoseOfTheMacAndSentOnce() throws {
         func ask(_ known: [JSONValue]) throws -> (file: JSONValue, folder: Int, drawings: [String: JSONValue]) {
             let answer = RemoteProject.icons(.object(["files": .array([.string("src/cart.ts")]), "folders": .array([.string("src")]), "known": .array(known)]))

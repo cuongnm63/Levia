@@ -159,7 +159,8 @@ extension RemoteProject {
 
     private static func value(_ issue: LinearIssue, depth: Int = 0) -> JSONValue {
         .object(["number": .string(issue.number), "title": .string(issue.title), "priority": .count(issue.priority), "priorityName": .string(issue.priorityName), "date": .date(issue.updated), "depth": .count(depth), "state": value(issue.state),
-                 "labels": .list(issue.labels) { .array([.string($0.name), .string($0.color)]) }, "project": .text(issue.project?.name), "branch": .string(issue.branch), "url": .string(issue.url.absoluteString)])
+                 "labels": .list(issue.labels) { .array([.string($0.name), .string($0.color)]) }, "project": .text(issue.project?.name), "branch": .string(issue.branch), "url": .string(issue.url.absoluteString),
+                 "assignee": .text(issue.assignee), "parent": issue.parent.map { .object(["number": .string($0.number), "title": .string($0.title)]) } ?? .null])
     }
 
     static func list(_ monitor: LinearMonitor, _ settings: LinearSettings) -> JSONValue {
@@ -187,14 +188,18 @@ extension RemoteProject {
         parts["problem"] = .text(monitor.failures[number]?.text)
         parts["assignee"] = .text(details.assignee)
         parts["due"] = .text(details.due.map(IssueLook.day))
-        parts["parent"] = details.issue.parent.map { .object(["number": .string($0.number), "title": .string($0.title)]) } ?? .null
+        parts["estimate"] = .text(details.estimate?.formatted())
+        parts["team"] = .string(details.team)
+        parts["creator"] = .text(details.creator)
+        parts["created"] = .date(details.created)
+        parts["copies"] = .object(["text": .string(details.issue.markdownLink), "html": .string(details.issue.htmlLink)])
         parts["states"] = .list(details.states, value)
         parts["children"] = .list(details.children) { value($0) }
         parts["links"] = .list(details.links) { .array([.string($0.title), .string($0.url.absoluteString)]) }
         var comments: [JSONValue] = []
         for thread in details.threads {
             for (index, comment) in thread.enumerated() {
-                comments.append(.object(["author": .string(comment.author), "date": .date(comment.date), "body": await body(comment.body), "isAnswer": .bool(index > 0)]))
+                comments.append(.object(["author": .string(comment.author), "date": .date(comment.date), "body": await body(comment.body), "isAnswer": .bool(index > 0), "isResolved": .bool(comment.isResolved)]))
             }
         }
         parts["comments"] = .array(comments)

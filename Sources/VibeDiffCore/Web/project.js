@@ -50,7 +50,7 @@ function write({ title, detail = "", text = "", hint = "", box = "", isLong = tr
       buttons.forEach(one => { one.disabled = true })
       try {
         if (await work(field.value.trim(), input.checked) !== false) dialog.close()
-      } catch (error) { note(error.message) }
+      } catch (error) { note(error.message, "error") }
       update()
     })
     button.type = "button"
@@ -419,7 +419,7 @@ async function loadLog(isMore = false) {
       return row
     }), ...(commits.length ? [] : [make("li", "empty", "No commits yet")]))
     $("log-more").hidden = !found.hasMore
-  } catch (error) { note(error.message) }
+  } catch (error) { note(error.message, "error") }
 }
 $("log-more").onclick = () => loadLog(true)
 
@@ -632,7 +632,7 @@ function facts(title, ...rows) {
 function fact(before, text, { end, is, look = "", work, url } = {}) {
   const row = make("li"), inner = make(work ? "button" : url ? "a" : "div", `fact ${look}`)
   if (work) inner.onclick = work
-  if (url) Object.assign(inner, { href: url, target: "_blank", rel: "noopener noreferrer" })
+  if (url && /^https?:/i.test(url)) Object.assign(inner, { href: url, target: "_blank", rel: "noopener noreferrer" })
   if (is) inner.dataset.is = is
   inner.append(before, typeof text === "string" ? make("span", "name", text) : text, ...(end ? [end] : []))
   row.append(inner)
@@ -654,7 +654,7 @@ function places(pull) {
   if (pull.issue) {
     const name = make("span", "name")
     name.append(make("small", "", pull.issue.number), pull.issue.title)
-    list.append(fact(dot(pull.issue.state.color), name, { end: make("i", "next"), work: () => openIssue(pull.issue, "issue") }))
+    list.append(fact(stateIcon(pull.issue.state), name, { end: make("i", "next"), work: () => openIssue(pull.issue, "issue") }))
   }
   return list
 }
@@ -669,12 +669,13 @@ function checks(pull) {
   return [fact(icon(signs[is]), text, { is, end: make("i", "next down"), work: () => { opened.add("checks"); showPull() } }), ...[...failed, ...running].slice(0, limit).map(row)]
 }
 
+const openPage = url => { if (/^https?:/i.test(url)) Object.assign(make("a"), { href: url, target: "_blank", rel: "noopener noreferrer" }).click() }
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); note(`Copied ${text}`) } catch { note("The browser did not allow copying") }
+  try { await navigator.clipboard.writeText(text); note(`Copied ${text}`, "done") } catch { note("The browser did not allow copying", "error") }
 }
 $("pull-more").onclick = () => {
   const { url, head, service } = known.pull
-  choose([[`Open on ${service}`, () => { if (/^https?:/i.test(url)) Object.assign(make("a"), { href: url, target: "_blank", rel: "noopener noreferrer" }).click() }], ["Copy link", () => copyText(url)], ["Copy branch name", () => copyText(head)]])
+  choose([[`Open on ${service}`, () => openPage(url)], ["Copy link", () => copyText(url)], ["Copy branch name", () => copyText(head)]])
 }
 
 function said(one) {
@@ -715,7 +716,7 @@ function review() {
   const actions = [["Comment", text => send("comment", text), true]]
   if (pull.isOpen && !pull.isOwn) {
     actions.unshift(["Request changes", async text => { if (!await question(`Request changes to ${pull.label}?`, about, "Request changes")) return false; await send("changes", text) }],
-      ["Approve", async text => { if (!await question(`Approve ${pull.label}?`, about, "Approve")) return false; await send("approve", text); note("Approved") }, false, false])
+      ["Approve", async text => { if (!await question(`Approve ${pull.label}?`, about, "Approve")) return false; await send("approve", text); note("Approved", "done") }, false, false])
   }
   write({ title: `Review ${pull.label}`, hint: "What do you think of it?", actions })
 }
@@ -764,8 +765,8 @@ $("people-send").onclick = async () => {
   try {
     await ask("askPeople", { pull: mine.pull.id, people: [...mine.chosen].map(({ name, isTeam }) => ({ name, isTeam })) })
     if (people === mine) $("people").close()
-    note(`Asked ${names.join(", ")} for a review`)
-  } catch (error) { note(error.message) }
+    note(`Asked ${names.join(", ")} for a review`, "done")
+  } catch (error) { note(error.message, "error") }
   if (people === mine) showChosen()
 }
 
@@ -805,7 +806,7 @@ async function merge(pull, method, title, meaning) {
   if (merging || !await question(`${title} ${pull.label}?`, text, title)) return
   merging = pullKey(pull.id)
   showPull()
-  await attempt(ask("mergePull", { pull: pull.id, method, commit: pull.commit }).then(() => note("Merged")))
+  await attempt(ask("mergePull", { pull: pull.id, method, commit: pull.commit }).then(() => note("Merged", "done")))
   merging = null
   // The project can have been left in the meantime.
   if (known.pull) showPull()
@@ -827,20 +828,55 @@ function showIssues() {
   $("states").hidden = !value.groups.length
   $("states").replaceChildren(...value.groups.map(one => {
     const button = press("", "", () => { issueTab = stateKey(one.state); box.scrollTop = 0; showIssues() })
-    button.append(dot(one.state.color), `${one.state.name} ${one.issues.length}`)
+    button.append(stateIcon(one.state), `${one.state.name} ${one.issues.length}`)
     button.setAttribute("role", "tab")
     button.setAttribute("aria-selected", one === group)
     return button
   }))
-  list.append(...(group?.issues ?? []).map(one => issueRow(one, "issues")))
+  list.append(...issueRows(group?.issues ?? []))
   const text = value.problem ?? (value.isLoading ? "Loading" : list.children.length ? "" : "No open issue is assigned to you")
   box.replaceChildren(...(text ? [make("p", list.children.length ? "hint" : "empty", text)] : []), list)
 }
 
-function issueRow(one, after) {
-  const row = line(one.title, [[one.number, one.priority ? one.priorityName : "", one.project ?? "", ago(one.date)].filter(Boolean).join(", ")], null, () => openIssue(one, after), after === "issues" ? null : dot(one.state.color))
-  row.querySelector("button").style.paddingLeft = `${16 + Math.min(one.depth, 5) * 18}px`
+const stateIcon = state => {
+  const names = { backlog: "backlog", unstarted: "todo", triage: "triage", started: "started", completed: "finished" }, picture = icon(names[state.kind] ?? "canceled")
+  // Linear's own colors for the others say nothing.
+  if (["triage", "started", "completed"].includes(state.kind) && /^#[0-9a-f]{3,8}$/i.test(state.color)) picture.style.color = state.color
+  return picture
+}
+const isDone = one => ["completed", "canceled", "duplicate"].includes(one.state.kind)
+const level = one => icon(`level-${one.priority}`, one.priority === 1 ? "urgent" : "")
+
+/// Below one that has parts, `parts` is how many of them are hidden.
+function issueRow(one, after, parts = 0) {
+  const isPart = after === "issue" || one.depth > 0, about = make("span"), marks = make("span", "side")
+  const where = isPart ? "" : one.parent ? `‹ ${one.parent.title}` : one.project ?? ""
+  if (isPart && after !== "issue") about.append(stateIcon(one.state))
+  about.append([one.number, parts ? count(parts, "sub-issue") : "", where].filter(Boolean).join(" · "))
+  marks.append(...one.labels.slice(0, 4).map(([, color]) => dot(color)), after === "issue" ? "" : ago(one.date))
+  const row = line(one.title, [about], [marks, ...(after === "issue" && one.assignee ? [face(one.assignee)] : [])], () => openIssue(one, after), after === "issue" ? stateIcon(one.state) : level(one))
+  row.className = isDone(one) ? "issue finished" : "issue"
+  row.querySelector("button").style.paddingLeft = `${16 + (after === "issue" ? 0 : Math.min(one.depth, 4) * 18)}px`
   return row
+}
+
+/// Those whose parts are hidden.
+const folded = new Set()
+function issueRows(all) {
+  let below = Infinity
+  return all.flatMap((one, at) => {
+    if (one.depth > below) return []
+    below = Infinity
+    const next = all.findIndex((other, index) => index > at && other.depth <= one.depth), own = all.slice(at + 1, next < 0 ? all.length : next)
+    if (!own.length) return [issueRow(one, "issues")]
+    const isFolded = folded.has(one.number), row = issueRow(one, "issues", isFolded ? own.length : 0), fold = press("", "fold", () => { if (isFolded) folded.delete(one.number); else folded.add(one.number); showIssues() })
+    if (isFolded) below = one.depth
+    fold.ariaExpanded = !isFolded
+    fold.ariaLabel = `Sub-issues of ${one.number}`
+    fold.append(make("i", isFolded ? "next" : "next down"))
+    row.append(fold)
+    return [row]
+  })
 }
 
 function openIssue(one, after) {
@@ -872,33 +908,96 @@ const pieces = all => { const box = make("div", "pieces"); box.append(...all.map
 function showIssue() {
   const issue = known.issue, box = $("issue").querySelector(".page"), isLoaded = !!issue.state
   if (shownStack().findLast(one => one.issue)?.issue !== issue.number) return
-  $("issue-ask").disabled = $("issue-comment").disabled = !isLoaded
+  const isOnBranch = new RegExp(`(^|[^a-z0-9])${issue.number}(?![a-z0-9])`, "i").test(project?.branch ?? "")
+  for (const name of ["ask", "comment", "more"]) $(`issue-${name}`).disabled = !isLoaded
+  $("issue-branch").disabled = !isLoaded || isOnBranch
+  $("issue-branch").querySelector("span").textContent = isOnBranch ? "On its branch" : "New branch"
   if (!isLoaded) return box.replaceChildren(make("p", "empty", issue.problem ?? "Loading"))
   $("issue-name").textContent = issue.title
   $("issue-place").textContent = issue.number
-  const top = make("div", "facts"), state = press("", "chip", () => choose(issue.states.map(one => [one.name + (one.id === issue.state.id ? " ✓" : ""), () => {
-    if (one.id !== issue.state.id) attempt(ask("issueState", { number: issue.number, state: one.id }).then(() => note(`${issue.number} is ${one.name} now`)))
-  }])))
-  state.append(dot(issue.state.color), issue.state.name)
-  top.append(state, press("New branch", "chip", () => newBranch(null, issue.branch)), ...issue.labels.map(([name, color]) => { const one = chip(name); one.prepend(dot(color)); return one }))
-  const about = [issue.priority ? `${issue.priorityName} priority` : "", issue.project ?? "", issue.assignee ? `assigned to ${issue.assignee}` : "", issue.due ? `due ${issue.due}` : ""].filter(Boolean).join(", ")
-  const parts = [make("h2", "", issue.title), top]
-  if (about) parts.push(make("p", "by", about))
+  const about = make("div", "by"), parts = []
+  about.append(face(issue.creator ?? "Someone"), byline(issue.creator ?? "Someone", issue.created))
+  if (issue.parent) {
+    const name = make("span", "name")
+    name.append(make("small", "", `Sub-issue of ${issue.parent.number}`), issue.parent.title)
+    const above = make("ul", "above")
+    above.append(fact(icon("above"), name, { work: () => openIssue(issue.parent, "issue") }))
+    parts.push(above)
+  }
+  parts.push(make("h2", "", issue.title), about)
   if (issue.problem) parts.push(make("p", "hint", issue.problem))
-  if (issue.parent) parts.push(press(`Part of ${issue.parent.number} ${issue.parent.title}`, "path", () => openIssue(issue.parent, "issue")))
-  if (issue.body.length) parts.push(pieces(issue.body))
-  if (issue.children.length) { const list = make("ul", "list"); list.append(...issue.children.map(one => issueRow(one, "issue"))); parts.push(make("h3", "", "Sub-issues"), list) }
-  if (issue.links.length) parts.push(make("h3", "", "Links"), prose(issue.links.map(([title, url]) => ({ is: "p", text: [[title, 0, url]] }))))
-  if (issue.comments.length) parts.push(make("h3", "", "Comments"), ...issue.comments.map(one => { const card = make("div", one.isAnswer ? "card answer" : "card"); card.append(byline(one.author, one.date), pieces(one.body)); return card }))
+  parts.push(issueFacts(issue), issue.body.length ? pieces(issue.body) : make("p", "hint", "No description"))
+  if (issue.children.length) {
+    const list = make("ul", "list parts"), title = make("h3", "", "Sub-issues")
+    title.append(make("small", "", `${issue.children.filter(isDone).length} of ${issue.children.length} done`))
+    list.append(...issue.children.map(one => issueRow(one, "issue")))
+    parts.push(title, list)
+  }
+  if (issue.comments.length) parts.push(make("h3", "", "Activity"), ...talks(issue.comments))
   keepOpen(box, parts)
 }
+
+/// The issue whose state is being changed.
+let changing = null
+function issueFacts(issue) {
+  const box = make("div", "facts-grid"), isChanging = changing === issue.number, soft = { look: "soft" }
+  const wide = section => { section.classList.add("wide"); return section }
+  box.append(
+    facts("Status", fact(stateIcon(issue.state), isChanging ? "Changing…" : issue.state.name, isChanging ? {} : { end: make("i", "next down"), work: () => chooseState(issue) })),
+    facts("Priority", fact(level(issue), issue.priorityName, issue.priority ? {} : soft)),
+    facts("Assigned to", issue.assignee ? fact(face(issue.assignee), issue.assignee) : fact(icon("person"), "Nobody", soft)),
+    issue.project ? facts("Project", fact(icon("stack"), issue.project)) : facts("Team", fact(icon("people"), issue.team)))
+  if (issue.due) box.append(facts("Due", fact(icon("day"), issue.due)))
+  if (issue.estimate) box.append(facts("Estimate", fact(icon("estimate"), issue.estimate)))
+  if (issue.labels.length) { const labels = wide(facts("Labels", issue.labels.map(([name, color]) => fact(dot(color), name)))); labels.classList.add("labels"); box.append(labels) }
+  if (issue.links.length) box.append(wide(facts("Links", issue.links.slice(0, 8).map(([title, url]) => fact(icon("link"), title, { url })))))
+  return box
+}
+
+function chooseState(issue) {
+  choose(issue.states.map(one => [one.name, async () => {
+    if (one.id === issue.state.id || changing) return
+    changing = issue.number
+    showIssue()
+    await attempt(ask("issueState", { number: issue.number, state: one.id }).then(() => note(`${issue.number} is ${one.name} now`, "done")))
+    changing = null
+    showIssue()
+  }, one.id === issue.state.id ? make("b", "tick", "✓") : null, stateIcon(one)]))
+}
+
+/// Each comment with its answers in one card.
+function talks(comments) {
+  const cards = []
+  for (const one of comments) {
+    const who = make("div", "by")
+    who.append(face(one.author), byline(one.author, one.date), ...(one.isResolved && !one.isAnswer ? [chip("Resolved", "Approved")] : []))
+    if (!one.isAnswer || !cards.length) cards.push(make("div", "card talk"))
+    cards.at(-1).append(who, pieces(one.body))
+  }
+  return cards
+}
+
+async function copyIssue({ number, copies }) {
+  // Where text can have links it is one, elsewhere it is Markdown.
+  const parts = { "text/plain": copies.text, "text/html": copies.html }
+  try {
+    if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(parts).map(([type, text]) => [type, new Blob([text], { type })])))])
+    else await navigator.clipboard.writeText(copies.text)
+    note(`Copied ${number} as a link`, "done")
+  } catch { note("The browser did not allow copying", "error") }
+}
+$("issue-more").onclick = () => {
+  const issue = known.issue
+  choose([["Open in Linear", () => openPage(issue.url)], ["Copy title as link", () => copyIssue(issue)], ["Copy URL", () => copyText(issue.url)], ["Copy number", () => copyText(issue.number)], ["Copy branch name", () => copyText(issue.branch)]])
+}
+$("issue-branch").onclick = () => newBranch(null, known.issue.branch)
 $("issue-ask").onclick = () => attempt(ask("issueText", { number: known.issue.number }).then(toClaude))
 $("issue-comment").onclick = () => { const { number } = known.issue; write({ title: `Comment on ${number}`, hint: "Your comment", actions: [["Comment", text => ask("issueComment", { number, text }), true]] }) }
 
 // Branches
 
 let branches = null
-const tellResult = result => { if (result?.note) note(result.note); else if (result?.title) question(result.title, result.text) }
+const tellResult = result => { if (result?.note) note(result.note, /^(Nothing|Up to date)/.test(result.note) ? "info" : "done"); else if (result?.title) question(result.title, result.text) }
 /// Everything that changes the repository, one after another.
 const git = (action, values = {}) => work(async () => {
   tellResult(await ask(action, values))
@@ -923,7 +1022,7 @@ $("branches-end").onclick = () => $("branches").close()
 $("branches").onclick = event => { if (event.target === $("branches")) $("branches").close() }
 
 async function loadBranches() {
-  try { branches = await ask("branches") } catch (error) { return note(error.message) }
+  try { branches = await ask("branches") } catch (error) { return note(error.message, "error") }
   showActions()
   showBranches()
 }
@@ -988,7 +1087,7 @@ const pull = () => work(async () => {
 
 async function showStashes() {
   let found
-  try { found = await ask("stashes") } catch (error) { return note(error.message) }
+  try { found = await ask("stashes") } catch (error) { return note(error.message, "error") }
   if (!found.length) return note("No stashes")
   choose([["Stashes"], ...found.map(one => [one.message, () => choose([[one.message], ["Apply", () => git("applyStash", { commit: one.commit })], ["Apply and delete", () => git("applyStash", { commit: one.commit, drops: true })]]), ago(one.date)])])
 }
@@ -1240,7 +1339,7 @@ for (const id of ["find-project", "find-switch"]) {
 }
 
 $("switch").onclick = async () => {
-  try { projects = await ask("projects") } catch (error) { return note(error.message) }
+  try { projects = await ask("projects") } catch (error) { return note(error.message, "error") }
   $("find-switch").value = ""
   $("switcher").showModal()
   if (matchMedia("(hover: hover)").matches) $("find-switch").focus()
