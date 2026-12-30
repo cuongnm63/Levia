@@ -71,7 +71,7 @@ import Testing
         // From the disk, and a link to a folder is one.
         #expect(shown("node_modules") == ["-.bin/", "-left/", "-link/"] && shown("node_modules/left") == ["-index.js"])
         #expect(ignored.contains(".env") && ignored.contains("node_modules/left/index.js") && !ignored.contains("src/a.ts") && !ignored.contains("src"))
-        // The search and Go to File go on without them.
+        // The tree itself goes on without them.
         #expect(!tree.contains(".env") && tree.count == 2)
     }
 }

@@ -115,7 +115,8 @@ final class FilesViewController: SidebarListController {
         if selected != selectedPath, list.selectedRow == nil || list.selectedRow?.id == selectedPath || list.rows.contains(where: { $0.id == selected }) { selectedPath = list.select(selected, revealing: true) ? selected : nil }
     }
 
-    private func showRows() {
+    /// Also after `searchExclusions` changed.
+    func showRows() {
         guard let tree = shownTree, let root = model.root else { return }
         var rows = [TreeRow(id: TreeRow.rootID, name: root.lastPathComponent, kind: .folder(isOpen: isRootOpen), icon: .folder(root.lastPathComponent, isOpen: isRootOpen),
                             toolTip: (root.path as NSString).abbreviatingWithTildeInPath, isMarked: !changed.isEmpty)]
@@ -127,7 +128,7 @@ final class FilesViewController: SidebarListController {
                 if entry.isFolder {
                     let isOpen = openFolders.contains(path)
                     rows.append(TreeRow(id: TreeRow.folderID(path), name: entry.name, depth: depth, kind: .folder(isOpen: isOpen), icon: .folder(path, isOpen: isOpen),
-                                        toolTip: path, isMarked: changedFolders.contains(path), isIgnored: entry.isIgnored))
+                                        trailing: model.searchExclusions.isExcluded(path) ? "not searched" : "", toolTip: path, isMarked: changedFolders.contains(path), isIgnored: entry.isIgnored))
                     if isOpen { add(path, depth: depth + 1) }
                 } else {
                     rows.append(TreeRow(id: path, name: entry.name, depth: depth, icon: .file(path), mark: changed[path].flatMap { FileMark($0) }, toolTip: path, isIgnored: entry.isIgnored))

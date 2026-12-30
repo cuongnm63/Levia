@@ -279,13 +279,16 @@ public final class ProjectModel {
     /// See `GitClient.search`.
     public func search(_ text: String, options: SearchOptions? = nil, limit: Int = 500) async throws -> [SearchMatch] {
         guard let client else { throw GitError(message: errorMessage ?? "The repository is still opening. Try again in a moment.") }
-        return try await client.search(text, options: options, limit: limit)
+        return try await client.search(text, options: options, excluding: searchExclusions, limit: limit)
     }
 
-    /// All files as they are now, also while `showsAllFiles` is off.
-    public func allFiles() async throws -> FileTree {
+    /// What the searches pass by.
+    public var searchExclusions = SearchExclusions()
+
+    /// The files that can be found by their names, as they are now, also while `showsAllFiles` is off.
+    public func searchedFiles() async throws -> FileTree {
         guard let client else { throw GitError(message: errorMessage ?? "The repository is still opening. Try again in a moment.") }
-        return try await client.fileTree()
+        return try await client.searchedFiles(without: searchExclusions)
     }
 
     /// See `GitClient.branches`.

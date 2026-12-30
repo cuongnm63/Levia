@@ -75,6 +75,14 @@ struct ProjectStore {
         nonmutating set { storage.write(newValue.sorted(), key("openFolders")) }
     }
 
+    var searchExclusions: SearchExclusions {
+        get { SearchExclusions(chosen: Set((storage.read(key("notSearched")) as? [String]) ?? []), searched: Set((storage.read(key("searchedPackages")) as? [String]) ?? [])) }
+        nonmutating set {
+            storage.write(newValue.chosen.isEmpty ? nil : newValue.chosen.sorted(), key("notSearched"))
+            storage.write(newValue.searched.isEmpty ? nil : newValue.searched.sorted(), key("searchedPackages"))
+        }
+    }
+
     /// The top folder in Files.
     var isRootClosed: Bool {
         get { storage.read(key("rootClosed")) as? Bool ?? false }

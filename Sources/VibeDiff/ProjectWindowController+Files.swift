@@ -94,11 +94,28 @@ extension ProjectWindowController {
             MenuAction(rows.count == 1 ? "Copy" : "Copy \(rows.count) Items") { [weak self] in self?.copyFiles(paths) },
         ] + (sidebar.shown == .files ? [MenuAction("Paste", isEnabled: canPasteFiles) { [weak self] in self?.pasteFiles(at: first.id) }] : []) + [
             .separator,
+        ] + searchActions(rows) + [
             MenuAction("Show in Finder") { [weak self] in self?.showInFinder(paths) },
             MenuAction(rows.count == 1 ? "Copy Path" : "Copy Paths") { [weak self] in self?.copyPaths(paths) },
             MenuAction(rows.count == 1 ? "Copy Relative Path" : "Copy Relative Paths") { Self.copy(paths.map { $0 == TreeRow.rootID ? "." : Self.plain($0) }.joined(separator: "\n")) },
             MenuAction("Delete\u{2026}", isEnabled: !paths.contains(TreeRow.rootID)) { [weak self] in self?.askAndDelete(paths) },
         ])
+    }
+
+    /// Whether the searches go into the folders.
+    private func searchActions(_ rows: [TreeRow]) -> [MenuAction] {
+        let folders = rows.map(\.id).filter { $0.hasSuffix("/") && $0 != TreeRow.rootID }.map(TreeRow.folderPath)
+        guard sidebar.shown == .files, !folders.isEmpty, folders.count == rows.count else { return [] }
+        let isExcluded = folders.allSatisfy(model.searchExclusions.isExcluded)
+        return [MenuAction(isExcluded ? "Include in Search" : "Exclude from Search", isEnabled: !folders.contains(where: model.searchExclusions.isInside)) { [weak self] in
+            self?.setExcluded(!isExcluded, folders)
+        }, .separator]
+    }
+
+    private func setExcluded(_ isExcluded: Bool, _ folders: [String]) {
+        for folder in folders { model.searchExclusions.setExcluded(isExcluded, folder) }
+        project.searchExclusions = model.searchExclusions
+        sidebar.files.showRows()
     }
 
     // MARK: Where a file is

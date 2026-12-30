@@ -61,13 +61,14 @@ public struct FileQuery: Sendable {
 
 extension FileTree {
     /// The best first: each word at the start of the name, in the name, in the path, or with its letters scattered over the name.
-    /// With `folders`, also those, each ended by a slash.
+    /// Of two that fit as well, one that git ignores comes later. With `folders`, also those, each ended by a slash.
     @concurrent public func files(matching query: FileQuery, folders: Bool = false, limit: Int) async -> [String] {
         // `depth`: for a folder, which slash in the path of its first file ends it.
-        var found: [(score: Int, length: Int, index: Int, depth: Int)] = []
+        var found: [(score: Int, ignored: Int, length: Int, index: Int, depth: Int)] = []
         var folded: [UInt8] = [], before: [UInt8] = []
         let findsFolders = folders && query.line == nil
         for index in 0..<count {
+            let ignored = isIgnored(index) ? 1 : 0
             if index % 4_096 == 0, Task.isCancelled { return [] }
             withPath(index) { path in
                 folded.removeAll(keepingCapacity: true)
@@ -83,7 +84,7 @@ extension FileTree {
                 var name = 0, depth = 0
                 for end in folded.indices where folded[end] == 0x2F {
                     depth += 1
-                    if end >= shared, let score = Self.score(query, folder: Array(folded[...end]), name: name) { found.append((score, end - name, index, depth)) }
+                    if end >= shared, let score = Self.score(query, folder: Array(folded[...end]), name: name) { found.append((score, ignored, end - name, index, depth)) }
                     name = end + 1
                 }
                 before = folded
@@ -94,9 +95,9 @@ extension FileTree {
                 guard let rank = Self.rank(key, in: folded, name: name) else { score = -1; break }
                 score += rank
             }
-            if score >= 0 { found.append((score, folded.count - name, index, 0)) }
+            if score >= 0 { found.append((score, ignored, folded.count - name, index, 0)) }
         }
-        found.sort { ($0.score, $0.length, $0.index, $0.depth) < ($1.score, $1.length, $1.index, $1.depth) }
+        found.sort { ($0.score, $0.ignored, $0.length, $0.index, $0.depth) < ($1.score, $1.ignored, $1.length, $1.index, $1.depth) }
         return found.prefix(limit).map { entry in
             withPath(entry.index) { path in
                 guard entry.depth > 0 else { return String(decoding: path, as: UTF8.self) }

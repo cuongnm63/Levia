@@ -16,7 +16,7 @@ extension ProjectWindowController {
             self?.openFile(path, line: nil)
         }
         searchPanel.findFiles = { [weak model] text in
-            guard let query = FileQuery(text), let tree = try? await model?.allFiles() else { return [] }
+            guard let query = FileQuery(text), let tree = try? await model?.searchedFiles() else { return [] }
             return await tree.files(matching: query, limit: 100)
         }
         searchPanel.makePreview = { [weak self] in self?.makePreview(mode: .full) }

@@ -28,6 +28,26 @@ struct FileActionTests {
         list.table.selectRowIndexes(IndexSet(list.rows.indices.filter { ids.contains(list.rows[$0].id) }), byExtendingSelection: false)
     }
 
+    @Test func aFolderIsExcludedFromTheSearchesAndTakenBackIn() async throws {
+        let (fixture, controller, _) = await opened()
+        defer { fixture.tearDown() }
+        let list = controller.sidebar.files.list
+        controller.showFiles(nil)
+        #expect(await waitUntil { list.rows.contains { $0.id == "src/" } })
+        func item() -> NSMenuItem? { controller.fileMenu(for: list.rows.filter { $0.id == "src/" })?.items.first { $0.title.hasSuffix("Search") } }
+        func found() async throws -> [String] { await (try controller.model.searchedFiles()).files(matching: try #require(FileQuery("b.ts")), limit: 5) }
+        #expect(try await found() == ["src/b.ts"] && item()?.title == "Exclude from Search")
+        let exclude = try #require(item())
+        _ = exclude.target?.perform(exclude.action, with: exclude)
+        #expect(try await found().isEmpty)
+        #expect(try await controller.model.search("line").allSatisfy { !$0.path.hasPrefix("src/") })
+        #expect(list.rows.first { $0.id == "src/" }?.trailing == "not searched" && controller.project.searchExclusions.chosen == ["src"])
+        let include = try #require(item())
+        #expect(include.title == "Include in Search")
+        _ = include.target?.perform(include.action, with: include)
+        #expect(try await found() == ["src/b.ts"] && controller.project.searchExclusions == SearchExclusions())
+    }
+
     @Test func commandOneShowsWhereTheOpenFileIs() async {
         let (fixture, controller, _) = await opened()
         defer { fixture.tearDown() }

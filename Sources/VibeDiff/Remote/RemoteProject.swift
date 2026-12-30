@@ -19,7 +19,7 @@ final class RemoteProject {
     private let send: (_ name: String, _ value: JSONValue) async -> Bool
 
     /// Asked for a moment ago, while Files on the Mac does not keep them.
-    private var tree: (files: FileTree, date: ContinuousClock.Instant)?
+    private var tree: (files: FileTree, ignored: IgnoredPaths, date: ContinuousClock.Instant)?
     private var commits: [String: Commit] = [:]
     /// The lines of the log as they are after so many commits, for whoever asks for the next ones.
     private var graphs: [String: CommitGraph] = [:]
@@ -137,18 +137,22 @@ final class RemoteProject {
 
     // MARK: Files
 
-    private func files() async throws -> FileTree {
+    private func files() async throws -> (files: FileTree, ignored: IgnoredPaths) {
         let model = try model
-        if let files = model.fileTree { return files }
-        if let tree, ContinuousClock.now - tree.date < .seconds(4) { return tree.files }
-        let files = try await model.allFiles()
-        tree = (files, .now)
-        return files
+        if let files = model.fileTree { return (files, model.ignored) }
+        if let tree, ContinuousClock.now - tree.date < .seconds(4) { return (tree.files, tree.ignored) }
+        let (files, ignored) = try await model.read { client in
+            async let files = client.fileTree(), ignored = client.ignoredPaths()
+            return (try await files, (try? await ignored) ?? IgnoredPaths())
+        }
+        tree = (files, ignored, .now)
+        return (files, ignored)
     }
 
     private func folders(_ message: JSONValue) async throws -> JSONValue {
         guard case .array(let paths)? = message["paths"], paths.count <= 300 else { return .null }
-        let files = try await files()
+        let (files, ignored) = try await files()
+        guard let root = try model.root else { return .null }
         let marks = Dictionary(try model.allChanges.map { ($0.path, Self.mark($0)) }) { first, _ in first }
         // A folder says that something in it changed.
         var changed: Set<String> = []
@@ -160,10 +164,10 @@ final class RemoteProject {
             }
         }
         var found: [String: JSONValue] = [:]
-        for path in paths.compactMap(\.stringValue) {
-            found[path] = .list(files.entries(in: path).filter { !$0.isFolder || !ProjectModel.editorFolders.contains($0.name) }) { entry in
+        for path in paths.compactMap(\.stringValue) where !path.split(separator: "/").contains("..") {
+            found[path] = .list(files.entries(in: path, with: ignored, root: root).filter { !$0.isFolder || !ProjectModel.editorFolders.contains($0.name) }) { entry in
                 let own = path.isEmpty ? entry.name : path + "/" + entry.name
-                return .array([.string(entry.name), .bool(entry.isFolder), .string(entry.isFolder ? changed.contains(own) ? "\u{2022}" : "" : marks[own] ?? "")])
+                return .array([.string(entry.name), .bool(entry.isFolder), .string(entry.isFolder ? changed.contains(own) ? "\u{2022}" : "" : marks[own] ?? "")] + (entry.isIgnored ? [.bool(true)] : []))
             }
         }
         return .object(found)
@@ -190,7 +194,7 @@ final class RemoteProject {
 
     private func find(_ message: JSONValue) async throws -> JSONValue {
         guard let query = FileQuery(message["text"]?.stringValue ?? "") else { return .array([]) }
-        return .list(try await files().files(matching: query, folders: true, limit: 60), JSONValue.string)
+        return .list(try await model.searchedFiles().files(matching: query, folders: true, limit: 60), JSONValue.string)
     }
 
     /// As Find in Files on the Mac. A new search ends the one before.
@@ -218,7 +222,9 @@ final class RemoteProject {
 
     private func file(_ path: String) async throws -> JSONValue {
         let model = try model
-        guard try await files().contains(path) || model.allChanges.contains(where: { $0.path == path }) else { throw RemoteProblem(text: "\(path) is not in the project any more.") }
+        let (files, ignored) = try await files()
+        let isIgnored = !path.split(separator: "/").contains("..") && ignored.contains(path)
+        guard files.contains(path) || isIgnored || model.allChanges.contains(where: { $0.path == path }) else { throw RemoteProblem(text: "\(path) is not in the project any more.") }
         // What was typed on the Mac is part of it.
         model.saveText()
         switch try await model.read({ try await $0.load(ChangedFile(path: path, status: .unchanged), since: "HEAD") }) {

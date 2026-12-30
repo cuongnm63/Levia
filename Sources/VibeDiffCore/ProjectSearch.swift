@@ -79,19 +79,34 @@ public struct SearchQuery: Equatable, Sendable {
 }
 
 extension GitClient {
-    /// Lines of tracked and untracked files that contain `text`, in the order of their paths. Ignored files are left out
-    /// unless they are tracked. Git is ended at `limit` matches, so a caller that wants to know whether there are more
+    /// Lines of the files that contain `text`, in the order of their paths, and after them those of files that git ignores.
+    /// Nothing is searched that `exclusions` cover. Git is ended at `limit` matches, so a caller that wants to know whether there are more
     /// asks for one more than it shows.
-    public func search(_ text: String, options: SearchOptions? = nil, limit: Int = 500) async throws -> [SearchMatch] {
+    public func search(_ text: String, options: SearchOptions? = nil, excluding exclusions: SearchExclusions = SearchExclusions(), limit: Int = 500) async throws -> [SearchMatch] {
         guard let query = SearchQuery(text, options: options), limit > 0 else { return [] }
         // `--untracked` leaves out every ignored file, also the tracked ones; those are searched by name.
-        async let others = grep(query, ["--untracked", "--exclude-standard"], only: options?.pathspecs ?? [], limit: limit)
+        async let others = grep(query, ["--untracked", "--exclude-standard"], only: (options?.pathspecs ?? []) + exclusions.pathspecs, limit: limit)
+        func isWanted(_ path: String) -> Bool { options?.accepts(path) ?? true && !exclusions.covers(path) }
         var ignored: [SearchMatch] = []
-        for batch in Self.batches(try await trackedIgnoredFiles().filter { options?.accepts($0) ?? true }) {
+        for batch in Self.batches(try await trackedIgnoredFiles().filter(isWanted)) {
             ignored += try await grep(query, paths: batch, limit: limit - ignored.count)
             if ignored.count >= limit { break }
         }
-        return Self.merge(try await others, ignored, limit: limit)
+        var found = Self.merge(try await others.filter { !exclusions.covers($0.path) }, ignored, limit: limit)
+        guard found.count < limit else { return found }
+        let root = layout.root
+        let loose = try await ignoredFiles(without: exclusions).filter { isWanted($0) && Self.isReadable(root.appendingPathComponent($0)) }.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+        for batch in Self.batches(loose) {
+            found += try await grep(query, ["--untracked", "--no-exclude-standard"], paths: batch, limit: limit - found.count)
+            if found.count >= limit { break }
+        }
+        return found
+    }
+
+    /// Git reads a file as a whole to search it, and a log can have any size.
+    private static func isReadable(_ file: URL) -> Bool {
+        var info = stat()
+        return lstat(file.path, &info) == 0 && info.st_mode & S_IFMT == S_IFREG && info.st_size <= FileContent.sizeLimit
     }
 
     private func grep(_ query: SearchQuery, _ scope: [String] = [], only pathspecs: [String] = [], paths: ArraySlice<String> = [], limit: Int) async throws -> [SearchMatch] {
@@ -156,15 +171,15 @@ extension GitClient {
         return merged
     }
 
-    /// Splits paths so that no process gets more argument bytes than the system allows (1 MB, with the environment).
-    static func batches(_ paths: [String], bytes limit: Int = 200_000) -> [ArraySlice<String>] {
+    /// Splits paths so that no process gets more arguments than `Process` takes (4,096), or more bytes than the system allows (1 MB, with the environment).
+    static func batches(_ paths: [String], bytes limit: Int = 200_000, count most: Int = 4000) -> [ArraySlice<String>] {
         var batches: [ArraySlice<String>] = []
         var start = 0
         var size = 0
         for (index, path) in paths.enumerated() {
             // Each argument also costs its end and a pointer.
             let cost = path.utf8.count + 9
-            if size + cost > limit, index > start {
+            if size + cost > limit || index - start == most, index > start {
                 batches.append(paths[start..<index])
                 start = index
                 size = 0

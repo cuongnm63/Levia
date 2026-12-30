@@ -125,11 +125,57 @@ import Testing
         try repo.git("add", "a.ts")
         for name in names { try repo.git("--literal-pathspecs", "add", "-f", "--", name) }
         let found = try await client.search("needle")
-        let expected = (names + ["a.ts", "src/z.ts"]).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+        // The untracked one that is ignored comes last.
+        let expected = (names + ["a.ts", "src/z.ts"]).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) } + ["dist/loose.js"]
         #expect(found.map(\.path) == expected)
         // One limit and one order over both kinds of files.
-        for limit in 1...8 { #expect(try await client.search("needle", limit: limit) == Array(found.prefix(limit)), "limit \(limit)") }
+        for limit in 1...9 { #expect(try await client.search("needle", limit: limit) == Array(found.prefix(limit)), "limit \(limit)") }
         #expect(try await client.search("nowhere").isEmpty)
+    }
+
+    @Test func ignoredFilesAreSearchedButNoExcludedFolders() async throws {
+        let (repo, client) = try await client([".gitignore": "node_modules\n.env\ndist/\nbig.log\n", "src/cart.ts": "needle\n", "docs/cart.md": "needle\n"])
+        try repo.commitAll()
+        for path in [".env", "dist/js/cart.js", "dist/node_modules/x/cart.js", "node_modules/left/cart.js", "packages/a/node_modules/cart.js"] { try repo.write(path, "needle\n") }
+        try repo.write("big.log", "needle\n" + String(repeating: "x", count: FileContent.sizeLimit))
+        func found(_ exclusions: SearchExclusions = .init(), _ change: (inout SearchOptions) -> Void = { _ in }) async throws -> [String] {
+            var options = SearchOptions()
+            change(&options)
+            return try await client.search("needle", options: options, excluding: exclusions).map(\.path)
+        }
+        #expect(try await found() == ["docs/cart.md", "src/cart.ts", ".env", "dist/js/cart.js"])
+        #expect(try await found { $0.mask = "*.js" } == ["dist/js/cart.js"])
+        #expect(try await found { $0.folder = "dist" } == ["dist/js/cart.js"])
+
+        var exclusions = SearchExclusions()
+        for folder in ["docs", "dist"] { exclusions.setExcluded(true, folder) }
+        #expect(try await found(exclusions) == ["src/cart.ts", ".env"])
+        #expect(try await found(exclusions) { $0.mask = "*.md, *.ts" } == ["src/cart.ts"])
+        exclusions = SearchExclusions()
+        exclusions.setExcluded(false, "node_modules")
+        #expect(try await found(exclusions) == ["docs/cart.md", "src/cart.ts", ".env", "dist/js/cart.js", "node_modules/left/cart.js"])
+
+        func names(_ text: String, _ exclusions: SearchExclusions = .init()) async throws -> [String] {
+            await (try client.searchedFiles(without: exclusions)).files(matching: try #require(FileQuery(text)), folders: true, limit: 20)
+        }
+        // The project's own come first.
+        #expect(try await names("cart.") == ["docs/cart.md", "src/cart.ts", "dist/js/cart.js"])
+        #expect(try await names(".env") == [".env"])
+        #expect(try await names("big") == ["big.log"])
+        #expect(try await names("left", exclusions) == ["node_modules/left/", "node_modules/left/cart.js"])
+    }
+
+    @Test func exclusionsKnowTheirFolders() {
+        var exclusions = SearchExclusions()
+        #expect(exclusions.isExcluded("a/node_modules") && !exclusions.isInside("a/node_modules") && exclusions.isInside("a/node_modules/b"))
+        #expect(!exclusions.covers("my_node_modules/a") && !exclusions.covers("node_modules.md") && !exclusions.covers(""))
+        exclusions.setExcluded(true, "src/old")
+        #expect(exclusions.covers("src/old") && exclusions.covers("src/old/a.ts") && !exclusions.covers("src/older/a.ts"))
+        exclusions.setExcluded(false, "src/old")
+        exclusions.setExcluded(false, "a/node_modules")
+        #expect(!exclusions.covers("src/old/a.ts") && !exclusions.covers("a/node_modules/b") && exclusions.covers("node_modules/b"))
+        exclusions.setExcluded(true, "a/node_modules")
+        #expect(exclusions == SearchExclusions())
     }
 
     @Test func anIgnoredFileInAConflictIsFoundOnce() async throws {
@@ -154,6 +200,7 @@ import Testing
         #expect(batches.count > 5 && batches.flatMap { $0 } == (0..<100).map { "file\($0)" })
         #expect(GitClient.batches(["a", String(repeating: "x", count: 500), "b"], bytes: 100).map(\.count) == [1, 1, 1])
         #expect(GitClient.batches([]).isEmpty)
+        #expect(GitClient.batches(["a", "b", "c"], count: 2).map(\.count) == [2, 1])
 
         // More than the system takes as arguments of one process.
         let repo = try TemporaryRepo()

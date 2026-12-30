@@ -19,7 +19,7 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 ## What it does
 
 - Has its places as tabs at the top: **Code**, the whole project as a folder tree with the changed files marked; **Changes**; **Pull requests**; and **Issues**. The bar at the bottom has the terminal, the scripts that run, with the address they serve, the list of all scripts, and the history.
-- Lists modified, added, deleted and renamed files as a folder tree, and new files that git does not know yet. Files in `.gitignore` are left out there; in Code, the tree of all files, they stand in gray among the others. Names have WebStorm's colors: blue for changed, green for added, red for new files that were not added to git yet, gray for deleted.
+- Lists modified, added, deleted and renamed files as a folder tree, and new files that git does not know yet. Files in `.gitignore` are left out there; in Code, the tree of all files, they stand in gray among the others. Both searches, by name and in files, find them too, after the project's own. Names have WebStorm's colors: blue for changed, green for added, red for new files that were not added to git yet, gray for deleted.
 - Shows the project's own folder at the top of the tree, with everything else inside it. ⌘C and ⌘V copy files and folders there, also from and to Finder, and ⌘X and ⌘V move them: into the selected folder or beside the selected file, never over something with the same name. Tabs follow a moved file, and git sees its new place.
 - Opens a file of the tree with a double click; one click selects it, and with ⌘ or ⇧ several. Folders of editors, `.idea` and `.vscode`, are left out there.
 - Keeps every file you click in Changes, or open, in a tab above the code. Walking through the files with the keyboard uses one passing tab, in italics; a double click keeps it. A tab stays when its file is committed, and remembers where you were in it.
@@ -72,7 +72,7 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Lists the earlier conversations of the project when you open a chat, to go on with one of them or begin a new one; typing searches them. File › Continue Last Conversation takes the last one, which starts `claude --continue`.
 - Notifies you when Claude asks something, or is done after 30 seconds or more, unless you are looking at that chat. VibeDiff › Notify When Claude Asks or Is Done turns it off.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
-- Opens your projects on your phone, or in a browser on another computer, through Tailscale, a Cloudflare Tunnel or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. For your own pull requests you can ask people for a review there too, and the button to merge is below the checks, with what is in the way. The projects can be searched there and are in the same groups as on the Mac, and code can fill the screen sideways. See [Remote access](#remote-access).
+- Opens your projects on your phone, or in a browser on another computer, through Tailscale, a Cloudflare Tunnel or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. The bar at the bottom of a pull request has what comes next: Add reviewer and the button to merge for your own, with what is in the way, and Review for those of others. The projects can be searched there and are in the same groups as on the Mac, and code can fill the screen sideways. See [Remote access](#remote-access).
 - Is always dark. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
 
 ## Remote access
@@ -214,7 +214,7 @@ The two controls in the middle of the top choose how a change is shown and what 
 
 While a terminal or a script has the keyboard, ⌥↓ and ⌥↑ go to it, because shells and `claude` use them. A program that uses the mouse itself gets the clicks: hold ⌘ to open a link there, and ⌥ or ⇧ to select text. In the find bar and the search panel, Return goes to the next match or opens the result, and Esc closes them.
 
-Find in Files shows the lines it found with the colors they have in their files. It ignores upper and lower case until you turn on Match Case. Find in the open file always ignores it.
+Find in Files shows the lines it found with the colors they have in their files. It ignores upper and lower case until you turn on Match Case. No search goes into `node_modules`, nor into a folder that you exclude: right-click it in Code and choose Exclude from Search. Such a folder says “not searched” there, and the same menu takes it back in, also a `node_modules`. The page on the phone goes by the same choice. Ignored files over 2 MB are found by their name, but not searched. Find in the open file always ignores it.
 
 ## Measured figures
 

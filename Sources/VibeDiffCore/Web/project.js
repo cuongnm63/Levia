@@ -135,9 +135,9 @@ async function loadFolders(paths) {
 function showTree() {
   const rows = []
   const add = (folder, depth) => {
-    for (const [name, isFolder, mark] of tree.folders.get(folder) ?? []) {
+    for (const [name, isFolder, mark, isIgnored] of tree.folders.get(folder) ?? []) {
       const own = folder ? `${folder}/${name}` : name, isOpen = isFolder && tree.open.has(own)
-      const row = make("li", own === tree.shown ? "shown" : ""), button = make("button")
+      const row = make("li", `${own === tree.shown ? "shown" : ""}${isIgnored ? " ignored" : ""}`), button = make("button")
       button.style.paddingLeft = `${12 + Math.min(depth, 12) * 16}px`
       button.append(make("i", isFolder ? isOpen ? "open" : "closed" : ""), fileIcon(own, isFolder, isOpen), make("span", "", name))
       if (mark) button.append(isFolder ? make("b", "dot") : markOf(mark))
@@ -558,8 +558,7 @@ function showPull() {
   for (const button of $("pull-pages").children) button.setAttribute("aria-selected", button.dataset.page === pullPage)
   $("pull-pages").children[1].textContent = pull.files ? `Files ${pull.files.length}` : "Files"
   $("pull-ask").disabled = $("pull-answer").disabled = !isLoaded
-  // For the user's own the next step is merging, as soon as nothing is in the way.
-  $("pull-answer").className = pull.isOwn && pull.merging && !pull.merging.blocker ? "" : "main"
+  showDock(pull)
   if (!isLoaded) return box.replaceChildren(make("p", "empty", pull.problem ?? "Loading"))
   $("pull-name").textContent = pull.title
   $("pull-place").textContent = `${pull.label}, ${pull.author}`
@@ -579,18 +578,18 @@ function showPull() {
   const parts = [make("h2", "", pull.title), top, branches]
   if (pull.problem) parts.push(make("p", "hint", pull.problem))
   if (pull.body.length) parts.push(prose(pull.body))
-  if (pull.reviewers.length) parts.push(facts("Reviewers", pull.reviewers))
-  if (pull.canAsk) {
-    const buttons = make("div", "acts")
-    buttons.append(press("Ask for a review", "", () => askPeople(pull)))
-    parts.push(buttons)
-  }
+  if (pull.reviewers.length) parts.push(facts("Reviewers", pull.reviewers, pull.reviewers.length < 6))
   if (pull.checks.length) {
     const failed = pull.checks.filter(([, state]) => state === "failed").length, running = pull.checks.filter(([, state]) => state === "running").length
     parts.push(facts(failed ? `${count(failed, "check")} failed` : running ? `${count(running, "check")} running` : `${count(pull.checks.length, "check")} passed`, pull.checks, !!failed))
   }
-  if (pull.merging) parts.push(mergeStep(pull))
+  if (pull.merging && !pull.isOwn) parts.push(mergeStep(pull))
   if (pull.activity.length) parts.push(make("h3", "", "Activity"), ...pull.activity.map(one => one.thread ? threadCard(one.thread) : said(one)))
+  if (mergesInDock(pull)) {
+    const buttons = make("div", "acts")
+    buttons.append(press("Comment", "", review))
+    parts.push(buttons)
+  }
   keepOpen(box, parts)
 }
 const openPullFile = (file, paths = () => (known.pull.files ?? []).map(([one]) => one)) => open(changePlace(file, `pull ${pullKey(known.pull.id)}`, "pullDiff", { pull: known.pull.id }, paths), "pull")
@@ -643,7 +642,8 @@ function threadCard(thread) {
 }
 
 $("pull-ask").onclick = () => attempt(ask("pullText", { pull: known.pull.id }).then(toClaude))
-$("pull-answer").onclick = () => {
+$("pull-answer").onclick = review
+function review() {
   const pull = known.pull, send = (answer, text) => ask("review", { pull: pull.id, answer, text, commit: pull.commit })
   const about = `“${pull.title}” in ${pull.id.repository}, at commit ${pull.commit.slice(0, 7)}. ${pull.service} shows this as your review, and tells the author.`
   const actions = [["Comment", text => send("comment", text), true]]
@@ -685,9 +685,9 @@ function showPeople() {
   showChosen()
 }
 function showChosen(isSending = false) {
-  const { chosen } = people, hasTeam = [...chosen].some(one => one.isTeam)
+  const { chosen } = people
   $("people-send").disabled = isSending || !chosen.size
-  $("people-send").textContent = isSending ? "Asking" : chosen.size > 1 ? `Ask ${chosen.size} ${hasTeam ? "reviewers" : "people"} for a review` : chosen.size ? `Ask ${[...chosen][0].name} for a review` : "Ask for a review"
+  $("people-send").textContent = isSending ? "Adding" : chosen.size > 1 ? `Add ${chosen.size} reviewers` : chosen.size ? `Add ${[...chosen][0].name}` : "Add reviewer"
 }
 $("find-person").oninput = showPeople
 $("people-end").onclick = () => $("people").close()
@@ -698,13 +698,30 @@ $("people-send").onclick = async () => {
   try {
     await ask("askPeople", { pull: mine.pull.id, people: [...mine.chosen].map(({ name, isTeam }) => ({ name, isTeam })) })
     if (people === mine) $("people").close()
-    note(`Asked ${names.join(", ")}`)
+    note(`Asked ${names.join(", ")} for a review`)
   } catch (error) { note(error.message) }
   if (people === mine) showChosen()
 }
 
 /// The pull request that is being merged.
 let merging = null
+/// The user's own is merged, and that of somebody else reviewed.
+const mergesInDock = pull => !!(pull.isOwn && pull.merging)
+function showDock(pull) {
+  const { methods = [], blocker } = pull.merging ?? {}, isMerging = merging === pullKey(pull.id), merges = mergesInDock(pull), [name, reason] = $("merge-now").children
+  $("pull-people").hidden = !pull.canAsk
+  $("pull-answer").hidden = merges
+  $("pull-merge").hidden = !merges
+  if (!merges) return
+  name.textContent = isMerging ? "Merging" : sentence(methods[0][1])
+  reason.textContent = isMerging ? "" : blocker ?? ""
+  $("merge-now").disabled = $("merge-other").disabled = isMerging || !!blocker
+  $("merge-other").hidden = methods.length < 2 || !!blocker
+}
+const mergeBy = ([method, title, meaning]) => merge(known.pull, method, sentence(title), meaning)
+$("merge-now").onclick = () => mergeBy(known.pull.merging.methods[0])
+$("merge-other").onclick = () => choose(known.pull.merging.methods.map(one => [sentence(one[1]), () => mergeBy(one), one[2]]))
+$("pull-people").onclick = () => askPeople(known.pull)
 function mergeStep(pull) {
   const { methods, blocker } = pull.merging, box = make("div", "merge"), isMerging = merging === pullKey(pull.id)
   const buttons = methods.map(([method, title, meaning], index) => {

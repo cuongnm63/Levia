@@ -41,6 +41,21 @@ struct RemoteProjectTests {
         #expect(try await project.work("unheard of", .object([:])) == nil)
     }
 
+    @Test func ignoredFilesAreThereAsOnTheMac() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.write(".gitignore", ".env\n")
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        fixture.write(".env", "TEA=1\n")
+        let (_, project, _) = await open(fixture)
+        defer { project.end() }
+        let folders = try #require(try await project.work("folders", object(["paths": .array([.string(""), .string("../")])])))
+        #expect(list(folders[""]).contains(.array([.string(".env"), .bool(false), .string(""), .bool(true)])) && folders["../"] == nil)
+        #expect(try await project.work("find", object(["text": .string(".env")])) == .array([.string(".env")]))
+        #expect(try await list(project.work("file", object(["path": .string(".env")]))?["rows"]).count == 1)
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("file", object(["path": .string(".env/../../outside")])) }
+    }
+
     @Test func textIsFoundInAllFilesOrInOneFolder() async throws {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }

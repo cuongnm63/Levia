@@ -12,17 +12,20 @@ public struct FileTree: Equatable, Sendable {
     private let bytes: [UInt8]
     /// Where each path starts and ends, in byte order of the paths.
     private let ranges: [Range<UInt32>]
+    /// What git ignores is behind this byte.
+    private let ignoredFrom: UInt32
     public var count: Int { ranges.count }
 
-    /// `output`: paths ended by NUL, in any order. `deleted` are left out.
-    public init(_ output: Data, without deleted: [String] = []) {
-        bytes = [UInt8](output)
+    /// `output`: paths ended by NUL, in any order. `deleted` are left out, and what `exclusions` cover.
+    public init(_ output: Data, without deleted: [String] = [], ignored: [String] = [], exclusions: SearchExclusions? = nil) {
+        bytes = [UInt8](output) + ignored.flatMap { Array($0.utf8) + [0] }
+        ignoredFrom = UInt32(output.count)
         var found: [Range<UInt32>] = []
         var start = 0
         bytes.withUnsafeBufferPointer { bytes in
             for index in bytes.indices where bytes[index] == 0 {
                 // A name ending in a slash is another repository inside this one.
-                if index > start, bytes[index - 1] != 0x2F { found.append(UInt32(start)..<UInt32(index)) }
+                if index > start, bytes[index - 1] != 0x2F, exclusions?.covers(UnsafeBufferPointer(rebasing: bytes[start..<index])) != true { found.append(UInt32(start)..<UInt32(index)) }
                 start = index + 1
             }
             found.sort { Self.compare(bytes, $0, $1) < 0 }
@@ -45,6 +48,8 @@ public struct FileTree: Equatable, Sendable {
     func withPath<T>(_ index: Int, _ body: (UnsafeBufferPointer<UInt8>) -> T) -> T {
         bytes.withUnsafeBufferPointer { body(UnsafeBufferPointer(rebasing: $0[Int(ranges[index].lowerBound)..<Int(ranges[index].upperBound)])) }
     }
+
+    func isIgnored(_ index: Int) -> Bool { ranges[index].lowerBound >= ignoredFrom }
 
     public func contains(_ path: String) -> Bool {
         let key = Array(path.utf8)
@@ -110,6 +115,13 @@ extension GitClient {
     public func fileTree() async throws -> FileTree {
         let (all, missing) = try await listedPaths()
         return FileTree(all, without: missing)
+    }
+
+    /// For finding a file by its name: also the ignored ones, and none that `exclusions` cover.
+    public func searchedFiles(without exclusions: SearchExclusions) async throws -> FileTree {
+        async let ignored = try? ignoredFiles(without: exclusions)
+        let (all, missing) = try await listedPaths()
+        return FileTree(all, without: missing, ignored: await ignored ?? [], exclusions: exclusions)
     }
 
     private func listedPaths() async throws -> (all: Data, missing: [String]) {
