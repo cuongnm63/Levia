@@ -1,0 +1,8 @@
+{
+  "name": "vibediff",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "codebyc.com", "custom_domain": true }],
+  "assets": { "directory": "./website", "base_path": "/vibediff" }
+}
