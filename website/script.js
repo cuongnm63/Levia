@@ -455,58 +455,73 @@
     flash(button, "Copied");
   });
 
-  // How light it is: what VibeDiff takes of the memory and of the disk.
-  // How full the bar is after so many milliseconds: up, a moment at the top, down, and two small jumps where it lands.
-  function drop(ms, rest) {
-    if (ms < 650) return rest + (1 - rest) * (1 - Math.pow(1 - ms / 650, 3));
-    if (ms < 850) return 1;
-    if (ms < 1300) return 1 - (1 - rest) * Math.pow((ms - 850) / 450, 3);
-    const jump = ms < 1560 ? [1300, 260, 0.07] : [1560, 160, 0.02], t = (ms - jump[0]) / jump[1];
-    return rest + (t < 1 ? 4 * t * (1 - t) * jump[2] : 0);
+  // How light it is: a window of Activity Monitor, with a column and a case to choose
+
+  const mon = $("#mon"), columns = $$(".mrow button", mon), area = $("polygon", mon), curve = $("polyline", mon), TOP = 160;
+  let levels = levelsOf($(".cases.on .on", mon)), latest = 0;
+
+  function levelsOf(choice) {
+    return choice.dataset.n.split(" ").flatMap((run) => { const [n, times] = run.split("x"); return Array(+times).fill(+n); });
   }
 
-  // `full`: the bar first runs full, which it does once, when the file is reached.
-  function weigh(room, choice, full = false, wait = 0) {
-    const n = +choice.dataset.n, takes = $(".takes", room), number = $("b", takes), bar = $(".tube i", room);
-    const mine = room.turn = (room.turn || 0) + 1, total = +room.dataset.total, from = parseFloat(bar.style.width) / 100 * total;
-    $$(".picks button", room).forEach((other) => {
-      other.classList.toggle("on", other === choice);
-      other.setAttribute("aria-pressed", other === choice);
-    });
-    takes.classList.remove("rising", "landed");
-    takes.style.minHeight = "";
-    $("span", takes).textContent = choice.dataset.say;
-    number.textContent = `${n} MB`;
-    if (full) {
-      // The long numbers on the way must not move what is below.
-      takes.style.minHeight = `${takes.getBoundingClientRect().height}px`;
-      takes.classList.add("rising");
-    }
-    const start = performance.now() + wait, length = !moves ? 0 : full ? 1720 : 600;
+  function draw(values) {
+    levels = values;
+    const points = values.map((n, k) => `${k * 10},${(TOP - n).toFixed(2)}`).join(" ");
+    curve.setAttribute("points", points);
+    area.setAttribute("points", `0,${TOP} ${points} 600,${TOP}`);
+  }
+
+  // How full the graph is after so many milliseconds: up, a moment at the top, down, and two small jumps where it lands.
+  function drop(ms) {
+    if (ms < 650) return 1 - Math.pow(1 - ms / 650, 3);
+    if (ms < 850) return 1;
+    if (ms < 1300) return 1 - Math.pow((ms - 850) / 450, 3);
+    const jump = ms < 1560 ? [1300, 260, 0.07] : [1560, 160, 0.02], t = (ms - jump[0]) / jump[1];
+    return t < 1 ? 4 * t * (1 - t) * jump[2] : 0;
+  }
+
+  // `full`: the graph first runs full, which it does once, when the file is reached.
+  function measure(choice, full = false) {
+    const group = choice.parentElement, of = group.dataset.of, mine = ++latest, from = levels, to = levelsOf(choice);
+    const big = $(".mbig b", mon), unit = of === "cpu" ? "%" : " MB", most = (all) => Math.max(...all);
+    mon.dataset.of = of;
+    $$(".cases", mon).forEach((other) => other.classList.toggle("on", other === group));
+    $$("button", group).forEach((other) => mark(other, other === choice));
+    columns.forEach((column) => mark(column, column.dataset.of === of));
+    $(".mrow .on b", mon).textContent = of === "cpu" ? "0.0%" : `${most(to) === 140 ? 95 : most(to)} MB`;
+    $(".mbig span", mon).textContent = choice.dataset.say;
+    $$(".mgraph i b", mon).forEach((label, k) => { label.textContent = `${(k + 1) * 50}${unit}`; });
+    $(".mgraph i:nth-of-type(3)", mon).hidden = of === "cpu";
+    $(".mtimes", mon).replaceChildren(...choice.dataset.times.split(",").map((time) => { const span = document.createElement("span"); span.textContent = time; return span; }));
+    const start = performance.now() + (full ? 300 : 0), length = !moves ? 0 : full ? 1720 : 450;
     const step = (now) => {
-      if (room.turn !== mine) return;
-      const ms = Math.max(0, now - start), done = ms >= length;
-      const shown = done ? n : full ? drop(ms, n / total) * total : from + (n - from) * (1 - Math.pow(1 - ms / 600, 3));
-      bar.style.width = `${shown / total * 100}%`;
-      number.textContent = `${Math.round(full && ms >= 1300 ? n : shown).toLocaleString("en-US")} MB`;
-      if (full && ms >= 1300) takes.classList.add("landed");
-      if (!done) return requestAnimationFrame(step);
-      takes.classList.remove("rising");
-      takes.style.minHeight = "";
+      if (latest !== mine) return;
+      const ms = Math.max(0, now - start), t = Math.min(1, ms / 450);
+      if (ms >= length) {
+        draw(to);
+        big.textContent = choice.dataset.big;
+        mon.classList.remove("filling");
+        return;
+      }
+      draw(to.map((n, k) => full ? n + (TOP - n) * drop(ms) : from[k] + (n - from[k]) * (1 - Math.pow(1 - t, 3))));
+      if (full) mon.classList.toggle("filling", ms < 1300);
+      big.textContent = full && ms >= 1300 ? choice.dataset.big : `${Math.round(most(levels))}${unit}`;
+      requestAnimationFrame(step);
     };
     step(performance.now());
   }
 
-  const rooms = $$(".room section");
-  rooms.forEach((room) => {
-    const picks = $$(".picks button", room);
-    picks.forEach((choice) => choice.addEventListener("click", () => weigh(room, choice)));
-    $(".tube", room).addEventListener("click", () => weigh(room, picks[(picks.findIndex((choice) => choice.classList.contains("on")) + 1) % picks.length]));
-  });
-
-  function countUp() {
-    rooms.forEach((room, k) => weigh(room, $(".picks .on", room), true, 300 + k * 450));
+  function mark(button, on) {
+    button.classList.toggle("on", on);
+    button.setAttribute("aria-pressed", on);
   }
+
+  $$(".cases button", mon).forEach((choice) => choice.addEventListener("click", () => measure(choice)));
+  columns.forEach((column) => column.addEventListener("click", () => measure($(`.cases[data-of="${column.dataset.of}"] .on`, mon))));
+  $(".mgraph", mon).addEventListener("click", () => {
+    const all = $$(".cases.on button", mon);
+    measure(all[(all.findIndex((choice) => choice.classList.contains("on")) + 1) % all.length]);
+  });
 
   // The notifications: a new one comes to the Mac and the phone, and a click on it opens the chat there
 
@@ -656,7 +671,7 @@
       if (!entry.isIntersecting) return;
       seen.unobserve(entry.target);
       entry.target.classList.add("seen");
-      if (entry.target.id === "light" && moves) countUp();
+      if (entry.target.id === "light" && moves) measure($(".cases.on .on", mon), true);
       if (entry.target.id === "notify" && moves) setTimeout(() => ring(alerts.dataset.kind), 500);
     }), { rootMargin: "0px 0px -14% 0px" });
     files.forEach((file) => { spy.observe(file); seen.observe(file); });

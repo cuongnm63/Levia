@@ -172,28 +172,37 @@
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>light.md</b></span><span class="cnt"><i class="pl">+5</i></span></header>
     <div class="page">
       <h2 class="big">Small download, low RAM.</h2>
-      <div class="room">
-        <section data-total="8192">
-          <p class="whose"><b>RAM</b><span>of 8 GB</span></p>
-          <div class="tube"><i style="width:0.427%"></i><span>the rest of your RAM</span></div>
-          <p class="takes"><b>35 MB</b> <span>VibeDiff, just opened</span></p>
-          <div class="picks">
-            <button type="button" class="on" data-n="35" data-say="VibeDiff, just opened" aria-pressed="true"><b>35 MB</b>just opened</button>
-            <button type="button" data-n="95" data-say="VibeDiff with a 10,000-line file open" aria-pressed="false"><b>95 MB</b>10,000-line file</button>
-            <button type="button" data-n="128" data-say="VibeDiff in a repo with 100,000 files" aria-pressed="false"><b>128 MB</b>100,000 files</button>
+      <div class="mon" id="mon" data-of="memory">
+        <p class="mhead" aria-hidden="true"><i></i><i></i><i></i><b>Activity Monitor</b></p>
+        <div class="mrow">
+          <p><span>Process name</span><b><span class="mico"><img src="media/icon.png" alt=""></span>VibeDiff</b></p>
+          <button type="button" data-of="cpu" aria-pressed="false"><span>CPU</span><b>0.0%</b></button>
+          <button type="button" class="on" data-of="memory" aria-pressed="true"><span>Memory</span><b>60 MB</b></button>
+          <button type="button" data-of="disk" aria-pressed="false"><span>Disk</span><b>23 MB</b></button>
+        </div>
+        <p class="mbig" aria-live="polite"><b>44 to 60 MB</b> <span>between files, in 30 minutes with 100 files</span></p>
+        <div class="mgraph" aria-hidden="true">
+          <i style="--y:50"><b>50 MB</b></i><i style="--y:100"><b>100 MB</b></i><i style="--y:150"><b>150 MB</b></i>
+          <svg viewBox="0 0 600 160" preserveAspectRatio="none"><polygon points="0,160 0,125 10,125 20,100 30,100 40,100 50,100 60,100 70,100 80,100 90,116 100,116 110,116 120,116 130,116 140,100 150,100 160,100 170,100 180,100 190,116 200,116 210,116 220,116 230,116 240,116 250,116 260,116 270,100 280,100 290,100 300,100 310,100 320,100 330,100 340,100 350,100 360,100 370,100 380,116 390,116 400,116 410,116 420,116 430,100 440,100 450,100 460,116 470,116 480,116 490,116 500,116 510,116 520,100 530,100 540,100 550,100 560,100 570,116 580,116 590,116 600,116 600,160"/><polyline points="0,125 10,125 20,100 30,100 40,100 50,100 60,100 70,100 80,100 90,116 100,116 110,116 120,116 130,116 140,100 150,100 160,100 170,100 180,100 190,116 200,116 210,116 220,116 230,116 240,116 250,116 260,116 270,100 280,100 290,100 300,100 310,100 320,100 330,100 340,100 350,100 360,100 370,100 380,116 390,116 400,116 410,116 420,116 430,100 440,100 450,100 460,116 470,116 480,116 490,116 500,116 510,116 520,100 530,100 540,100 550,100 560,100 570,116 580,116 590,116 600,116"/></svg>
+        </div>
+        <p class="mtimes" aria-hidden="true"><span>0 min</span><span>10</span><span>20</span><span>30 min</span></p>
+        <div class="mcases">
+          <div class="cases on" data-of="memory">
+            <button type="button" class="on" data-n="35x2 60x7 44x5 60x5 44x8 60x11 44x5 60x3 44x6 60x5 44x4" data-big="44 to 60 MB" data-say="between files, in 30 minutes with 100 files" data-times="0 min,10,20,30 min" aria-pressed="true"><b>44–60 MB</b>30 minutes</button>
+            <button type="button" data-n="35x61" data-big="35 MB" data-say="just opened" data-times="" aria-pressed="false"><b>35 MB</b>just opened</button>
+            <button type="button" data-n="95x13 140x2 95x18 140x2 95x15 140x2 95x9" data-big="95 MB" data-say="with a 10,000-line file open, 140 MB for a moment when it changes" data-times="" aria-pressed="false"><b>95 MB</b>10,000-line file</button>
+            <button type="button" data-n="128x61" data-big="128 MB" data-say="in a repo with 100,000 files" data-times="" aria-pressed="false"><b>128 MB</b>100,000 files</button>
           </div>
-        </section>
-        <section data-total="262144">
-          <p class="whose"><b>Disk</b><span>of 256 GB</span></p>
-          <div class="tube"><i style="width:0.009%"></i><span>the rest of your disk</span></div>
-          <p class="takes"><b>23 MB</b> <span>VibeDiff, installed</span></p>
-          <div class="picks">
-            <button type="button" class="on" data-n="23" data-say="VibeDiff, installed" aria-pressed="true"><b>23 MB</b>installed</button>
-            <button type="button" data-n="9" data-say="VibeDiff, the .dmg" aria-pressed="false"><b>9 MB</b>download</button>
+          <div class="cases" data-of="cpu">
+            <button type="button" class="on" data-n="0x61" data-big="0.0%" data-say="of the processor when nothing happens" data-times="0 min,1,2 min" aria-pressed="true"><b>0.0%</b>idle</button>
           </div>
-        </section>
+          <div class="cases" data-of="disk">
+            <button type="button" class="on" data-n="23x61" data-big="23 MB" data-say="installed" data-times="" aria-pressed="true"><b>23 MB</b>installed</button>
+            <button type="button" data-n="9x61" data-big="9 MB" data-say="to download" data-times="" aria-pressed="false"><b>9 MB</b>download</button>
+          </div>
+        </div>
       </div>
-      <p class="note"><a href="https://github.com/cuongnm63/VibeDiff#measured-figures">How it was measured</a></p>
+      <p class="note">VibeDiff alone: Claude Code needs memory of its own. The curves are drawn from the measured figures. <a href="https://github.com/cuongnm63/VibeDiff#measured-figures">How it was measured</a></p>
     </div>
   </article>
 
