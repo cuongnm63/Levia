@@ -558,6 +558,8 @@ function showPull() {
   for (const button of $("pull-pages").children) button.setAttribute("aria-selected", button.dataset.page === pullPage)
   $("pull-pages").children[1].textContent = pull.files ? `Files ${pull.files.length}` : "Files"
   $("pull-ask").disabled = $("pull-answer").disabled = !isLoaded
+  // For the user's own the next step is merging, as soon as nothing is in the way.
+  $("pull-answer").className = pull.isOwn && pull.merging && !pull.merging.blocker ? "" : "main"
   if (!isLoaded) return box.replaceChildren(make("p", "empty", pull.problem ?? "Loading"))
   $("pull-name").textContent = pull.title
   $("pull-place").textContent = `${pull.label}, ${pull.author}`
@@ -587,6 +589,7 @@ function showPull() {
     const failed = pull.checks.filter(([, state]) => state === "failed").length, running = pull.checks.filter(([, state]) => state === "running").length
     parts.push(facts(failed ? `${count(failed, "check")} failed` : running ? `${count(running, "check")} running` : `${count(pull.checks.length, "check")} passed`, pull.checks, !!failed))
   }
+  if (pull.merging) parts.push(mergeStep(pull))
   if (pull.activity.length) parts.push(make("h3", "", "Activity"), ...pull.activity.map(one => one.thread ? threadCard(one.thread) : said(one)))
   keepOpen(box, parts)
 }
@@ -648,10 +651,7 @@ $("pull-answer").onclick = () => {
     actions.unshift(["Request changes", async text => { if (!await question(`Request changes to ${pull.label}?`, about, "Request changes")) return false; await send("changes", text) }],
       ["Approve", async text => { if (!await question(`Approve ${pull.label}?`, about, "Approve")) return false; await send("approve", text); note("Approved") }, false, false])
   }
-  const comment = () => write({ title: `Review ${pull.label}`, hint: "What do you think of it?", actions })
-  const { methods = [], blocker } = pull.merging ?? {}
-  if (!pull.merging && !pull.canAsk) return comment()
-  choose([["Review", comment], ...(pull.canAsk ? [["Ask for a review", () => askPeople(pull)]] : []), ...(blocker ? [[`Merge`, () => question(`${pull.label} cannot be merged now`, `${blocker}.`), blocker]] : methods.map(([method, title, meaning]) => [title, () => merge(pull, method, title, meaning)]))])
+  write({ title: `Review ${pull.label}`, hint: "What do you think of it?", actions })
 }
 
 /// The people and teams that can be asked, those that were chosen, and for which pull request.
@@ -703,10 +703,29 @@ $("people-send").onclick = async () => {
   if (people === mine) showChosen()
 }
 
+/// The pull request that is being merged.
+let merging = null
+function mergeStep(pull) {
+  const { methods, blocker } = pull.merging, box = make("div", "merge"), isMerging = merging === pullKey(pull.id)
+  const buttons = methods.map(([method, title, meaning], index) => {
+    const button = press(isMerging && !index ? "Merging" : sentence(title), index ? "" : "main", () => merge(pull, method, sentence(title), meaning))
+    button.disabled = isMerging || !!blocker
+    return button
+  })
+  if (blocker && !isMerging) box.append(make("p", "hint", `Cannot be merged now: ${blocker}`))
+  box.append(...buttons)
+  return box
+}
 async function merge(pull, method, title, meaning) {
   const failed = pull.checks.some(([, state]) => state === "failed"), running = pull.checks.some(([, state]) => state === "running")
   const text = `“${pull.title}”\nfrom ${pull.head} into ${pull.base} of ${pull.id.repository}, at commit ${pull.commit.slice(0, 7)}.\n\n${meaning} VibeDiff cannot undo it.${failed ? "\n\nSome checks failed." : running ? "\n\nSome checks are still running." : ""}`
-  if (await question(`${title} ${pull.label}?`, text, title)) attempt(ask("mergePull", { pull: pull.id, method, commit: pull.commit }).then(() => note("Merged")))
+  if (merging || !await question(`${title} ${pull.label}?`, text, title)) return
+  merging = pullKey(pull.id)
+  showPull()
+  await attempt(ask("mergePull", { pull: pull.id, method, commit: pull.commit }).then(() => note("Merged")))
+  merging = null
+  // The project can have been left in the meantime.
+  if (known.pull) showPull()
 }
 
 // Issues
