@@ -594,7 +594,7 @@ struct ReviewTests {
         (try #require(window.review).fileList.arrangedSubviews[1] as? PullFileRow)?.mouseDown(with: NSEvent())
         let code = try #require(popup(controller)).preview.code, view = code.codeView
         #expect(await waitUntil { view.comments != nil && view.diff?.new.count == 20 })
-        #expect(view.commentableRanges == [6..<13] && view.gutterWidth > plain)
+        #expect(view.diff?.commentableRanges == [6..<13] && view.gutterWidth > plain)
         let lines = view.rows.indices.compactMap { row -> Int? in
             if case .comment(let key, _) = view.spot(at: NSPoint(x: 6, y: view.top(ofRow: row) + 4)), key.side == .new { key.line } else { nil }
         }

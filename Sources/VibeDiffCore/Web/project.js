@@ -89,7 +89,7 @@ document.addEventListener("visibilitychange", () => { if (project) render() })
 const known = {}
 function seen(what, value) {
   known[what] = value
-  ;({ pulls: showPulls, pull: showPull, issues: showIssues, issue: showIssue, scripts: showScripts })[what]?.()
+  ;({ pulls: showPulls, pull: () => { showPull(); showTalks() }, issues: showIssues, issue: showIssue, scripts: showScripts })[what]?.()
 }
 
 function forgetParts() {
@@ -686,14 +686,15 @@ function said(one) {
   return card
 }
 
-function threadCard(thread) {
+/// `isHere`: below its lines in a diff, which need not be shown again.
+function threadCard(thread, isHere = false) {
   const card = make("details", "card"), title = make("summary"), code = make("div", "rows")
   card.dataset.is = thread.id
   card.open = !thread.isResolved
-  title.append(make("span", "path", `${thread.path.split("/").pop()}:${thread.line}`))
+  title.append(isHere ? make("strong", "", capital(linesText(thread))) : make("span", "path", `${thread.path.split("/").pop()}:${thread.line}`))
   if (thread.isResolved) title.append(chip("Resolved", "Approved")); else if (thread.isOutdated) title.append(chip("Outdated"))
   code.append(...thread.code.map(([kind, number, text]) => diffRow([kind, number, [text]])))
-  card.append(title, code)
+  card.append(title, ...(isHere ? [] : [code]))
   for (const comment of thread.comments) card.append(byline(comment.author, comment.date), prose(comment.body))
   const buttons = make("div", "acts"), values = { pull: known.pull.id, thread: thread.id }
   buttons.append(press("Reply", "", () => {
@@ -702,10 +703,80 @@ function threadCard(thread) {
     write({ title: "Reply", detail: `${thread.path}:${thread.line}`, hint: "Your answer", actions })
   }))
   if (thread.canResolve) buttons.append(press(thread.isResolved ? "Open again" : "Resolve", "", event => { event.target.disabled = true; attempt(ask("resolve", { ...values, isResolved: !thread.isResolved })) }))
-  if (!thread.isOutdated) buttons.append(press("Show code", "", () => openPullFile(thread.path)))
+  if (!thread.isOutdated && !isHere) buttons.append(press("Show code", "", () => openPullFile(thread.path)))
   buttons.append(press("Ask Claude", "", () => attempt(ask("pullText", values).then(toClaude))))
   card.append(buttons)
   return card
+}
+
+// Comments on the lines of a pull request
+
+/// The lines to comment on: `from` and `line`, in the old version if `isOld`.
+let picked = null, awaited = null
+const lineKey = (isOld, line) => `${isOld ? "old" : "new"} ${line}`
+const rowAt = (isOld, line) => $("diff-rows").querySelector(`:scope > [data-line="${lineKey(isOld, line)}"]`)
+
+function pick(next) {
+  picked = next
+  showPicked()
+}
+
+function showPicked() {
+  for (const row of $("diff-rows").querySelectorAll(":scope > .picked")) row.classList.remove("picked")
+  $("comment-bar").hidden = !picked
+  $("comment-bar").previousElementSibling.hidden = !!picked
+  if (!picked) return
+  const { isOld, from, line } = picked
+  for (let one = from; one <= line; one++) rowAt(isOld, one)?.classList.add("picked")
+  $("comment-lines").textContent = capital(linesText(picked))
+}
+const capital = text => text[0].toUpperCase() + text.slice(1)
+const linesText = ({ isOld, from, line }) => `${isOld ? "removed " : ""}${from === line ? `line ${line}` : `lines ${from}–${line}`}`
+
+$("diff-rows").onclick = event => {
+  const row = event.target.closest("#diff-rows > [data-open]")
+  // Text was marked to copy it.
+  if (!row || !getSelection().isCollapsed) return
+  const [side, number] = row.dataset.line.split(" "), isOld = side === "old", at = Number(number)
+  if (picked?.isOld === isOld) {
+    if (picked.from === at && picked.line === at) return pick(null)
+    const from = Math.min(picked.from, at), line = Math.max(picked.line, at)
+    if (at < picked.from || at > picked.line) {
+      let isWhole = true
+      for (let one = from; one <= line; one++) isWhole &&= !!rowAt(isOld, one)?.hasAttribute("data-open")
+      if (isWhole) return pick({ isOld, from, line })
+    }
+  }
+  pick({ isOld, from: at, line: at })
+}
+$("comment-end").onclick = () => pick(null)
+$("comment-write").onclick = () => {
+  const mine = change, lines = picked
+  write({ title: "Comment", detail: `${mine.path}, ${linesText(lines)}`, hint: "Your comment", actions: [["Comment", async text => {
+    awaited = lineKey(lines.isOld, lines.line)
+    try { await ask("comment", { ...mine.values, path: mine.path, ...lines, commit: mine.commit, text }) } catch (error) { awaited = null; throw error }
+    if (change === mine) pick(null)
+    note("Commented", "done")
+  }, true]] })
+}
+
+/// What was said about the lines on screen, below them.
+function showTalks() {
+  const box = $("diff-rows"), open = new Map([...box.querySelectorAll(":scope > .card")].map(card => [card.dataset.is, card.open]))
+  for (const card of box.querySelectorAll(":scope > .card")) card.remove()
+  if (!change?.commit || known.pull?.commit !== change.commit || pullKey(known.pull.id) !== pullKey(change.values.pull)) return
+  for (const { thread } of known.pull.activity) {
+    if (!thread || thread.isOutdated || thread.path !== change.path) continue
+    let after = rowAt(thread.isOld, thread.line)
+    if (!after) continue
+    while (after.nextElementSibling?.matches(".card")) after = after.nextElementSibling
+    const card = threadCard(thread, true)
+    if (open.has(thread.id) && thread.isResolved === (box.resolved?.has(thread.id) ?? false)) card.open = open.get(thread.id)
+    after.after(card)
+    // It comes a moment after it was sent, and can be below what is on screen.
+    if (!open.has(thread.id) && awaited === lineKey(thread.isOld, thread.line)) { awaited = null; card.scrollIntoView({ block: "nearest" }) }
+  }
+  box.resolved = new Set(known.pull.activity.filter(one => one.thread?.isResolved).map(one => one.thread.id))
 }
 
 $("pull-ask").onclick = () => attempt(ask("pullText", { pull: known.pull.id }).then(toClaude))

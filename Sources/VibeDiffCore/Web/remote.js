@@ -656,6 +656,7 @@ function changePlace(path, of, action, values, siblings) {
   place.fill = () => {
     change = { path, of, action, values, siblings }
     isWhole = false
+    pick(null)
     showPath("diff", path)
     endLookFor("diff")
     $("diff-count").textContent = ""
@@ -714,13 +715,16 @@ async function loadDiff(isAgain = false) {
   if (diff.message) return $("diff-rows").replaceChildren()
   $("diff-count").replaceChildren(...counts(diff.added, diff.removed))
   const place = $("diff-scroll").scrollTop
-  $("diff-rows").replaceChildren(...diff.rows.map(diffRow), ...moreRows(diff.more))
+  mine.commit = diff.commit
+  $("diff-rows").replaceChildren(...(diff.commit ? [make("p", "hint", "Tap a line to comment on it.")] : []), ...diff.rows.map(diffRow), ...moreRows(diff.more))
+  showPicked()
+  showTalks()
   $("diff-scroll").scrollTop = isAgain ? place : 0
   lookFor("diff", true)
 }
 const moreRows = count => count ? [make("p", "empty", `${count} more lines are only shown on the Mac`)] : []
 
-function diffRow([kind, number, runs]) {
+function diffRow([kind, number, runs, takesComments]) {
   if (kind === "f") {
     const button = make("button", "", `${number} unchanged lines`)
     button.onclick = () => { isWhole = true; loadDiff(true) }
@@ -728,6 +732,8 @@ function diffRow([kind, number, runs]) {
   }
   const row = make("div", kind)
   row.append(make("span", "", String(number)), codeOf(runs))
+  row.dataset.line = lineKey(kind === "r", number)
+  row.toggleAttribute("data-open", !!takesComments)
   return row
 }
 

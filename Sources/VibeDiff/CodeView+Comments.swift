@@ -15,25 +15,12 @@ extension CodeView {
         let column: LineSide?
     }
 
-    /// GitHub and GitLab take comments only this near to a change.
-    private static let reach = 3
     private static let buttonSize: CGFloat = 15
 
     var commentSpace: CGFloat { comments == nil ? 0 : 18 }
 
-    /// Lines of the new version around the changes; those around two near changes are one range.
-    var commentableRanges: [Range<Int>] {
-        guard let diff else { return [] }
-        var ranges: [Range<Int>] = []
-        for hunk in diff.hunks {
-            let range = max(0, hunk.new.lowerBound - Self.reach)..<min(diff.new.count, hunk.new.upperBound + Self.reach)
-            if let last = ranges.last, range.lowerBound <= last.upperBound { ranges[ranges.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound) } else { ranges.append(range) }
-        }
-        return ranges
-    }
-
     private func canComment(_ key: LineKey) -> Bool {
-        key.side == .new ? commentableRanges.contains { $0.contains(key.line) } : diff?.hunks.contains { $0.old.contains(key.line) } ?? false
+        diff?.canComment(key.line...key.line, isOld: key.side == .old) ?? false
     }
 
     /// What the services call the line: one that did not change belongs to the new version, in both halves.
@@ -83,13 +70,7 @@ extension CodeView {
     func commentedLines(at key: LineKey) -> ClosedRange<Int> {
         let line = key.line + 1
         guard let code = selectedCode, code.isOld == (key.side == .old), code.lines.contains(line) else { return line...line }
-        let ranges = key.side == .new ? commentableRanges : diff?.hunks.map(\.old) ?? []
-        return ranges.contains { $0.contains(code.lines.lowerBound - 1) && $0.contains(code.lines.upperBound - 1) } ? code.lines : line...line
-    }
-
-    func place(of spot: CodeSpot, oldPath: String) -> CommentPlace? {
-        guard let diff else { return nil }
-        return CommentPlace(spot: spot, oldPath: oldPath, first: diff.codeLine(spot.lines.lowerBound - 1, isOld: spot.isOld), last: diff.codeLine(spot.lines.upperBound - 1, isOld: spot.isOld))
+        return diff?.canComment((code.lines.lowerBound - 1)...(code.lines.upperBound - 1), isOld: code.isOld) == true ? code.lines : line...line
     }
 
     /// The last selected line, when it can be commented on.

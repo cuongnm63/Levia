@@ -161,6 +161,28 @@ public struct CodeLine: Equatable, Sendable {
 }
 
 extension FileDiff {
+    /// GitHub and GitLab take comments only this near to a change.
+    private static let commentReach = 3
+
+    /// Lines of the new version around the changes; those around two near changes are one range.
+    public var commentableRanges: [Range<Int>] {
+        var ranges: [Range<Int>] = []
+        for hunk in hunks {
+            let range = max(0, hunk.new.lowerBound - Self.commentReach)..<min(new.count, hunk.new.upperBound + Self.commentReach)
+            if let last = ranges.last, range.lowerBound <= last.upperBound { ranges[ranges.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound) } else { ranges.append(range) }
+        }
+        return ranges
+    }
+
+    /// `lines` from 0, all of them near the same change.
+    public func canComment(_ lines: ClosedRange<Int>, isOld: Bool) -> Bool {
+        (isOld ? hunks.map(\.old) : commentableRanges).contains { $0.contains(lines.lowerBound) && $0.contains(lines.upperBound) }
+    }
+
+    public func place(of spot: CodeSpot, oldPath: String) -> CommentPlace {
+        CommentPlace(spot: spot, oldPath: oldPath, first: codeLine(spot.lines.lowerBound - 1, isOld: spot.isOld), last: codeLine(spot.lines.upperBound - 1, isOld: spot.isOld))
+    }
+
     /// `line` from 0.
     public func codeLine(_ line: Int, isOld: Bool) -> CodeLine {
         if let hunk = hunks.first(where: { (isOld ? $0.old : $0.new).contains(line) }) {

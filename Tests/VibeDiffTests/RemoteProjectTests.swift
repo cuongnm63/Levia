@@ -242,6 +242,53 @@ struct RemoteProjectTests {
         #expect(shown()?["issue"]?["title"] == .string("Count cups"))
     }
 
+    @Test func aLineOfAPullRequestIsCommentedOn() async throws {
+        let gh = try FakeGitHub(), pull = FakeGitHub.pull(12, "Coupons"), base = String(repeating: "c", count: 40), head = String(repeating: "a", count: 40)
+        try gh.answer("--method POST", "{}")
+        try gh.answerInbox(waiting: [pull])
+        try gh.answerDetails(FakeGitHub.details(pull))
+        try gh.answer("/pulls/12/files", "{\"filename\":\"src/cart.ts\",\"status\":\"modified\",\"additions\":1,\"deletions\":1}\n")
+        try gh.answer("/compare/", base)
+        try gh.answer("cart.ts?ref=\(base)", (1...20).map { "line \($0)\n" }.joined())
+        try gh.answer("cart.ts?ref=\(head)", (1...20).map { $0 == 10 ? "new\n" : "line \($0)\n" }.joined())
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        fixture.git(["remote", "add", "origin", "git@github.com:shop/coffee.git"])
+        let reviews = ReviewMonitors(make: { source in
+            ReviewMonitor(source, pauses: .init(list: .milliseconds(100), open: .milliseconds(100), idle: .seconds(600)), isActive: { false }, connect: { GitHubClient(repositories: source.repositories, environment: gh.environment) })
+        })
+        let (_, project, sent) = await open(fixture, reviews: reviews)
+        defer { project.end() }
+        let id = object(["repository": .string("shop/coffee"), "number": .number(12)])
+        _ = try await project.work("look", object(["list": .string("pulls")]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pulls" && !self.list(self.list($0.value["groups"]).first?["pulls"]).isEmpty } })
+        _ = try await project.work("look", object(["pull": id]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pull" && !self.list($0.value["files"]).isEmpty } })
+
+        let diff = try await project.work("pullDiff", object(["pull": id, "path": .string("src/cart.ts"), "whole": .bool(true)]))
+        let open = list(diff?["rows"]).compactMap { row -> String? in
+            guard case .array(let parts) = row, parts.count == 4, case .string(let kind) = parts[0], case .number(let line) = parts[1] else { return nil }
+            return "\(kind)\(Int(line))"
+        }
+        #expect(diff?["commit"] == .string(head) && open == ["c7", "c8", "c9", "r10", "a10", "c11", "c12", "c13"])
+
+        func comment(_ from: Double, _ line: Double, isOld: Bool = false, commit: String? = nil, text: String = "All of it") async throws {
+            _ = try await project.work("comment", object(["pull": id, "path": .string("src/cart.ts"), "from": .number(from), "line": .number(line), "isOld": .bool(isOld), "commit": .string(commit ?? head), "text": .string(text)]))
+        }
+        await #expect(throws: RemoteProblem.self) { try await comment(2, 2) }
+        await #expect(throws: RemoteProblem.self) { try await comment(9, 14) }
+        await #expect(throws: RemoteProblem.self) { try await comment(9, 9, isOld: true) }
+        await #expect(throws: RemoteProblem.self) { try await comment(10, 10, commit: base) }
+        await #expect(throws: RemoteProblem.self) { try await comment(10, 10, text: " ") }
+        #expect(gh.calls("--method POST").isEmpty)
+        try await comment(9, 11)
+        try await comment(10, 10, isOld: true)
+        let calls = gh.calls("--method POST")
+        #expect(calls.count == 2 && calls.first?.contains("\"start_line\":9") == true && calls.first?.contains("\"line\":11") == true && calls.first?.contains(head) == true)
+        #expect(calls.last?.contains("\"LEFT\"") == true && calls.last?.contains("start_line") == false)
+    }
+
     @Test func issuesNeedTheirProjectToShowThem() async throws {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }

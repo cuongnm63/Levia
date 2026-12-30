@@ -119,7 +119,11 @@ final class RemoteProject {
         let isWhole = message["whole"] == .bool(true)
         switch loaded {
         case .message(let text): return .object(["message": .string(text)])
-        case .diff(let diff): return await Task.detached { RemoteDiff.value(diff, path: file.path, oldPath: file.oldPath, isWhole: isWhole) }.value
+        case .diff(let diff):
+            let pullCommit = file.revision?.pullRequest == nil ? nil : file.revision?.commit
+            guard case .object(var value) = await Task.detached(operation: { RemoteDiff.value(diff, path: file.path, oldPath: file.oldPath, isWhole: isWhole, takesComments: pullCommit != nil) }).value else { return .null }
+            value["commit"] = pullCommit.map(JSONValue.string)
+            return .object(value)
         }
     }
 

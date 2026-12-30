@@ -38,7 +38,7 @@ extension RemoteProject {
 
     @concurrent private static func value(_ pull: PullRequestDetails, _ files: ReviewMonitor.Files?, _ viewer: String) async -> JSONValue {
         func thread(_ thread: PullRequestThread) -> JSONValue {
-            .object(["id": .string(thread.id), "path": .string(thread.spot.path), "line": .count(thread.spot.lines.upperBound), "isResolved": .bool(thread.isResolved), "isOutdated": .bool(thread.isOutdated),
+            .object(["id": .string(thread.id), "path": .string(thread.spot.path), "from": .count(thread.spot.lines.lowerBound), "line": .count(thread.spot.lines.upperBound), "isOld": .bool(thread.spot.isOld), "isResolved": .bool(thread.isResolved), "isOutdated": .bool(thread.isOutdated),
                      "canResolve": .bool(thread.canResolve), "code": .list(thread.code.suffix(4)) { .array([.string($0.kind == .added ? "a" : $0.kind == .removed ? "r" : "c"), .count($0.number), .string($0.text)]) },
                      "comments": .list(thread.comments) { .object(["author": .string($0.author), "date": .date($0.date), "body": blocks($0.body)]) }])
         }
@@ -102,7 +102,7 @@ extension RemoteProject {
     }
 
     func reviewWork(_ action: String, _ message: JSONValue) async throws -> JSONValue? {
-        guard ["pullDiff", "review", "people", "askPeople", "reply", "resolve", "mergePull", "pullText"].contains(action) else { return nil }
+        guard ["pullDiff", "review", "people", "askPeople", "comment", "reply", "resolve", "mergePull", "pullText"].contains(action) else { return nil }
         let window = try window, monitor = window.reviews
         guard let id = message["pull"].flatMap({ pullID($0, window) }), let details = monitor.details[id] else { throw RemoteProblem(text: "It is not loaded any more. Open it again.") }
         func thread() throws -> PullRequestThread {
@@ -138,6 +138,14 @@ extension RemoteProject {
             let chosen = people.filter { one in asked.contains { $0["name"]?.stringValue == one.name && ($0["isTeam"] == .bool(true)) == one.isTeam } }
             guard !chosen.isEmpty, chosen.count == asked.count else { throw RemoteProblem(text: "Some of them cannot be asked any more. Nobody was asked. Choose again.") }
             try await monitor.request(chosen, for: id)
+        case "comment":
+            guard !text.isEmpty else { throw RemoteProblem(text: "Write something first.") }
+            try requireSeen()
+            guard let file = monitor.files[id]?.files.first(where: { $0.file.path == message["path"]?.stringValue })?.file, let commit = file.revision?.commit,
+                  case .number(let first)? = message["from"], case .number(let last)? = message["line"], first >= 1, first <= last, last < 1e9, case .diff(let diff) = try await monitor.load(file) else { throw RemoteProblem(text: "These lines are not in it any more. Open the file again.") }
+            let spot = CodeSpot(path: file.path, lines: Int(first)...Int(last), isOld: message["isOld"] == .bool(true))
+            guard diff.canComment((spot.lines.lowerBound - 1)...(spot.lines.upperBound - 1), isOld: spot.isOld) else { throw RemoteProblem(text: "Only lines near a change can be commented on.") }
+            try await monitor.send(text, on: diff.place(of: spot, oldPath: file.oldPath ?? file.path), answering: nil, of: id, commit: commit)
         case "reply":
             guard !text.isEmpty else { throw RemoteProblem(text: "Write something first.") }
             try await monitor.reply(text, to: try thread(), of: id)

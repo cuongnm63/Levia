@@ -5,7 +5,7 @@ import VibeDiffCore
 nonisolated enum RemoteDiff {
     static let mostRows = 4000, longestLine = 2000
 
-    static func value(_ diff: FileDiff, path: String, oldPath: String?, isWhole: Bool) -> JSONValue {
+    static func value(_ diff: FileDiff, path: String, oldPath: String?, isWhole: Bool, takesComments: Bool = false) -> JSONValue {
         let all = diff.rows(in: .unified, expanded: isWhole ? nil : []), rows = all.prefix(mostRows)
         let old = Colors(diff.old, path: oldPath ?? path, isNeeded: diff.hunks.contains { !$0.old.isEmpty }), new = Colors(diff.new, path: path, isNeeded: true)
         let shown = rows.map { row -> JSONValue in
@@ -19,7 +19,8 @@ nonisolated enum RemoteDiff {
                     mark = isOld ? inlineChanges(old: text, new: diff.new[pair])?.old : inlineChanges(old: diff.old[pair], new: text)?.new
                 }
                 let kind = row.isChange ? isOld ? "r" : "a" : "c"
-                return .array([.string(kind), .number(Double(line + 1)), .array(runs(text, (isOld ? old : new).spans(line), mark.map { [$0] } ?? []))])
+                let parts: [JSONValue] = [.string(kind), .number(Double(line + 1)), .array(runs(text, (isOld ? old : new).spans(line), mark.map { [$0] } ?? []))]
+                return .array(takesComments && diff.canComment(line...line, isOld: isOld) ? parts + [.bool(true)] : parts)
             }
         }
         return .object([

@@ -194,7 +194,7 @@ extension ProjectWindowController {
         }
         content.onSend = { [weak self, weak content, weak popover, reviews] text in
             guard let self, let content, !content.isSending else { return }
-            guard let place = view.place(of: spot, oldPath: file.oldPath ?? file.path) else { return }
+            guard let place = view.diff?.place(of: spot, oldPath: file.oldPath ?? file.path) else { return }
             let thread = threads(in: file).filter { self.key($0.spot) == key }
             content.isSending = true
             Task {
