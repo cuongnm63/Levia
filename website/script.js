@@ -71,7 +71,7 @@
     $("#readn").textContent = `${n} of ${boxes.length} read`;
     if (n < boxes.length || allRead) return;
     allRead = true;
-    line("m sys").textContent = `All ${n} read. Your turn.`;
+    line("m sys").textContent = `All ${n} read.`;
     asking(true);
     again($("[data-dl]", $(".commit")), "pulse");
   }

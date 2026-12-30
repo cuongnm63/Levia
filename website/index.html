@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VibeDiff: review what Claude Code and Codex wrote, in a light Mac app</title>
-<meta name="description" content="See every change your AI agents make. VibeDiff is a small native macOS app for reviewing what Claude Code or Codex wrote and your pull requests, with an account for each project. 35 MB of memory after starting.">
+<meta name="description" content="See every change your AI agents make. VibeDiff is a small native macOS app for reading what Claude Code or Codex changed, and for reviewing pull requests.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f1012">
 <link rel="canonical" href="https://cuongnm63.github.io/VibeDiff/">
@@ -86,7 +86,7 @@
     <li data-in><label class="ck"><input type="checkbox" aria-label="install.md is read"><i></i></label><a href="#install"><i class="md">MD</i><span class="nm">install.md</span><span class="cnt"><i class="pl">+1</i></span></a></li>
   </ol>
   <div class="commit" data-in>
-    <p>Try it on the next thing your agent changes.</p>
+    <p>Free and open source.</p>
     <div class="row"><a class="btn p" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.8.3/VibeDiff-1.8.3.dmg" data-dl>Download for macOS</a><a class="btn" href="https://github.com/cuongnm63/VibeDiff">GitHub</a></div>
   </div>
 </nav>
@@ -98,11 +98,11 @@
     <span class="pos" id="pos" aria-hidden="true">1/6</span>
   </nav>
 
-  <article class="file seen" id="read" data-ask="what is this?" data-answer="VibeDiff shows every change beside this terminal. Your agent writes here, you read there.">
+  <article class="file seen" id="read" data-ask="what is this?" data-answer="A Mac app that shows the diff next to the terminal your agent runs in.">
     <div class="page">
       <h1 class="big" data-in><span class="same">See every change</span> <span class="now"><span class="was" aria-hidden="true"><i data-was="to your code."></i></span><span class="typed"><span class="ink"><button type="button" class="ai" aria-describedby="agents">your AI agents</button> make.</span></span></span></h1>
       <p id="agents" role="tooltip"><b>Supported today</b><span><i></i>Claude Code</span><span><i></i>Codex</span></p>
-      <p class="lead" data-in>A small Mac app: the diff in the middle, your agent in its own terminal beside it. This page is built the same way.</p>
+      <p class="lead" data-in>A small Mac app that puts the diff next to your agent’s terminal. This page has the same layout.</p>
     </div>
     <figure class="diff" id="diff" data-in>
       <figcaption><span class="path">src/<b>cart.ts</b></span><span class="cnt"><i class="pl">+5</i><i class="mi">−7</i></span><span class="modes js-only" role="group" aria-label="How to show the changes"><button type="button" class="on" data-mode="uni" aria-pressed="true" title="In one column" aria-label="In one column"><svg class="i" aria-hidden="true"><use href="#i-uni"/></svg></button><button type="button" data-mode="split" aria-pressed="false" title="Side by side" aria-label="Side by side"><svg class="i" aria-hidden="true"><use href="#i-split"/></svg></button></span></figcaption>
@@ -167,40 +167,40 @@
     </figure>
   </article>
 
-  <article class="file" id="light" data-ask="how light?" data-answer="A 9 MB download, 23 MB installed. It takes 35 MB of memory after starting, and 128 MB in a repository of 100,000 files.">
+  <article class="file" id="light" data-ask="how light?" data-answer="9 MB to download, 23 MB installed. About 35 MB of RAM when it opens, and 128 MB in a repo with 100,000 files.">
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>light.md</b></span><span class="cnt"><i class="pl">+5</i></span></header>
     <div class="page">
-      <h2 class="big">Made only for review, so it is light.</h2>
+      <h2 class="big">Small download, low RAM.</h2>
       <div class="room">
         <section data-total="8192">
-          <p class="whose"><b>The memory of a Mac</b><span>8 GB</span></p>
-          <div class="tube"><i style="width:0.427%"></i><span>free for everything else</span></div>
-          <p class="takes"><b>35 MB</b> <span>is all it takes after starting.</span></p>
+          <p class="whose"><b>RAM</b><span>of 8 GB</span></p>
+          <div class="tube"><i style="width:0.427%"></i><span>the rest of your RAM</span></div>
+          <p class="takes"><b>35 MB</b> <span>VibeDiff, just opened</span></p>
           <div class="picks">
-            <button type="button" class="on" data-n="35" data-say="is all it takes after starting." aria-pressed="true"><b>35 MB</b>after starting</button>
-            <button type="button" data-n="95" data-say="with a file of 10,000 lines open." aria-pressed="false"><b>95 MB</b>10,000-line file</button>
-            <button type="button" data-n="128" data-say="in a repository of 100,000 files." aria-pressed="false"><b>128 MB</b>100,000 files</button>
+            <button type="button" class="on" data-n="35" data-say="VibeDiff, just opened" aria-pressed="true"><b>35 MB</b>just opened</button>
+            <button type="button" data-n="95" data-say="VibeDiff with a 10,000-line file open" aria-pressed="false"><b>95 MB</b>10,000-line file</button>
+            <button type="button" data-n="128" data-say="VibeDiff in a repo with 100,000 files" aria-pressed="false"><b>128 MB</b>100,000 files</button>
           </div>
         </section>
         <section data-total="262144">
-          <p class="whose"><b>The disk of a Mac</b><span>256 GB</span></p>
-          <div class="tube"><i style="width:0.009%"></i><span>free for everything else</span></div>
-          <p class="takes"><b>23 MB</b> <span>is the whole app.</span></p>
+          <p class="whose"><b>Disk</b><span>of 256 GB</span></p>
+          <div class="tube"><i style="width:0.009%"></i><span>the rest of your disk</span></div>
+          <p class="takes"><b>23 MB</b> <span>VibeDiff, installed</span></p>
           <div class="picks">
-            <button type="button" class="on" data-n="23" data-say="is the whole app." aria-pressed="true"><b>23 MB</b>installed</button>
-            <button type="button" data-n="9" data-say="is the whole download." aria-pressed="false"><b>9 MB</b>download</button>
+            <button type="button" class="on" data-n="23" data-say="VibeDiff, installed" aria-pressed="true"><b>23 MB</b>installed</button>
+            <button type="button" data-n="9" data-say="VibeDiff, the .dmg" aria-pressed="false"><b>9 MB</b>download</button>
           </div>
         </section>
       </div>
-      <p class="note"><a href="https://github.com/cuongnm63/VibeDiff#measured-figures">How these were measured</a></p>
+      <p class="note"><a href="https://github.com/cuongnm63/VibeDiff#measured-figures">How it was measured</a></p>
     </div>
   </article>
 
-  <article class="file" id="accounts" data-ask="accounts?" data-answer="As many as you have, of Claude Code or Codex. Every project remembers its own, and each shows how much of its plan is used.">
+  <article class="file" id="accounts" data-ask="accounts?" data-answer="You can add several Claude Code and Codex logins. VibeDiff remembers which one a project uses, and shows how much of the plan is gone.">
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>accounts.md</b></span><span class="cnt"><i class="pl">+2</i></span></header>
     <div class="page">
-      <h2 class="big">An account for each project.</h2>
-      <p class="lead">Claude Code or Codex. Every project remembers its own, and each shows how much of its plan is used.</p>
+      <h2 class="big">Different accounts for different projects.</h2>
+      <p class="lead">Use your work login in one project and your own in another, for Claude Code and Codex. You also see how much of each plan is used.</p>
       <fieldset class="accts" id="accts">
         <legend class="sr">The account of this chat</legend>
         <p class="ahead" aria-hidden="true"><b>Accounts</b><span>For this chat</span></p>
@@ -212,11 +212,11 @@
     </div>
   </article>
 
-  <article class="file" id="pull-requests" data-ask="pull requests?" data-answer="From GitHub, GitLab or Bitbucket. Comment on lines, approve the commit you read, and merge the way the repository does.">
+  <article class="file" id="pull-requests" data-ask="pull requests?" data-answer="Yes, from GitHub, GitLab and Bitbucket. You can comment on lines, approve and merge without opening the browser.">
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>pull-requests.md</b></span><span class="cnt"><i class="pl">+6</i></span></header>
     <div class="page">
-      <h2 class="big">Pull requests, easy to review.</h2>
-      <p class="lead">GitHub, GitLab or Bitbucket: the project’s git remote says which.</p>
+      <h2 class="big">It does pull requests too.</h2>
+      <p class="lead">Works with GitHub, GitLab and Bitbucket. It finds out which one from your git remote.</p>
     </div>
     <figure class="pane r win" id="pr">
       <div class="wbox">
@@ -276,7 +276,7 @@
         </div>
       </div>
       </div>
-      <figcaption>Comment on its lines, approve the commit you read, and merge it the way the repository does. <span data-t="Or hand it to %.">Or hand it to Claude.</span></figcaption>
+      <figcaption>You can comment on lines, approve and merge from here. <span data-t="Or send it to %.">Or send it to Claude.</span></figcaption>
     </figure>
   </article>
 
@@ -312,7 +312,7 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
     </div>
     <footer class="about">
       <p>VibeDiff is an independent project. It is not made, checked or supported by Anthropic or OpenAI.</p>
-      <p>The pictures show an invented repository.</p>
+      <p>The screenshots use a made-up repository.</p>
     </footer>
   </article>
 
@@ -331,7 +331,7 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
   </header>
   <div class="term" id="term">
     <p class="you" data-in><span>&gt;</span> what is this?</p>
-    <p class="m" data-in><i class="dot">⏺</i> VibeDiff shows every change beside this terminal. Your agent writes here, you read there.</p>
+    <p class="m" data-in><i class="dot">⏺</i> A Mac app that shows the diff next to the terminal your agent runs in.</p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(read.md) <span class="cnt"><i class="pl">+1</i><i class="mi">−1</i></span></p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(light.md) <span class="cnt"><i class="pl">+5</i></span></p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(accounts.md) <span class="cnt"><i class="pl">+2</i></span></p>
@@ -374,13 +374,13 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
 <dialog class="sheet" id="warn" aria-labelledby="warn-title">
   <div class="in">
     <h2 id="warn-title"><i class="sign" aria-hidden="true">!</i>macOS blocks VibeDiff the first time</h2>
-    <p>It has no Apple developer certificate and is not notarized. If you trust it:</p>
+    <p>It has no Apple developer certificate and is not notarized. If you trust it, open it like this:</p>
     <ol>
-      <li>Open VibeDiff once. macOS refuses: close that message.</li>
+      <li>Open VibeDiff once and close the warning.</li>
       <li>Go to System Settings, Privacy &amp; Security.</li>
       <li>Choose Open Anyway.</li>
     </ol>
-    <p class="more">Or <a href="#install" id="warn-build">build it yourself</a>: then macOS asks nothing.</p>
+    <p class="more">If you <a href="#install" id="warn-build">build it yourself</a>, macOS won’t complain.</p>
     <div class="row">
       <button type="button" class="btn" id="warn-no">Cancel</button>
       <a class="btn p" id="warn-go" href="https://github.com/cuongnm63/VibeDiff/releases/latest" autofocus><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download</a>
