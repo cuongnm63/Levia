@@ -453,18 +453,108 @@
     flash(button, "Copied");
   });
 
-  function countUp() {
-    $$("[data-n]").forEach((el, k) => {
-      const end = +el.dataset.n, start = performance.now() + 250 + k * 130;
-      const step = (now) => {
-        const t = Math.min(1, Math.max(0, (now - start) / 900));
-        el.textContent = Math.round(end * (1 - Math.pow(1 - t, 3)));
-        if (t < 1) requestAnimationFrame(step);
-      };
-      el.textContent = "0";
-      requestAnimationFrame(step);
-    });
+  // How light it is: 8 GB as squares of 1 MB, with those lit that VibeDiff takes
+
+  const mem = $("#mem"), field = $("#field"), figs = $$(".fig", mem), TOTAL = 8192;
+  const pen = $("canvas", field).getContext("2d"), empty = document.createElement("canvas");
+  const grid = { pitch: 0, cols: 0, spots: [] };
+  let taken = $(".fig.on", mem), full = false, lit = 0, drawing = 0, tour = 0;
+
+  // One use of VibeDiff is a block: the squares go down first, in strips that are as high as a block
+  function order() {
+    const { cols } = grid, lines = Math.ceil(TOTAL / cols), high = Math.round(Math.sqrt(taken.dataset.n * 0.75));
+    grid.spots = [];
+    for (let top = 0; top < lines; top += high) for (let x = 0; x < cols; x += 1) for (let y = top; y < Math.min(top + high, lines); y += 1) {
+      if (y * cols + x < TOTAL) grid.spots.push([x, y]);
+    }
   }
+
+  const square = (pitch) => Math.min(pitch - 1, Math.round(pitch * 0.76));
+
+  function paint() {
+    const { pitch, spots } = grid, size = square(pitch), n = +taken.dataset.n;
+    pen.clearRect(0, 0, empty.width, empty.height);
+    pen.drawImage(empty, 0, 0);
+    for (let k = 0; k < lit; k += 1) {
+      pen.fillStyle = full && k > lit - 90 && lit < fits() * n ? "#fff" : Math.floor(k / n) % 2 ? "#a3386b" : "#ff8abb";
+      pen.fillRect(spots[k][0] * pitch, spots[k][1] * pitch, size, size);
+    }
+  }
+
+  const fits = () => Math.floor(TOTAL / taken.dataset.n);
+
+  // Whole pixels for every square, or they would shimmer: so the number in a row follows the width
+  function layField() {
+    const dots = devicePixelRatio || 1, width = Math.floor(field.clientWidth * dots), canvas = pen.canvas;
+    if (!width) return;
+    const ideal = Math.max(width / 160, 3.5 * dots);
+    let best = null;
+    for (let pitch = Math.max(2, Math.ceil(ideal * 0.85)); pitch <= Math.round(ideal * 1.1); pitch += 1) for (let less = 0; less < 5; less += 1) {
+      const cols = Math.floor(width / pitch) - less, bare = (cols - TOTAL % cols) % cols / cols, side = (width - cols * pitch) / width;
+      if (!best || bare * 0.1 + side < best.cost) best = { pitch, cols, cost: bare * 0.1 + side };
+    }
+    Object.assign(grid, best);
+    canvas.width = empty.width = grid.cols * grid.pitch;
+    canvas.height = empty.height = Math.ceil(TOTAL / grid.cols) * grid.pitch;
+    canvas.style.width = canvas.width / dots + "px";
+    const ink = empty.getContext("2d"), size = square(grid.pitch);
+    ink.fillStyle = "#2b2d35";
+    for (let k = 0; k < TOTAL; k += 1) ink.fillRect(k % grid.cols * grid.pitch, Math.floor(k / grid.cols) * grid.pitch, size, size);
+    order();
+    paint();
+  }
+
+  function light(from, to, time) {
+    const start = performance.now(), n = +taken.dataset.n;
+    cancelAnimationFrame(drawing);
+    const step = (now) => {
+      const t = moves ? Math.min(1, Math.max(0, (now - start) / time)) : 1;
+      lit = Math.round(from + (to - from) * (full ? t : 1 - Math.pow(1 - t, 3)));
+      $("#much").textContent = full ? `${Math.floor(lit / n)} \u00D7` : `${Math.min(lit, n)} MB`;
+      paint();
+      if (t < 1) drawing = requestAnimationFrame(step);
+    };
+    step(start);
+  }
+
+  function take(fig) {
+    const of = fig.closest("section").dataset.of;
+    taken = fig;
+    full = false;
+    field.setAttribute("aria-pressed", false);
+    figs.forEach((other) => {
+      other.classList.toggle("on", other === fig);
+      other.setAttribute("aria-pressed", other === fig);
+    });
+    $("#ofwhat").textContent = `of 8 GB ${of}. One square is 1 MB.`;
+    order();
+    light(0, +fig.dataset.n, 650);
+  }
+
+  function stopTour() {
+    clearTimeout(tour);
+    tour = -1;
+  }
+
+  // When it is reached: the download, the app, then its memory
+  function weigh(k = 0) {
+    if (tour < 0) return;
+    take(figs[k]);
+    if (k < 2) tour = setTimeout(() => weigh(k + 1), 1150);
+  }
+
+  figs.forEach((fig) => fig.addEventListener("click", () => { stopTour(); take(fig); }));
+  field.addEventListener("click", () => {
+    stopTour();
+    if (full) return take(taken);
+    full = true;
+    field.setAttribute("aria-pressed", true);
+    $("#ofwhat").textContent = `${taken.dataset.n} MB fits into 8 GB ${taken.closest("section").dataset.of}.`;
+    light(lit, fits() * taken.dataset.n, 1500);
+  });
+  lit = +taken.dataset.n;
+  layField();
+  new ResizeObserver(() => layField()).observe(field);
 
   // The start: the chat writes the page, file by file
 
@@ -576,7 +666,7 @@
       if (!entry.isIntersecting) return;
       seen.unobserve(entry.target);
       entry.target.classList.add("seen");
-      if (entry.target.id === "light" && moves) countUp();
+      if (entry.target.id === "light" && moves) weigh();
     }), { rootMargin: "0px 0px -14% 0px" });
     files.forEach((file) => { spy.observe(file); seen.observe(file); });
   } else {

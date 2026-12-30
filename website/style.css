@@ -27,7 +27,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--back); -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-bottom: 76px; }
 body { background: var(--back); color: var(--text); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
-img, svg { display: block; }
+img, svg, canvas { display: block; }
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -194,18 +194,33 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .hs { color: #9ecb8f; }
 
 /* How light it is */
-.stat { margin-top: 10px; }
-.file .stat h3 { margin: 30px 0 16px; font: 650 17px var(--sans); }
-.stat dl { display: grid; gap: 22px; }
-.stat div { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: baseline; }
-.stat dt { font-size: 17px; color: var(--soft); }
-.stat dd { font: 600 25px var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
-.stat i { grid-column: 1 / -1; height: 12px; width: var(--w); border-radius: 3px; background: var(--add); transform-origin: left; transition: transform 1s var(--ease) calc(0.25s + var(--n, 0) * 0.13s); }
-.disk i { background: var(--accent); }
-.disk div:nth-child(2) { --n: 1; }
-.disk ~ dl div { --n: 2; }
-.disk ~ dl div:nth-child(2) { --n: 3; }
-.disk ~ dl div:nth-child(3) { --n: 4; }
+.mem { container-type: inline-size; margin-top: 34px; }
+.much { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
+.much b { font: 700 clamp(48px, 11cqw, 72px)/1.05 var(--sans); letter-spacing: -0.035em; color: var(--accent); }
+.much span { font-size: 16px; color: var(--soft); }
+.field { display: block; width: 100%; text-align: left; margin-top: 14px; transition: filter 0.25s, transform 0.2s var(--ease); }
+.field:hover { filter: brightness(1.18); }
+.field:active { transform: scale(0.992); }
+.figs { display: grid; grid-template-columns: 2fr 3fr; gap: 26px 18px; margin: 26px -12px 0; }
+.file .figs h3 { margin: 0 12px 6px; font: 650 16px var(--sans); }
+.figs section:first-child > div { display: grid; grid-template-columns: 1fr 1fr; }
+.figs section:last-child > div { display: grid; grid-template-columns: repeat(3, 1fr); }
+.fig { display: flex; flex-direction: column; padding: 10px 12px 11px; border-radius: 11px; text-align: left; transition: background 0.18s, transform 0.14s var(--ease); }
+.fig:hover { background: var(--hover); }
+.fig:active { transform: scale(0.97); }
+.fig b { display: block; font: 650 25px/1.2 var(--sans); letter-spacing: -0.02em; white-space: nowrap; transition: color 0.2s; }
+.fig span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--soft); }
+.js .fig.on { background: var(--track); }
+.js .fig.on b { color: var(--accent); }
+.js .fig.on span { color: var(--text); }
+html:not(.js) .fig { pointer-events: none; }
+@container (max-width: 599.98px) {
+  .figs { grid-template-columns: minmax(0, 1fr); }
+  .figs section:first-child > div { grid-template-columns: repeat(3, 1fr); }
+}
+@container (max-width: 380px) {
+  .fig b { font-size: 21px; }
+}
 
 /* Accounts: a card for each, as the app lists them, with how much of its plan is used */
 .accts { margin-top: 30px; max-width: 400px; padding: 8px; display: grid; gap: 8px; background: #0c0d0f; border: 1px solid var(--line2); border-radius: 16px; }
@@ -540,7 +555,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 .anim .file.seen .page > :nth-child(n + 6) { transition-delay: 0.35s; }
 /* Its sides are a shadow: a box that wide could be scrolled to on a phone */
 .anim .file.seen .big::before { content: ""; position: absolute; inset: -10px 0; z-index: -1; background: var(--addrow); box-shadow: 0 0 0 100vmax var(--addrow); clip-path: inset(0 -100vmax); opacity: 0; animation: wash 1.4s var(--ease) both; pointer-events: none; }
-.anim .file:not(.seen) .stat i, .anim .file:not(.seen) .lim i::before { transform: scaleX(0); }
+.anim .file:not(.seen) .lim i::before { transform: scaleX(0); }
 .anim .file:not(.seen) .cut { opacity: 0; }
 .anim .file.seen .cut { animation: out 0.75s 0.5s var(--ease) backwards; }
 .anim .file.seen .p-works .cut { animation-delay: 0.68s; }
