@@ -101,6 +101,7 @@ final class RemoteProject {
         case "icons": return Self.icons(message)
         case "find": return try await find(message)
         case "search": return try await search(message)
+        case "createFile", "renameFile", "deleteFile": return try await changeFile(action, message)
         case "file": return try await file(message["path"]?.stringValue ?? "")
         case "log": return try await log(message)
         case "commitFiles": return try await files(ofCommit: message)
@@ -157,6 +158,7 @@ final class RemoteProject {
         guard case .array(let paths)? = message["paths"], paths.count <= 300 else { return .null }
         let (files, ignored) = try await files()
         guard let root = try model.root else { return .null }
+        let exclusions = try model.searchExclusions
         let marks = Dictionary(try model.allChanges.map { ($0.path, Self.mark($0)) }) { first, _ in first }
         // A folder says that something in it changed.
         var changed: Set<String> = []
@@ -171,13 +173,13 @@ final class RemoteProject {
         for path in paths.compactMap(\.stringValue) where !path.split(separator: "/").contains("..") {
             found[path] = .list(files.entries(in: path, with: ignored, root: root).filter { !$0.isFolder || !ProjectModel.editorFolders.contains($0.name) }) { entry in
                 let own = path.isEmpty ? entry.name : path + "/" + entry.name
-                return .array([.string(entry.name), .bool(entry.isFolder), .string(entry.isFolder ? changed.contains(own) ? "\u{2022}" : "" : marks[own] ?? "")] + (entry.isIgnored ? [.bool(true)] : []))
+                return .array([.string(entry.name), .bool(entry.isFolder), .string(entry.isFolder ? changed.contains(own) ? "\u{2022}" : "" : marks[own] ?? "")] + (entry.isFolder && exclusions.covers(own) ? [.bool(entry.isIgnored), .bool(true)] : entry.isIgnored ? [.bool(true)] : []))
             }
         }
         return .object(found)
     }
 
-    /// The number of each icon, and the drawings that are not `known` there. The one after a folder's is the folder opened.
+    /// The number of each icon, and the drawings that are not `known` there. The one after a folder's is the folder opened, and `/` is a folder that is excluded from the search.
     static func icons(_ message: JSONValue) -> JSONValue {
         func texts(_ name: String) -> [String] {
             guard case .array(let all)? = message[name] else { return [] }
@@ -186,13 +188,16 @@ final class RemoteProject {
         var known: Set<Int> = [], drawings: [String: JSONValue] = [:]
         if case .array(let all)? = message["known"] { known = Set(all.compactMap { if case .number(let one) = $0 { Int(exactly: one) } else { nil } }) }
         func number(_ icon: FileIcon) -> JSONValue {
-            let number = FileIcons.number(icon), isFolder = if case .folder = icon { true } else { false }
+            let number = FileIcons.number(icon), isFolder = switch icon {
+            case .file: false
+            case .folder, .excluded: true
+            }
             for one in isFolder ? [number, number + 1] : [number] where known.insert(one).inserted {
                 drawings["\(one)"] = .string(FileIcons.drawing(one).base64EncodedString())
             }
             return .number(Double(number))
         }
-        let files = texts("files").map { number(.file($0)) }, folders = texts("folders").map { number(.folder($0, isOpen: false)) }
+        let files = texts("files").map { number(.file($0)) }, folders = texts("folders").map { number($0 == "/" ? .excluded(isOpen: false) : .folder($0, isOpen: false)) }
         return .object(["files": .array(files), "folders": .array(folders), "drawings": .object(drawings)])
     }
 
@@ -222,6 +227,31 @@ final class RemoteProject {
         }
         searching = task
         return try await task.value
+    }
+
+    /// As in the menu of Files on the Mac, where tabs and folders follow a new name. Only what the tree shows can be renamed or deleted, and that goes to the Trash.
+    private func changeFile(_ action: String, _ message: JSONValue) async throws -> JSONValue {
+        let window = try window, model = window.model, name = (message["name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines), path = message["path"]?.stringValue ?? ""
+        let (files, ignored) = try await files()
+        func isFolder(_ path: String) -> Bool { !files.entries(in: path).isEmpty }
+        let isListed = !path.split(separator: "/").contains { $0 == ".." || $0.lowercased() == ".git" } && (files.contains(path) || isFolder(path) || ignored.contains(path) || model.allChanges.contains { $0.path == path })
+        guard let root = model.root, isListed || action == "createFile" && path.isEmpty, FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path) else { throw RemoteProblem(text: "\(path) is not in the project any more.") }
+        defer { tree = nil }
+        switch action {
+        case "createFile":
+            guard let new = model.newPath(name, in: path) else { throw RemoteProblem(text: "This name is taken or not possible.") }
+            try model.createFile(new)
+            return .string(new)
+        case "renameFile":
+            guard !name.contains("/"), let new = model.newPath(name, in: (path as NSString).deletingLastPathComponent, renaming: path) else { throw RemoteProblem(text: "This name is taken or not possible.") }
+            _ = try await model.rename(path, to: new)
+            window.follow(path, to: new)
+            return .string(new)
+        default:
+            guard !path.isEmpty else { return .null }
+            try model.delete([path])
+            return .null
+        }
     }
 
     private func file(_ path: String) async throws -> JSONValue {

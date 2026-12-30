@@ -32,6 +32,24 @@ public struct LinearClient: Sendable {
             .projects.nodes.map(\.project).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// By words or by the number, also finished ones, the best first. `isMine`: only those assigned to the user. `projects`: the `id`s of the only ones to look in; none means all.
+    public func issues(matching text: String, isMine: Bool, projects: Set<String> = []) async throws -> [LinearIssue] {
+        let text = String(text.prefix(200)), number = text.wholeMatch(of: /#?(?:([A-Za-z][A-Za-z0-9]*)-)?([0-9]{1,8})/)
+        var filter: [String: any Sendable] = [:]
+        if isMine { filter["assignee"] = ["isMe": ["eq": true]] }
+        if !projects.isEmpty { filter["project"] = ["id": ["in": projects.sorted()]] }
+        var exact = filter
+        if let number { exact["number"] = ["eq": Int(number.2) ?? 0] }
+        if let team = number?.1 { exact["team"] = ["key": ["eq": team.uppercased()]] }
+        let row = "nodes { \(Self.row) assignee { displayName } }"
+        // The search is for words, and may not know a number.
+        return try await ask("""
+        query($text: String!, $filter: IssueFilter, $exact: IssueFilter, $hasNumber: Boolean!) {
+          exact: issues(first: 10, filter: $exact) @include(if: $hasNumber) { \(row) }
+          found: searchIssues(term: $text, first: 50, filter: $filter) { \(row) } }
+        """, ["text": text, "filter": filter, "exact": exact, "hasNumber": number != nil], as: Search.self).issues
+    }
+
     /// `id`: also its number, such as `TEA-12`.
     public func details(of id: String) async throws -> LinearDetails {
         try await ask("""
@@ -155,6 +173,15 @@ public struct LinearClient: Sendable {
     private struct Project: Decodable {
         let id, name: String
         var project: LinearProject { .init(id: id, name: name) }
+    }
+
+    private struct Search: Decodable {
+        let exact: Page<Row>?
+        let found: Page<Row>
+        var issues: [LinearIssue] {
+            let first = exact?.nodes ?? []
+            return (first + found.nodes.filter { one in !first.contains { $0.id == one.id } }).map(\.issue)
+        }
     }
 
     private struct Projects: Decodable { let projects: Page<Project> }

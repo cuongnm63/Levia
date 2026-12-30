@@ -87,6 +87,10 @@ final class ReviewMonitor {
     let source: ReviewSource
     var service: ReviewService { source.service }
     private(set) var inbox: ReviewInbox?
+    /// The latest of the user that were merged, as they were when the list was opened.
+    private(set) var merged: ReviewInbox?
+    /// All that a search or the list of merged ones named.
+    private var foundIDs: Set<PullRequestID> = []
     /// Why the list is not up to date.
     private(set) var problem: ReviewProblem?
     private(set) var details: [PullRequestID: PullRequestDetails] = [:]
@@ -210,6 +214,19 @@ final class ReviewMonitor {
             return found.needsUser
         }
     }
+
+    /// They change rarely, so nothing looks again by itself. Empty: the latest; else also those that the service finds with `text`.
+    func merged(matching text: String) async throws -> ReviewInbox {
+        do {
+            var found = try await client().merged(matching: text)
+            if text.isEmpty { merged = found } else if let known = merged?.matching(text) { found = found.joined(with: known) }
+            for group in found.groups.values { foundIDs.formUnion(group.map(\.id)) }
+            return found
+        } catch let error as CancellationError { throw error } catch { throw Self.problem(error) }
+    }
+
+    /// Named by a list or a search, or read already.
+    func isKnown(_ id: PullRequestID) -> Bool { foundIDs.contains(id) || details[id] != nil || inbox?.groups.values.contains { $0.contains { $0.id == id } } == true }
 
     private func withAnswers(_ inbox: ReviewInbox) -> ReviewInbox {
         answered = answered.filter { ContinuousClock.now - $0.value.date < .seconds(120) }

@@ -17,7 +17,8 @@ enum FileIcons {
     private static var numbers: [String: Int] = [:]
     private static let remembered = 5_000
 
-    private static let excluded = [false, true].map { draw(pack.folder(in: "#C77D55", isOpen: $0)) }
+    private static let excluded = [false, true].map { draw(pack.folder(in: excludedColor, isOpen: $0)) }
+    private static let excludedColor = "#C77D55"
 
     static func image(_ icon: FileIcon) -> NSImage {
         if case .excluded(let isOpen) = icon { return excluded[isOpen ? 1 : 0] }
@@ -29,19 +30,21 @@ enum FileIcons {
     }
 
     /// An SVG image, for a page.
-    static func drawing(_ number: Int) -> Data { pack.drawing(number) }
+    static func drawing(_ number: Int) -> Data { number < 0 ? pack.folder(in: excludedColor, isOpen: number == -1) : pack.drawing(number) }
 
+    /// The one after a folder's is the folder opened. An excluded one is not in the pack.
     static func number(_ icon: FileIcon) -> Int {
+        if case .excluded(let isOpen) = icon { return isOpen ? -1 : -2 }
         let key = switch icon {
         case .file(let path): path
         case .folder(let path, let isOpen): path + (isOpen ? "//" : "/")
-        case .excluded(let isOpen): isOpen ? "//" : "/"
+        case .excluded: ""
         }
         if let known = numbers[key] { return known }
         let number = switch icon {
         case .file(let path): pack.file(path)
         case .folder(let path, let isOpen): pack.folder(path, isOpen: isOpen)
-        case .excluded(let isOpen): pack.folder("", isOpen: isOpen)
+        case .excluded: 0
         }
         if numbers.count >= remembered { numbers = [:] }
         numbers[key] = number

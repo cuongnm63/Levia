@@ -27,6 +27,13 @@ public enum FileCopies {
         }
     }
 
+    /// Never over another one. A name that differs only in its case is the same file for most disks.
+    public static func rename(_ source: URL, to place: URL) throws {
+        let number = { (url: URL) in (try? FileManager.default.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? Int }
+        let isSame = number(place) != nil && number(place) == number(source)
+        guard (isSame ? Darwin.rename(source.path, place.path) : renamex_np(source.path, place.path, UInt32(RENAME_EXCL))) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+
     private static func check(_ sources: [URL], _ folder: URL) throws {
         let target = folder.resolvingSymlinksInPath().path + "/"
         // A link is copied as a link, wherever it leads.

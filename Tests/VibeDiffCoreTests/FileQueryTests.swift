@@ -36,6 +36,15 @@ struct FileQueryTests {
         #expect(try await find("cart:3").allSatisfy { !$0.hasSuffix("/") })
     }
 
+    @Test func aWholeNameIsFirst() async throws {
+        let tree = FileTree(Data([".env.api.local", ".env.feature", ".env.hs", "api/.env.local", "environment.ts", "src/cartoon.ts", "src/cart-item.ts", "src/my-cart.ts", "src/gocart.ts"].flatMap { Array($0.utf8) + [0] }), ignored: [".env", "api/.env"])
+        func find(_ text: String) async throws -> [String] { await tree.files(matching: try #require(FileQuery(text)), folders: true, limit: 50) }
+        // Also when git ignores it.
+        #expect(try await find(".env").prefix(3) == [".env", "api/.env", ".env.hs"])
+        #expect(try await find("api/.env").first == "api/.env")
+        #expect(try await find("cart") == ["src/cart-item.ts", "src/cartoon.ts", "src/my-cart.ts", "src/gocart.ts"])
+    }
+
     @Test func caseAndAccentsDoNotCount() async throws {
         #expect(try await find("readme") == ["README.md"])
         #expect(try await find("UBER") == ["docs/Über uns.md"])

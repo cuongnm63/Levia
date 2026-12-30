@@ -39,6 +39,8 @@ public enum ReviewProblem: Error, Equatable, Sendable {
 /// What the app asks of GitHub, GitLab and Bitbucket. It is all done by another program; the app has no network code.
 public protocol ReviewClient: Sendable {
     func inbox() async throws -> ReviewInbox
+    /// The latest that were merged, only the user's own and those they reviewed. `text`: words of the title, or the number; empty for all.
+    func merged(matching text: String) async throws -> ReviewInbox
     func details(of id: PullRequestID) async throws -> PullRequestDetails
     /// What it changes, compared with where its branch began.
     func files(of pull: PullRequestDetails) async throws -> [PullRequestFile]

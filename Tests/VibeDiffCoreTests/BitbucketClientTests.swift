@@ -35,6 +35,14 @@ import VibeDiffTestSupport
         #expect(!fake.calls.contains { $0.contains(token) } && fake.settings.contains("oauth2-bearer = \"\(token)\""))
     }
 
+    @Test func mergedOnesByTheirTitle() async throws {
+        let fake = try fake()
+        try fake.answerHTTP("state%3D%22MERGED%22", FakeBitbucket.page([FakeBitbucket.pull(1, "New", reviewers: ["linh": "approved"]), FakeBitbucket.pull(3, "Mine", author: "linh")]))
+        let found = try await client(fake).merged(matching: "cup 12")
+        #expect(found[.reviewing].map(\.title) == ["New"] && found[.own].map(\.title) == ["Mine"])
+        #expect(fake.calls("title%20~%20%22cup%22").count == 1 && fake.calls("%20OR%20id%3D12").count == 1)
+    }
+
     @Test func theDetails() async throws {
         let fake = try fake()
         try fake.answerHTTP("/pullrequests/12?", FakeGitHub.json(FakeBitbucket.pull(12, "Coupons", reviewers: ["linh": "approved", "an": nil])))

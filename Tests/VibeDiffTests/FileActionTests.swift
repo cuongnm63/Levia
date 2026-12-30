@@ -71,6 +71,21 @@ struct FileActionTests {
         #expect(try !Data(contentsOf: fixture.folder.appendingPathComponent("src/b.ts")).isEmpty)
     }
 
+    @Test func aNewNameTakesTheTabsAndFoldersAlong() async throws {
+        let (fixture, controller, _) = await opened(), model = controller.model, list = controller.sidebar.files.list
+        defer { fixture.tearDown() }
+        controller.openFile("src/deep/a.ts", line: nil)
+        controller.showFiles(nil)
+        #expect(await waitUntil { list.selectedRow?.id == "src/deep/a.ts" })
+        #expect(model.newPath("b.ts", in: "src", renaming: "src/deep") == nil && model.newPath("Deep", in: "src", renaming: "src/deep") == "src/Deep")
+        #expect(try await model.rename("src/deep", to: "src/Deep"))
+        controller.follow("src/deep", to: "src/Deep")
+        #expect(await waitUntil { model.selection?.path == "src/Deep/a.ts" && list.rows.contains { $0.id == "src/Deep/a.ts" } })
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.folder.appendingPathComponent("src").path).contains("Deep"))
+        // Nothing is written over.
+        await #expect(throws: (any Error).self) { try await model.rename("src/b.ts", to: "c.ts") }
+    }
+
     private func buttons(in view: NSView) -> [NSButton] { view.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons(in: $0) } }
 
     @Test func commandOneShowsWhereTheOpenFileIs() async {

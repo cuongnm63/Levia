@@ -1,11 +1,14 @@
 import AppKit
 import VibeDiffCore
 
-/// The open issues that are assigned to the user, a tab for each state.
+/// The open issues that are assigned to the user, a tab for each state; or what a search finds in Linear, also finished ones, those of the user or of everyone.
 final class IssuesViewController: NSViewController, SidebarList {
     struct Row: Equatable {
         let entry: LinearInbox.Entry
         let isOpen: Bool
+        /// In a list with several states.
+        var showsState = false
+        var showsAssignee = false
         var issue: LinearIssue { entry.issue }
     }
 
@@ -22,6 +25,12 @@ final class IssuesViewController: NSViewController, SidebarList {
     /// The issues whose parts are hidden, by `id`.
     private var closedIssues: Set<String> = []
     private var isApplying = false
+    /// Not only what is assigned to the user.
+    private(set) var searchesAll = false
+    /// For `foundFor`; nil until Linear answers.
+    private var found: [LinearIssue]?
+    private var foundFor = "", searchProblem: LinearProblem?
+    private let search = LatestSearch<[LinearIssue]>()
     /// The number of the one beside it.
     var shown: String? { didSet {
         guard shown != oldValue else { return }
@@ -30,7 +39,11 @@ final class IssuesViewController: NSViewController, SidebarList {
         select()
     } }
     /// Only their issues are listed; none means all.
-    var projects: [LinearProject] = [] { didSet { if projects != oldValue { update() } } }
+    var projects: [LinearProject] = [] { didSet {
+        guard projects != oldValue else { return }
+        if !foundFor.isEmpty { look() }
+        update()
+    } }
     var onOpen: (LinearIssue) -> Void = { _ in }
     var onConnect: () -> Void = {}
     var onDisconnect: () -> Void = {}
@@ -51,6 +64,14 @@ final class IssuesViewController: NSViewController, SidebarList {
         }
         frame.buttons.insertArrangedSubview(moreButton, at: 0)
         frame.refreshButton.toolTip = "Ask Linear now"
+        frame.searchButton.toolTip = "Search issues in Linear"
+        frame.field.placeholderString = "Words or number, such as TEA-12"
+        frame.onSearch = { [weak self] in
+            guard let self else { return }
+            if frame.query != foundFor { look(after: LatestSearch<[LinearIssue]>.pause) }
+            update()
+        }
+        frame.onReturn = { [weak self] in self?.activate(0) }
         frame.table.setAccessibilityLabel("Issues")
         frame.table.dataSource = self
         frame.table.delegate = self
@@ -101,6 +122,9 @@ final class IssuesViewController: NSViewController, SidebarList {
         let group = groups.first { Self.tab($0.state) == tab } ?? groups.first
         if inbox != nil { tab = group.map { Self.tab($0.state) } }
         showTabs()
+        frame.searchButton.isHidden = !isConnected
+        if !isConnected { frame.endSearch() }
+        if !frame.query.isEmpty { return showFound() }
         let new = open(group?.entries ?? [])
         frame.note = new.isEmpty ? nil : problem.map { "Not up to date. " + $0.text }
         frame.messageLabel.isHidden = !new.isEmpty
@@ -110,6 +134,10 @@ final class IssuesViewController: NSViewController, SidebarList {
         frame.actionButton.isHidden = !new.isEmpty || isConnected && problem == nil
         for button in [moreButton, frame.refreshButton] { button.isHidden = !isConnected }
         moreButton.toolTip = inbox.map { "\($0.workspace), as \($0.viewer)" + (names.map { "\nOnly issues of \($0)" } ?? "") } ?? "Connection"
+        show(new)
+    }
+
+    private func show(_ new: [Row]) {
         guard new != rows else { return }
         frame.keepingPlace {
             rows = new
@@ -124,8 +152,8 @@ final class IssuesViewController: NSViewController, SidebarList {
     private static func tab(_ state: LinearState) -> String { "\(state.kind.rawValue) \(state.name)" }
 
     private func showTabs() {
-        let titles = groups.map { [$0.state.name, String($0.issues.count)] }
-        frame.showsTabs = !groups.isEmpty
+        let isSearching = !frame.query.isEmpty, titles = isSearching ? [["Mine", ""], ["All", ""]] : groups.map { [$0.state.name, String($0.issues.count)] }
+        frame.showsTabs = !titles.isEmpty
         if titles != tabTitles {
             tabTitles = titles
             frame.tabs.show(titles.enumerated().map { index, title in
@@ -133,18 +161,52 @@ final class IssuesViewController: NSViewController, SidebarList {
                 button.isTab = true
                 button.detail = title[1]
                 button.tag = index
-                button.setAccessibilityLabel(title.joined(separator: ", "))
+                button.setAccessibilityLabel(title.filter { !$0.isEmpty }.joined(separator: ", "))
                 return button
             })
         }
+        if isSearching { return frame.tabs.items.forEach { ($0 as? PillButton)?.isSelected = ($0.tag == 1) == searchesAll } }
         for (view, group) in zip(frame.tabs.items, groups) { (view as? PillButton)?.isSelected = Self.tab(group.state) == tab }
     }
 
     @objc private func chooseTab(_ sender: NSButton) {
+        if !frame.query.isEmpty {
+            guard searchesAll != (sender.tag == 1) else { return }
+            searchesAll.toggle()
+            look()
+            update()
+            return frame.table.scroll(.zero)
+        }
         guard groups.indices.contains(sender.tag) else { return }
         tab = Self.tab(groups[sender.tag].state)
         update()
         frame.table.scroll(.zero)
+    }
+
+    // MARK: Searching
+
+    private func look(after pause: Duration = .zero) {
+        let text = frame.query, isMine = !searchesAll, ids = LinearSettings(projects: projects).ids, monitor = monitor
+        (found, foundFor, searchProblem) = (nil, text, nil)
+        guard !text.isEmpty else { return search.stop() }
+        search.ask(after: pause, { try await monitor.issues(matching: text, isMine: isMine, projects: ids) }) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let issues): found = issues
+            case .failure(let error): searchProblem = error as? LinearProblem ?? .failed(error.localizedDescription)
+            }
+            update()
+        }
+    }
+
+    private func showFound() {
+        let place = LinearSettings(projects: projects).names.map { " of \($0)" } ?? ""
+        frame.note = nil
+        frame.messageLabel.isHidden = found?.isEmpty == false
+        frame.messageLabel.stringValue = searchProblem?.text ?? (found == nil ? "Searching\u{2026}" : "No issue\(place)\(searchesAll ? "" : " that is assigned to you") fits \u{201C}\(foundFor)\u{201D}.")
+        frame.actionButton.title = searchProblem == .notLoggedIn ? "New API Key\u{2026}" : "Try Again"
+        frame.actionButton.isHidden = searchProblem == nil
+        show((found ?? []).map { Row(entry: LinearInbox.Entry($0), isOpen: true, showsState: true, showsAssignee: searchesAll) })
     }
 
     private func open(_ entries: [LinearInbox.Entry]) -> [Row] {
@@ -184,8 +246,14 @@ final class IssuesViewController: NSViewController, SidebarList {
     }
 
     @objc private func showMore(_ sender: NSButton) { moreMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.maxY + 4 : -4), in: sender) }
-    @objc private func refresh(_ sender: Any?) { monitor.refresh() }
-    @objc private func act(_ sender: Any?) { if !monitor.isConnected || monitor.problem == .notLoggedIn { onConnect() } else { monitor.refresh() } }
+    @objc private func refresh(_ sender: Any?) {
+        monitor.refresh()
+        guard !frame.query.isEmpty else { return }
+        look()
+        update()
+    }
+
+    @objc private func act(_ sender: Any?) { if !monitor.isConnected || (frame.query.isEmpty ? monitor.problem : searchProblem) == .notLoggedIn { onConnect() } else { refresh(sender) } }
     @objc private func clicked(_ sender: Any?) {
         let index = frame.table.clickedRow
         if rows.indices.contains(index), let event = NSApp.currentEvent,
@@ -243,11 +311,12 @@ private final class IssueCell: ListCell {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        if let row { draw(row.entry, row.isOpen) }
+        if let row { draw(row) }
     }
 
     /// The title and how long ago it changed; below, how much it matters, its number, its project and the dots of its labels.
-    private func draw(_ entry: LinearInbox.Entry, _ isOpen: Bool) {
+    private func draw(_ row: IssuesViewController.Row) {
+        let entry = row.entry, isOpen = row.isOpen
         let issue = entry.issue, inset = Self.inset(entry.depth), first: CGFloat = 17, second: CGFloat = 39, left = 45 + inset, right = bounds.maxX - 14
         NSColor.separatorColor.setFill()
         for level in 0..<Int(inset / Self.step) { NSRect(x: 27.5 + CGFloat(level) * Self.step, y: 0, width: 1, height: bounds.height).fill() }
@@ -257,14 +326,14 @@ private final class IssueCell: ListCell {
         let dots = issue.labels.prefix(4)
         for (index, label) in dots.enumerated() { draw(IssueLook.dot(label), center: NSPoint(x: right - 5 - CGFloat(dots.count - 1 - index) * 12, y: second)) }
         var x = left
-        if entry.depth > 0 {
-            // It is in the tab of its parent.
+        // It is in the tab of its parent.
+        if entry.depth > 0 || row.showsState {
             draw(IssueLook.icon(issue.state, size: 12), center: NSPoint(x: left + 6, y: second))
             x += 18
         }
         // Below its parent both would only repeat what stands there.
         let place = entry.depth > 0 ? nil : issue.parent.map { "\u{2039} \($0.title)" } ?? issue.project?.name
         let hidden = entry.partCount > 0 && !isOpen ? "\(entry.partCount) sub-issue\(entry.partCount == 1 ? "" : "s")" : nil
-        draw([issue.number, hidden, place].compactMap(\.self).joined(separator: "  \u{00B7}  "), .systemFont(ofSize: 13), .secondaryLabelColor, x: x, middle: second, width: right - CGFloat(dots.count) * 12 - 8 - x)
+        draw([issue.number, hidden, row.showsAssignee ? issue.assignee : nil, place].compactMap(\.self).joined(separator: "  \u{00B7}  "), .systemFont(ofSize: 13), .secondaryLabelColor, x: x, middle: second, width: right - CGFloat(dots.count) * 12 - 8 - x)
     }
 }

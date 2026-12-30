@@ -60,7 +60,7 @@ public struct FileQuery: Sendable {
 }
 
 extension FileTree {
-    /// The best first: each word at the start of the name, in the name, in the path, or with its letters scattered over the name.
+    /// The best first, each word by its `Fit`.
     /// Of two that fit as well, one that git ignores comes later. With `folders`, also those, each ended by a slash.
     @concurrent public func files(matching query: FileQuery, folders: Bool = false, limit: Int) async -> [String] {
         // `depth`: for a folder, which slash in the path of its first file ends it.
@@ -93,7 +93,7 @@ extension FileTree {
             var score = 0
             for key in query.keys {
                 guard let rank = Self.rank(key, in: folded, name: name) else { score = -1; break }
-                score += rank
+                score += rank.rawValue
             }
             if score >= 0 { found.append((score, ignored, folded.count - name, index, 0)) }
         }
@@ -112,9 +112,9 @@ extension FileTree {
         var score = 0, isNamed = false
         for key in query.keys {
             guard let rank = rank(key, in: folder, name: name) else { return nil }
-            score += rank
+            score += rank.rawValue
             // `src/cart` begins before the name and ends in it.
-            if rank != 2 || find(key, in: folder, from: max(0, name - key.count + 1)) != nil { isNamed = true }
+            if rank != .path || find(key, in: folder, from: max(0, name - key.count + 1)) != nil { isNamed = true }
         }
         // Files does not show those.
         guard isNamed, !folder.split(separator: 0x2F).contains(where: { ProjectModel.editorFolders.contains(String(decoding: $0, as: UTF8.self)) }) else { return nil }
@@ -128,10 +128,24 @@ extension FileTree {
         }
     }
 
-    private static func rank(_ key: [UInt8], in path: [UInt8], name: Int) -> Int? {
-        if let start = find(key, in: path, from: name) ?? find(key, in: path, from: 0) { return start == name ? 0 : start > name ? 1 : 2 }
+    /// How well a word fits. One with its letters scattered is worse than three that are in the path.
+    private enum Fit: Int { case whole = 0, stem, start, word, name, path, scattered = 15 }
+
+    private static func rank(_ key: [UInt8], in path: [UInt8], name: Int) -> Fit? {
+        // The slash that ends a folder need not be typed.
+        let own = path.last == 0x2F && key.last != 0x2F ? path.dropLast() : path[...]
+        if own.count - key.count <= name, own.suffix(key.count) == key[...], own.count == key.count || own[own.count - key.count - 1] == 0x2F { return .whole }
+        if let start = find(key, in: path, from: name) {
+            guard start == name else { return isLetter(path[start - 1]) ? .name : .word }
+            let end = start + key.count
+            return end < path.count && isLetter(path[end]) ? .start : .stem
+        }
+        if find(key, in: path, from: 0) != nil { return .path }
         var rest = key[...]
         for byte in path[name...] where byte == rest.first { rest = rest.dropFirst() }
-        return rest.isEmpty ? 6 : nil
+        return rest.isEmpty ? .scattered : nil
     }
+
+    /// Or a digit, or part of a character that is not ASCII.
+    private static func isLetter(_ byte: UInt8) -> Bool { byte >= 0x80 || (0x61...0x7A).contains(byte) || (0x30...0x39).contains(byte) }
 }

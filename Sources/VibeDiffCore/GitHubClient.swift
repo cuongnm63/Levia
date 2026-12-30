@@ -28,6 +28,13 @@ public struct GitHubClient: ReviewClient {
                            groups: [.waiting: waiting, .reviewing: rows(answer.reviewing), .own: rows(answer.own)], warning: warning)
     }
 
+    public func merged(matching text: String) async throws -> ReviewInbox {
+        for name in repositories { _ = try ReviewTool.parts(name) }
+        let search = { [repositories] in GitHubAnswer.Merged.search($0, text, repositories) }
+        let (answer, warning) = try await ask(GitHubAnswer.Merged.query, ["own": search("author:@me"), "reviewed": search("reviewed-by:@me -author:@me")], as: GitHubAnswer.Merged.self)
+        return ReviewInbox(viewer: answer.viewer.login, groups: [.reviewing: answer.reviewing.nodes.compactMap { $0?.pullRequest }, .own: answer.own.nodes.compactMap { $0?.pullRequest }], warning: warning)
+    }
+
     public func details(of id: PullRequestID) async throws -> PullRequestDetails {
         let parts = try Self.parts(id.repository)
         let (answer, warning) = try await ask(GitHubAnswer.Details.query, ["owner": parts.owner, "name": parts.name, "number": id.number], as: GitHubAnswer.Details.self)

@@ -108,6 +108,7 @@ final class Shortcuts {
     var listed: [Entry] { entries.filter { !$0.isHidden && !$0.isFixed } }
     func entry(_ action: Selector, tag: Int = 0) -> Entry? { entries.first { !$0.isHidden && $0.item.action == action && $0.item.tag == tag } }
     func shortcut(of entry: Entry) -> Shortcut? { own[entry.id].map { Shortcut(stored: $0) } ?? entry.usual }
+    func shortcut(of action: Selector) -> Shortcut? { entry(action).flatMap { shortcut(of: $0) } }
     func isChanged(_ entry: Entry) -> Bool { own[entry.id] != nil }
     var hasChanges: Bool { !own.isEmpty }
 

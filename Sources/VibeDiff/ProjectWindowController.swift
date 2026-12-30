@@ -666,6 +666,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         // The menu is one for all windows, and names what runs in the chat of this one.
         if item.action == #selector(sendSelectionToClaude(_:)) { item.title = "Send Selection to \(chatName)" }
         if item.action == #selector(addFileToClaude(_:)) { item.title = "Add Selection or File to \(chatName)" }
+        if !isInProject, item.action == #selector(showFindBar(_:)) { return !isOnIssues || linear.isConnected }
         // These are about code, and a pull request or an issue covers it.
         if isOnIssues, let action = item.action, Self.codeActions.contains(action) { return false }
         if isReviewing, let action = item.action, Self.codeActions.contains(action) { return validateInReview(item, action) }
@@ -674,6 +675,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
             // Under the search panel the arrows belong to its results, and the file behind it must not change.
             return !model.files.isEmpty && !isSearching
         case #selector(newFile(_:)): return canAddFile && !isSearching
+        case #selector(renameFile(_:)): return pathToRename != nil && !isSearching
         case #selector(goBack(_:)): return trail.canGoBack && !isSearching
         case #selector(goForward(_:)): return trail.canGoForward && !isSearching
         case #selector(sendSelectionToClaude(_:)): return code.codeView.selectedCode != nil && window?.attachedSheet == nil
@@ -724,7 +726,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         switch action {
         case #selector(nextChange(_:)), #selector(previousChange(_:)): return !isSearching
         case #selector(sendSelectionToClaude(_:)), #selector(addFileToClaude(_:)): return diff.preview.code.codeView.selectedCode != nil
-        case #selector(showFindBar(_:)): return true
         case #selector(findNextMatch(_:)), #selector(findPreviousMatch(_:)): return diff.preview.code.canRepeatFind
         case #selector(chooseMode(_:)):
             item.state = DiffMode.allCases[item.tag] == diff.preview.code.mode ? .on : .off

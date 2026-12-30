@@ -103,6 +103,9 @@ function forgetParts() {
   for (const id of ["tree", "commits"]) $(id).replaceChildren()
   for (const id of ["pulls", "issues", "scripts"]) $(id).querySelector(".scroll").replaceChildren(make("p", "empty", "Loading"))
   $("states").replaceChildren()
+  for (const one of [pullSearch, issueSearch]) one.end()
+  pullTab = "open"
+  merged = foundIssues = null
   commits.length = 0
   issueTab = null
   if (side !== "chats") { side = "chats"; script = null }
@@ -135,15 +138,15 @@ async function loadFolders(paths) {
 function showTree() {
   const rows = []
   const add = (folder, depth) => {
-    for (const [name, isFolder, mark, isIgnored] of tree.folders.get(folder) ?? []) {
+    for (const [name, isFolder, mark, isIgnored, isExcluded] of tree.folders.get(folder) ?? []) {
       const own = folder ? `${folder}/${name}` : name, isOpen = isFolder && tree.open.has(own)
       const row = make("li", `${own === tree.shown ? "shown" : ""}${isIgnored ? " ignored" : ""}`), button = make("button")
       button.style.paddingLeft = `${12 + Math.min(depth, 12) * 16}px`
-      button.append(make("i", isFolder ? isOpen ? "open" : "closed" : ""), fileIcon(own, isFolder, isOpen), make("span", "", name))
+      button.append(make("i", isFolder ? isOpen ? "open" : "closed" : ""), fileIcon(isExcluded ? "/" : own, isFolder, isOpen), make("span", "", name))
       if (mark) button.append(isFolder ? make("b", "dot") : markOf(mark))
       if (isFolder) button.setAttribute("aria-expanded", isOpen)
       button.onclick = () => isFolder ? toggle(own) : openFile(own, "code")
-      row.append(button)
+      row.append(button, dots(name, () => fileChoices(own, isFolder), "Actions for"))
       rows.push(row)
       if (isOpen) add(own, depth + 1)
     }
@@ -171,6 +174,45 @@ async function reveal(target, isFolder) {
   await loadFolders(["", ...tree.open])
   $("tree").querySelector(".shown")?.scrollIntoView({ block: "center" })
 }
+
+// A new file, another name, and into the Trash
+
+function fileChoices(own, isFolder) {
+  const name = own.split("/").pop()
+  choose([[name], ...(isFolder ? [["New file here", () => newFile(own)]] : []), ["Rename", () => renameFile(own)], ["Copy path", () => copyText(own)], ["Delete", () => deleteFile(own, isFolder)]])
+}
+const isIn = (one, folder) => one === folder || one.startsWith(`${folder}/`)
+/// `after`: the path that is `old` until now, or null when it is gone.
+async function followFile(old, after) {
+  for (const one of [...tree.open]) if (isIn(one, old)) { tree.open.delete(one); if (after) tree.open.add(after + one.slice(old.length)) }
+  for (const one of [...tree.folders.keys()]) if (isIn(one, old)) tree.folders.delete(one)
+  const isShown = shownStack().some(one => one.view === "file" && isIn(one.path, old))
+  if (!isShown) return
+  if (after) openFile(after + file.slice(old.length), "code"); else back("file")
+}
+const newFile = (folder = "") => write({ title: "New file", detail: `In ${folder || "the top folder"}. A name such as tests/cart.ts makes the folder too.`, hint: "Name", isLong: false, actions: [["Create", async name => {
+  const made = await ask("createFile", { path: folder, name })
+  await reveal(made)
+  openFile(made, "code")
+  note("Created", "done")
+}, true]] })
+const renameFile = own => write({ title: `Rename “${own.split("/").pop()}”`, detail: "What imports or names it is not changed.", text: own.split("/").pop(), hint: "New name", isLong: false, actions: [["Rename", async name => {
+  if (name === own.split("/").pop()) return
+  const after = await ask("renameFile", { path: own, name })
+  await followFile(own, after)
+  await reveal(after)
+  note("Renamed", "done")
+}, true]] })
+async function deleteFile(own, isFolder) {
+  if (!await question(`Delete “${own.split("/").pop()}”?`, isFolder ? "The folder goes to the Trash of the Mac with everything in it." : "It goes to the Trash of the Mac.", "Delete")) return
+  await attempt((async () => {
+    await ask("deleteFile", { path: own })
+    await followFile(own, null)
+    await loadFolders(["", ...tree.open])
+    note("Deleted", "done")
+  })())
+}
+$("new-file").onclick = () => newFile()
 
 let finding = null, findNumber = 0
 function beginFind(kind) {
@@ -517,20 +559,72 @@ function showScript() {
   act.onclick = () => isOn ? stopScript(script) : runScript(script, true)
 }
 
+/// The field below the header of a list. `work` is called when its text changes, also when it is closed.
+function searchOf(name, work) {
+  const box = $(`${name}-find`), field = box.querySelector("input"), button = $(`${name}-search`)
+  const show = isOn => { box.hidden = !isOn; button.setAttribute("aria-pressed", isOn) }
+  const search = { get text() { return field.value.trim() }, end() { show(false); field.value = "" } }
+  button.onclick = () => {
+    if (box.hidden) { show(true); return field.focus() }
+    search.end()
+    work()
+  }
+  field.oninput = work
+  field.onkeydown = event => { if (event.key === "Enter" && !event.isComposing) field.blur() }
+  return search
+}
+
+/// Asks after a pause in typing, and drops the answer to an older question.
+function later(work) {
+  let timer = 0, number = 0
+  return (pause, ...rest) => {
+    const mine = ++number
+    clearTimeout(timer)
+    timer = setTimeout(() => work(() => mine === number, ...rest), pause)
+  }
+}
+
 // Pull requests
 
+let pullTab = "open"
+/// What was merged and fits `text`, once the Mac answered.
+let merged = null
+const pullSearch = searchOf("pulls", () => { if (pullTab === "merged") findMerged(400); showPulls() })
+const askMerged = later(async (isLatest, text) => {
+  let value
+  try { value = await ask("mergedPulls", { text }) } catch (error) { value = { problem: error.message, groups: [] } }
+  if (!isLatest()) return
+  merged = { text, ...value }
+  showPulls()
+})
+function findMerged(pause = 0) {
+  if (merged?.text !== pullSearch.text) merged = null
+  askMerged(pause, pullSearch.text)
+}
+for (const button of $("pull-tabs").children) button.onclick = () => {
+  pullTab = button.dataset.pulls
+  $("pulls").querySelector(".scroll").scrollTop = 0
+  if (pullTab === "merged") findMerged()
+  showPulls()
+}
+const fits = (text, pull) => { const all = `${pull.label} ${pull.title} ${pull.author}`.toLowerCase(); return text.toLowerCase().split(/\s+/).every(word => all.includes(word)) }
+
 function showPulls() {
-  const value = known.pulls, box = $("pulls").querySelector(".scroll"), list = make("ul", "list")
-  $("pulls-title").textContent = sentence(value.title)
-  for (const group of value.groups) if (group.pulls.length) {
+  if (!known.pulls) return
+  const isMerged = pullTab === "merged", text = pullSearch.text, value = isMerged ? merged ?? { isLoading: true, groups: [] } : known.pulls
+  const groups = value.groups.map(one => ({ ...one, pulls: isMerged ? one.pulls : one.pulls.filter(pull => fits(text, pull)) }))
+  for (const button of $("pull-tabs").children) button.setAttribute("aria-selected", button.dataset.pulls === pullTab)
+  const box = $("pulls").querySelector(".scroll"), list = make("ul", "list")
+  $("pulls-title").textContent = sentence(known.pulls.title)
+  for (const group of groups) if (group.pulls.length) {
     list.append(make("li", "group", `${group.title}, ${group.pulls.length}`), ...group.pulls.map(pull => {
       const state = make("span", "status", pull.status)
       state.dataset.is = pull.status
       return line(pull.title, [`${pull.label}, ${pull.author}, ${ago(pull.date)}`, state], null, () => openPull(pull))
     }))
   }
-  const text = value.problem ?? (value.isLoading ? "Loading" : list.children.length ? "" : "Nothing waits for you")
-  box.replaceChildren(...(text ? [make("p", list.children.length ? "hint" : "empty", text)] : []), list)
+  const said = value.problem ?? (value.isLoading ? isMerged && text ? "Searching" : "Loading" : list.children.length ? "" : text ? `None of yours fits “${text}”` : isMerged ? "None of yours was merged yet" : "Nothing waits for you")
+  box.replaceChildren(...(said ? [make("p", list.children.length ? "hint" : "empty", said)] : []), list)
 }
 
 let pullPage = "overview"
@@ -893,7 +987,39 @@ function dot(color) {
   return mark
 }
 
+/// What a search in Linear found, once it answered.
+let foundIssues = null, isMine = true
+const issueSearch = searchOf("issues", () => { findIssues(400); showIssues() })
+const askIssues = later(async (isLatest, text, isMine) => {
+  let value
+  try { value = { issues: await ask("findIssues", { text, isMine }) } } catch (error) { value = { problem: error.message, issues: [] } }
+  if (!isLatest()) return
+  foundIssues = value
+  showIssues()
+})
+function findIssues(pause = 0) {
+  foundIssues = null
+  if (issueSearch.text) askIssues(pause, issueSearch.text, isMine)
+}
+
+/// Also finished ones, each with its state.
+function showFoundIssues() {
+  const box = $("issues").querySelector(".scroll"), list = make("ul", "list"), found = foundIssues
+  $("states").hidden = false
+  $("states").replaceChildren(...[["Mine", true], ["All", false]].map(([title, mine]) => {
+    const button = press(title, "", () => { if (isMine === mine) return; isMine = mine; box.scrollTop = 0; findIssues(); showIssues() })
+    button.setAttribute("role", "tab")
+    button.setAttribute("aria-selected", mine === isMine)
+    return button
+  }))
+  list.append(...(found?.issues ?? []).map(one => issueRow(one, "found")))
+  const text = found?.problem ?? (!found ? "Searching" : found.issues.length ? "" : `No issue${isMine ? " of yours" : ""} fits “${issueSearch.text}”`)
+  box.replaceChildren(...(text ? [make("p", "empty", text)] : []), list)
+}
+
 function showIssues() {
+  if (!known.issues) return
+  if (issueSearch.text) return showFoundIssues()
   const value = known.issues, box = $("issues").querySelector(".scroll"), list = make("ul", "list")
   const group = value.groups.find(one => stateKey(one.state) === issueTab) ?? value.groups[0]
   $("states").hidden = !value.groups.length
@@ -922,10 +1048,10 @@ const level = one => icon(`level-${one.priority}`, one.priority === 1 ? "urgent"
 function issueRow(one, after, parts = 0) {
   const isPart = after === "issue" || one.depth > 0, about = make("span"), marks = make("span", "side")
   const where = isPart ? "" : one.parent ? `‹ ${one.parent.title}` : one.project ?? ""
-  if (isPart && after !== "issue") about.append(stateIcon(one.state))
-  about.append([one.number, parts ? count(parts, "sub-issue") : "", where].filter(Boolean).join(" · "))
+  if (isPart && after !== "issue" || after === "found") about.append(stateIcon(one.state))
+  about.append([one.number, after === "found" && !isMine ? one.assignee : "", parts ? count(parts, "sub-issue") : "", where].filter(Boolean).join(" · "))
   marks.append(...one.labels.slice(0, 4).map(([, color]) => dot(color)), after === "issue" ? "" : ago(one.date))
-  const row = line(one.title, [about], [marks, ...(after === "issue" && one.assignee ? [face(one.assignee)] : [])], () => openIssue(one, after), after === "issue" ? stateIcon(one.state) : level(one))
+  const row = line(one.title, [about], [marks, ...(after === "issue" && one.assignee ? [face(one.assignee)] : [])], () => openIssue(one, after === "found" ? "issues" : after), after === "issue" ? stateIcon(one.state) : level(one))
   row.className = isDone(one) ? "issue finished" : "issue"
   row.querySelector("button").style.paddingLeft = `${16 + (after === "issue" ? 0 : Math.min(one.depth, 4) * 18)}px`
   return row
@@ -1384,9 +1510,9 @@ function groupRow(name, number, isClosed) {
   return row
 }
 
-function dots(name, work) {
+function dots(name, work, about = "Group of") {
   const button = press("", "dots", work)
-  button.setAttribute("aria-label", `Group of ${name}`)
+  button.setAttribute("aria-label", `${about} ${name}`)
   button.setAttribute("aria-haspopup", "dialog")
   button.append(icon("more"))
   return button

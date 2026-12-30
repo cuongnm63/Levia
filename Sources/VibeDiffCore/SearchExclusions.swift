@@ -43,6 +43,12 @@ public struct SearchExclusions: Equatable, Sendable {
     /// A folder around it is excluded, so that nothing can be chosen for it alone.
     public func isInside(_ folder: String) -> Bool { covers((folder as NSString).deletingLastPathComponent) }
 
+    /// After a folder got another path.
+    public func moved(_ old: String, to new: String) -> SearchExclusions {
+        func path(_ one: String) -> String { (one + "/").hasPrefix(old + "/") ? new + one.dropFirst(old.count) : one }
+        return SearchExclusions(chosen: Set(chosen.map(path)), searched: Set(searched.map(path)))
+    }
+
     public mutating func setExcluded(_ isExcluded: Bool, _ folder: String) {
         var chosen = chosen, searched = searched
         if (folder as NSString).lastPathComponent == Self.packages {

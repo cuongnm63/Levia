@@ -32,6 +32,17 @@ import VibeDiffTestSupport
         #expect(fake.calls[0].hasPrefix("api graphql --method POST --hostname code.example.com --input "))
     }
 
+    @Test func anOlderGitLabSearchesTheLatestMergedOnes() async throws {
+        let fake = try FakeGitHub("glab")
+        try fake.answer("search: $text", FakeGitHub.json(["errors": [["message": "Field 'authoredMergeRequests' doesn't accept argument 'search'"]]]))
+        try fake.answer("state: merged", FakeGitLab.inbox(asked: [FakeGitLab.row(1, "Coupons")], own: [FakeGitLab.row(3, "Menu", author: "linh")]))
+        let all = try await client(fake).merged(matching: "")
+        #expect(all[.reviewing].map(\.id.number) == [1] && all[.own].map(\.id.number) == [3] && all[.waiting].isEmpty)
+        let found = try await client(fake).merged(matching: "coup")
+        #expect(found[.reviewing].map(\.id.number) == [1] && found[.own].isEmpty)
+        #expect(try await client(fake).merged(matching: "!3")[.own].count == 1)
+    }
+
     @Test func theDetails() async throws {
         let fake = try FakeGitHub("glab")
         try fake.answer("discussions(last", FakeGitLab.details(FakeGitLab.row(12, "Coupons", reviewing: "UNREVIEWED"), [

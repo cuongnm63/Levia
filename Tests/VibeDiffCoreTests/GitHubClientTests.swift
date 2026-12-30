@@ -23,6 +23,17 @@ import VibeDiffTestSupport
         #expect(inbox[.own][0].decision == .approved && inbox[.own][0].canMerge && inbox[.own][0].checks == nil && inbox[.own][0].author == "ghost")
     }
 
+    @Test func whatWasMergedIsOnlyTheUsersOwn() async throws {
+        let fake = try FakeGitHub(), one = try #require(GitHubClient(repositories: ["shop/coffee"], environment: fake.environment))
+        try fake.answer("is:merged", FakeGitHub.json(["data": ["viewer": ["login": "linh"], "reviewing": ["nodes": [FakeGitHub.pull(9, "Menu", ["state": "MERGED"])]], "own": ["nodes": [FakeGitHub.pull(4, "Prices", author: "linh", ["state": "MERGED"])]]]]))
+        let found = try await one.merged(matching: "")
+        #expect(found[.own].map(\.id.number) == [4] && found[.reviewing].map(\.state) == [.merged] && found[.waiting].isEmpty)
+        #expect(fake.calls[0].contains("author:@me") && fake.calls[0].contains("reviewed-by:@me -author:@me"))
+        // What is typed stays text.
+        #expect(GitHubAnswer.Merged.search("author:@me", "repo:mai/tea \"cup", ["shop/coffee"]) == "is:pr is:merged archived:false repo:shop/coffee author:@me \"repo:mai/tea\" \"cup\" in:title sort:updated-desc")
+        #expect(GitHubAnswer.Merged.search("author:@me", "#12", []) == "is:pr is:merged archived:false author:@me \"12\" sort:updated-desc")
+    }
+
     @Test func resolvesAThread() async throws {
         let fake = try FakeGitHub(), thread = PullRequestThread(id: "T", spot: CodeSpot(path: "a.ts", lines: 1...1, isOld: false), isResolved: false, comments: [])
         try fake.answer("resolveReviewThread", FakeGitHub.json(["data": ["sent": ["thread": ["isResolved": true]]]]))

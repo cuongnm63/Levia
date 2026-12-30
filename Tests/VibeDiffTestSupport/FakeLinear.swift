@@ -22,6 +22,10 @@ public enum FakeLinear {
         FakeGitHub.json(["data": ["projects": ["nodes": names.map { ["id": "project-\($0)", "name": $0] }]]])
     }
 
+    public static func found(_ issues: [[String: Any]], exact: [[String: Any]] = []) -> String {
+        FakeGitHub.json(["data": ["found": ["nodes": issues], "exact": ["nodes": exact]]])
+    }
+
     public static func comment(_ id: String, _ body: String, author: String? = "an", parent: String? = nil, minute: Int = 0, resolved: Bool = false) -> [String: Any] {
         ["id": id, "body": body, "createdAt": String(format: "2026-12-20T09:%02d:00.123Z", minute), "resolvedAt": resolved ? "2026-12-20T10:00:00.000Z" : NSNull(), "parent": parent.map { ["id": $0] as Any } ?? NSNull(),
          "user": author.map { ["displayName": $0] as Any } ?? NSNull(), "externalUser": NSNull(), "botActor": author == nil ? ["name": "GitHub"] as Any : NSNull()]

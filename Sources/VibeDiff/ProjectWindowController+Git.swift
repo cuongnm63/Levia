@@ -5,10 +5,13 @@ import VibeDiffCore
 final class MenuAction: NSObject {
     let title: String
     let isEnabled: Bool
+    /// Only shown: something else takes them.
+    private let keys: Shortcut?
     private let run: () -> Void
 
-    init(_ title: String, isEnabled: Bool = true, run: @escaping () -> Void) {
+    init(_ title: String, isEnabled: Bool = true, keys: Shortcut? = nil, run: @escaping () -> Void) {
         self.title = title
+        self.keys = keys
         self.isEnabled = isEnabled
         self.run = run
     }
@@ -25,7 +28,8 @@ final class MenuAction: NSObject {
                 menu.addItem(.separator())
                 continue
             }
-            let item = NSMenuItem(title: action.title, action: #selector(choose(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: action.title, action: #selector(choose(_:)), keyEquivalent: action.keys?.key ?? "")
+            item.keyEquivalentModifierMask = action.keys?.modifiers ?? []
             item.target = action
             // The target alone is not kept.
             item.representedObject = action

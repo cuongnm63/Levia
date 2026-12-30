@@ -32,6 +32,15 @@ import VibeDiffTestSupport
         #expect(Set(inbox.groups().flatMap(\.issues).map(\.number)) == ["TEA-1", "TEA-2", "TEA-3"])
     }
 
+    @Test func searching() async throws {
+        let fake = try FakeGitHub("curl"), cups = FakeLinear.issue(12, "Count cups", state: FakeLinear.state("Done", "completed"))
+        try fake.answerHTTP("searchIssues", FakeLinear.found([FakeLinear.issue(3, "Other"), cups], exact: [cups]))
+        #expect(try await client(fake).issues(matching: "tea-12", isMine: false).map(\.number) == ["TEA-12", "TEA-3"])
+        #expect(fake.calls[0].contains(#""key":{"eq":"TEA"}"#) && fake.calls[0].contains(#""hasNumber":true"#) && !fake.calls[0].contains("isMe"))
+        _ = try await client(fake).issues(matching: "cups", isMine: true, projects: ["m"])
+        #expect(fake.calls[1].contains(#""hasNumber":false"#) && fake.calls[1].contains(#""isMe":{"eq":true}"#) && fake.calls[1].contains(#""project":{"id":{"in":["m"]}}"#))
+    }
+
     @Test func partsStandBelowTheirIssue() async throws {
         let fake = try FakeGitHub("curl"), todo = FakeLinear.state("Todo", "unstarted")
         try fake.answerHTTP("assignedIssues", FakeLinear.inbox([

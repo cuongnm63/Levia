@@ -31,25 +31,37 @@ public struct BitbucketClient: ReviewClient {
     // MARK: Reading
 
     public func inbox() async throws -> ReviewInbox {
+        let (viewer, asked, own) = try await rows("state=\"OPEN\"")
+        return ReviewInbox(viewer: viewer, groups: [.waiting: asked.filter { $0.ownReview == nil }, .reviewing: asked.filter { $0.ownReview != nil }, .own: own], warning: nil)
+    }
+
+    public func merged(matching text: String) async throws -> ReviewInbox {
+        let words = text.split { $0.isWhitespace || $0 == "\"" || $0 == "\\" }.map { word in
+            let number = word.wholeMatch(of: /#?([0-9]{1,9})/).map { " OR id=\($0.1)" } ?? ""
+            return " AND (title ~ \"\(word)\"\(number))"
+        }
+        let (viewer, asked, own) = try await rows("state=\"MERGED\"" + words.joined())
+        return ReviewInbox(viewer: viewer, groups: [.reviewing: asked, .own: own], warning: nil)
+    }
+
+    /// Those of the user and those where they are a reviewer, the newest first.
+    private func rows(_ filter: String) async throws -> (viewer: String, asked: [PullRequest], own: [PullRequest]) {
         let viewer = try await person()
-        let mine = "(reviewers.uuid=\"\(viewer.uuid)\" OR author.uuid=\"\(viewer.uuid)\")"
-        var open: [PullRequest] = [], asked: Set<PullRequestID> = []
+        let query = ReviewTool.escaped("\(filter) AND (reviewers.uuid=\"\(viewer.uuid)\" OR author.uuid=\"\(viewer.uuid)\")")
+        let fields = ReviewTool.escaped(BitbucketAnswer.Pull.fields.map { "values." + $0 }.joined(separator: ","))
+        var found: [PullRequest] = [], asked: Set<PullRequestID> = []
         for repository in repositories {
-            let query = ReviewTool.escaped("state=\"OPEN\" AND \(mine)"), fields = ReviewTool.escaped(BitbucketAnswer.Pull.fields.map { "values." + $0 }.joined(separator: ","))
             let page = try await get("\(try Self.path(repository))/pullrequests?q=\(query)&sort=-updated_on&pagelen=50&fields=\(fields)", as: BitbucketAnswer.Page<BitbucketAnswer.Pull>.self)
             for pull in page.values {
                 let row = pull.pullRequest(in: repository, viewer: viewer)
                 // One comes once for each of its reviewers.
-                guard !open.contains(where: { $0.id == row.id }) else { continue }
-                open.append(row)
+                guard !found.contains(where: { $0.id == row.id }) else { continue }
+                found.append(row)
                 if pull.author?.uuid != viewer.uuid { asked.insert(row.id) }
             }
         }
-        func newest(_ pulls: [PullRequest]) -> [PullRequest] { pulls.sorted { $0.updated > $1.updated } }
-        return ReviewInbox(viewer: viewer.name,
-                           groups: [.waiting: newest(open.filter { asked.contains($0.id) && $0.ownReview == nil }), .reviewing: newest(open.filter { asked.contains($0.id) && $0.ownReview != nil }),
-                                    .own: newest(open.filter { !asked.contains($0.id) })],
-                           warning: nil)
+        found.sort { $0.updated > $1.updated }
+        return (viewer.name, found.filter { asked.contains($0.id) }, found.filter { !asked.contains($0.id) })
     }
 
     public func details(of id: PullRequestID) async throws -> PullRequestDetails {

@@ -56,6 +56,23 @@ struct RemoteProjectTests {
         await #expect(throws: RemoteProblem.self) { _ = try await project.work("file", object(["path": .string(".env/../../outside")])) }
     }
 
+    @Test func filesAreMadeRenamedAndDeleted() async throws {
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["src/a.ts": [3]])
+        let (controller, project, _) = await open(fixture), trash = try TemporaryFolder()
+        defer { project.end() }
+        controller.model.moveToTrash = { try FileManager.default.moveItem(at: $0, to: trash.url.appendingPathComponent($0.lastPathComponent)) }
+        func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: fixture.folder.appendingPathComponent(path).path) }
+        #expect(try await project.work("createFile", object(["path": .string("src"), "name": .string("tax/rates.ts")])) == .string("src/tax/rates.ts") && exists("src/tax/rates.ts"))
+        #expect(try await project.work("renameFile", object(["path": .string("src/a.ts"), "name": .string("b.ts")])) == .string("src/b.ts") && exists("src/b.ts") && !exists("src/a.ts"))
+        for (action, path, name) in [("createFile", "src", "b.ts"), ("createFile", "../", "x"), ("createFile", ".git", "x"), ("renameFile", "src/b.ts", "tax/b.ts"), ("renameFile", ".git", "x"), ("deleteFile", ".git/config", ""), ("deleteFile", "src/../../x", "")] {
+            await #expect(throws: RemoteProblem.self, "\(action) \(path)") { _ = try await project.work(action, object(["path": .string(path), "name": .string(name)])) }
+        }
+        _ = try await project.work("deleteFile", object(["path": .string("src/b.ts")]))
+        #expect(!exists("src/b.ts") && FileManager.default.fileExists(atPath: trash.url.appendingPathComponent("b.ts").path))
+    }
+
     @Test func textIsFoundInAllFilesOrInOneFolder() async throws {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }

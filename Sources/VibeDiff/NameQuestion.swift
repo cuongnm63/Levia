@@ -1,8 +1,8 @@
 import AppKit
 
 extension NSWindow {
-    /// `text` explains what a name leads to while it is typed.
-    func askForName(_ title: String, button: String, name: String, placeholder: String = "Name, such as Work", accepts: @escaping (String) -> Bool, text: @escaping (String) -> String, then work: @escaping (String) -> Void) {
+    /// `text` explains what a name leads to while it is typed. `selects`: only this part of `name` is selected.
+    func askForName(_ title: String, button: String, name: String, placeholder: String = "Name, such as Work", selects: NSRange? = nil, accepts: @escaping (String) -> Bool, text: @escaping (String) -> String, then work: @escaping (String) -> Void) {
         guard attachedSheet == nil else { return }
         let alert = Question()
         alert.messageText = title
@@ -24,6 +24,7 @@ extension NSWindow {
         alert.beginSheetModal(for: self) { response in
             if response == .alertFirstButtonReturn, accepts(field.name) { work(field.name) }
         }
+        if let selects { field.currentEditor()?.selectedRange = selects }
     }
 }
 

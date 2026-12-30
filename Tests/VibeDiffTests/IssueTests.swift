@@ -41,6 +41,23 @@ struct IssueTests {
         ([(view as? NSTextField)?.stringValue, (view as? NSButton)?.title, (view as? SideRow)?.accessibilityLabel()] + view.subviews.map(texts)).compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    @Test func searchingInLinear() async throws {
+        let fake = try fake(), folder = try TemporaryFolder(), (fixture, controller, _) = try await open(fake, folder), list = controller.sidebar.issues
+        defer { fixture.tearDown() }
+        try fake.answerHTTP("searchIssues", FakeLinear.found([FakeLinear.issue(3, "Wash cups", state: FakeLinear.state("Done", "completed"), ["assignee": ["displayName": "an"]])]))
+        controller.showIssues(nil)
+        #expect(await waitUntil { !list.rows.isEmpty })
+        controller.showFindBar(nil)
+        #expect(list.frame.isSearching && fake.calls("searchIssues").isEmpty)
+        for text in ["c", "cu", "cups"] {
+            list.frame.field.stringValue = text
+            list.frame.onSearch()
+        }
+        #expect(await waitUntil { list.rows.map(\.issue.number) == ["TEA-3"] } && fake.calls("searchIssues").count == 1)
+        list.frame.endSearch()
+        #expect(await waitUntil { list.rows.map(\.issue.number).contains("TEA-7") } && !list.frame.isSearching)
+    }
+
     @Test func connecting() async throws {
         let fake = try fake(), folder = try TemporaryFolder(), (fixture, controller, store) = try await open(fake, folder, isConnected: false)
         defer { fixture.tearDown() }

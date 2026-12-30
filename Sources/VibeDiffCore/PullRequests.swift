@@ -56,6 +56,12 @@ public struct PullRequest: Equatable, Sendable {
         PullRequest(id: id, title: title, state: self.state, author: author, updated: updated, mergedBy: mergedBy, checks: checks, decision: decision, canMerge: canMerge, ownReview: state)
     }
 
+    /// Every word is somewhere in what the list shows of it.
+    public func matches(_ text: String) -> Bool {
+        let shown = FileQuery.folded("\(id.label) \(title) \(author) \(id.repository)")
+        return text.split(whereSeparator: \.isWhitespace).allSatisfy { shown.contains(FileQuery.folded(String($0))) }
+    }
+
     public enum Decision: String, Sendable { case approved = "APPROVED", changesRequested = "CHANGES_REQUESTED", reviewRequired = "REVIEW_REQUIRED" }
 }
 
@@ -68,6 +74,18 @@ public struct ReviewInbox: Equatable, Sendable {
     public let warning: String?
 
     public subscript(group: Group) -> [PullRequest] { groups[group] ?? [] }
+
+    public var isEmpty: Bool { groups.values.allSatisfy(\.isEmpty) }
+
+    public func matching(_ text: String) -> ReviewInbox { ReviewInbox(viewer: viewer, groups: groups.mapValues { $0.filter { $0.matches(text) } }, warning: warning) }
+
+    /// Both, the newest first.
+    public func joined(with other: ReviewInbox) -> ReviewInbox {
+        let groups = groups.merging(other.groups) { mine, others in
+            (mine + others.filter { one in !mine.contains { $0.id == one.id } }).sorted { $0.updated > $1.updated }
+        }
+        return ReviewInbox(viewer: viewer, groups: groups, warning: warning ?? other.warning)
+    }
 
     /// With the user's reviews that GitHub's search does not know yet.
     public func reviewed(_ answers: [PullRequestID: ReviewState]) -> ReviewInbox {
@@ -347,6 +365,28 @@ enum GitHubAnswer {
             }
             fragment row on PullRequest { \(Row.fields) }
             """
+        }
+    }
+
+    struct Merged: Decodable {
+        let viewer: Person
+        let reviewing, own: Inbox.Found
+
+        static let query = """
+        query($own: String!, $reviewed: String!) {
+          viewer { login }
+          own: search(query: $own, type: ISSUE, first: 50) { nodes { ...row } }
+          reviewing: search(query: $reviewed, type: ISSUE, first: 50) { nodes { ...row } }
+        }
+        fragment row on PullRequest { \(Row.fields) }
+        """
+
+        /// Each word in quotation marks, or `repo:` and the like in it would look elsewhere.
+        static func search(_ who: String, _ text: String, _ repositories: [String]) -> String {
+            let words = text.split { $0.isWhitespace || $0 == "\"" || $0 == "\\" }.map { "\"\($0.hasPrefix("#") ? $0.dropFirst() : $0)\"" }
+            // A number is no part of the title.
+            let place = words.isEmpty || words.contains { $0.contains(/^"[0-9]+"$/) } ? [] : ["in:title"]
+            return (["is:pr is:merged archived:false"] + repositories.map { "repo:\($0)" } + [who] + words + place + ["sort:updated-desc"]).joined(separator: " ")
         }
     }
 

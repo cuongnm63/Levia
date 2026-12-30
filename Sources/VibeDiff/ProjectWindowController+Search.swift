@@ -34,9 +34,13 @@ extension ProjectWindowController {
     }
 
     @objc func showFindBar(_ sender: Any?) {
+        if let list = searchedList { return list.search() }
         for floating in [finder, searchPanel] as [FloatingPanel] { floating.close(restoringFocus: true) }
         shownCode.openFind()
     }
+
+    /// Beside a pull request or an issue there is only the list to look in, unless its files are shown.
+    private var searchedList: ListFrame? { isOnIssues ? sidebar.issues.frame : isReviewing && reviewScreen.review?.shownDiff == nil ? sidebar.reviews.frame : nil }
 
     /// That of the pull request while its files are on screen.
     private var shownCode: CodeViewController { isReviewing ? reviewScreen.review?.shownDiff?.preview.code ?? code : code }

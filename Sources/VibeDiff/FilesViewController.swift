@@ -56,6 +56,12 @@ final class FilesViewController: SidebarListController {
         if let file = changed[path], model.lists(file) { model.selection = file } else { model.open(path: path) }
     }
 
+    /// A folder that was open stays so under its new path.
+    func move(_ old: String, to new: String) {
+        openFolders = Set(openFolders.map { ($0 + "/").hasPrefix(old + "/") ? new + $0.dropFirst(old.count) : $0 })
+        store.openFolders = openFolders
+    }
+
     /// Opens the folders around a file or folder, the folder too, and selects it.
     func reveal(_ path: String, isNew: Bool = false) {
         wanted = (path, isNew ? Date(timeIntervalSinceNow: 5) : .distantPast)

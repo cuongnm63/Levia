@@ -82,7 +82,7 @@ extension ProjectWindowController {
             MenuAction("Mark as Resolved", isEnabled: isFree) { [weak self] in self?.markResolved(conflicts) },
             .separator,
         ]
-        let new = sidebar.shown == .files && rows.count == 1 ? [MenuAction("New File\u{2026}", isEnabled: canAddFile) { [weak self] in self?.askForFile(at: first.id) }] : []
+        let new = sidebar.shown == .files && rows.count == 1 ? [MenuAction("New File\u{2026}", isEnabled: canAddFile, keys: Shortcuts.shared.shortcut(of: #selector(newFile(_:)))) { [weak self] in self?.askForFile(at: first.id) }] : []
         return MenuAction.menu(run + sides + new + [
             MenuAction("Open", isEnabled: isSingleFile) { [weak self] in self?.openFile(first.id, line: nil) },
             MenuAction("Add to \(chatName)", isEnabled: !leaves.isEmpty) { [weak self] in leaves.forEach { self?.addToClaude($0.id) } },
@@ -99,7 +99,8 @@ extension ProjectWindowController {
             MenuAction("Show in Finder") { [weak self] in self?.showInFinder(paths) },
             MenuAction(rows.count == 1 ? "Copy Path" : "Copy Paths") { [weak self] in self?.copyPaths(paths) },
             MenuAction(rows.count == 1 ? "Copy Relative Path" : "Copy Relative Paths") { Self.copy(paths.map { $0 == TreeRow.rootID ? "." : Self.plain($0) }.joined(separator: "\n")) },
-            MenuAction("Delete\u{2026}", isEnabled: !paths.contains(TreeRow.rootID)) { [weak self] in self?.askAndDelete(paths) },
+            MenuAction("Rename\u{2026}", isEnabled: rows.count == 1 && canRename(first.id), keys: Shortcuts.shared.shortcut(of: #selector(renameFile(_:)))) { [weak self] in self?.askToRename(first.id) },
+            MenuAction("Delete\u{2026}", isEnabled: !paths.contains(TreeRow.rootID), keys: Shortcut(key: "\u{8}", modifiers: .command)) { [weak self] in self?.askAndDelete(paths) },
         ])
     }
 
@@ -199,6 +200,49 @@ extension ProjectWindowController {
         }
     }
 
+    // MARK: Another name
+
+    @objc func renameFile(_ sender: Any?) {
+        if let path = pathToRename { askToRename(path) } else { NSSound.beep() }
+    }
+
+    /// What is selected in the list that has the keyboard, else the open file.
+    var pathToRename: String? {
+        let paths = pathsAtHand
+        return isInProject && paths.count == 1 && (isInList || model.selection?.revision == nil) && canRename(paths[0]) ? paths[0] : nil
+    }
+
+    private func canRename(_ id: String) -> Bool {
+        guard id != TreeRow.rootID, window?.attachedSheet == nil else { return false }
+        return urls([id]).contains { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    func askToRename(_ id: String) {
+        let old = Self.plain(id), name = (old as NSString).lastPathComponent, folder = (old as NSString).deletingLastPathComponent, isFolder = id.hasSuffix("/")
+        let path = { [model] (new: String) in new.contains("/") ? nil : model.newPath(new, in: folder, renaming: old) }
+        window?.askForName(isFolder ? "Rename Folder" : "Rename File", button: "Rename", name: name, placeholder: "New name",
+                           selects: NSRange(location: 0, length: ((isFolder ? name : (name as NSString).deletingPathExtension) as NSString).length),
+                           accepts: { path($0) != nil }, text: { $0.isEmpty || $0 == name || path($0) != nil ? "Now \u{201C}\(old)\u{201D}. What imports or names it is not changed." : "This name is taken or not possible." }) { [weak self] new in
+            guard let self, let path = path(new) else { return }
+            run("Could not rename \u{201C}\(name)\u{201D}") {
+                let isInGit = try await $0.model.rename(old, to: path)
+                $0.follow(old, to: path)
+                $0.sidebar.files.reveal(path, isNew: true)
+                $0.note(isInGit ? "Renamed" : "Renamed, but not added to git")
+            }
+        }
+    }
+
+    /// Tabs, open folders and those excluded from the search go along.
+    func follow(_ old: String, to new: String) {
+        fileTabs.move(old, to: new)
+        sidebar.files.move(old, to: new)
+        let exclusions = model.searchExclusions.moved(old, to: new)
+        guard exclusions != model.searchExclusions else { return }
+        model.searchExclusions = exclusions
+        project.searchExclusions = exclusions
+    }
+
     // MARK: Cut, copy and paste
 
     /// The state of the pasteboard after files were cut into it, in any window. They stay where they are until they are pasted.
@@ -255,7 +299,7 @@ extension ProjectWindowController {
         // Taken once: a second paste must not look for them where they were.
         NSPasteboard.general.clearContents()
         let (all, isInGit) = try await model.move(items, into: folder), moved = all.filter { $0.from != $0.to }
-        for item in moved { if let from = item.from { fileTabs.move(from, to: item.to) } }
+        for item in moved { if let from = item.from { follow(from, to: item.to) } }
         if let first = all.first { sidebar.files.reveal(first.to, isNew: true) }
         note(moved.isEmpty ? "Already there" : !isInGit ? "Moved, but not added to git" : moved.count == 1 ? "Moved" : "Moved \(moved.count) items")
     }

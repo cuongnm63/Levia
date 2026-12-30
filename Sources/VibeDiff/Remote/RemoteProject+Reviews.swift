@@ -10,30 +10,27 @@ extension RemoteProject {
         guard let repository = value["repository"]?.stringValue, case .number(let number)? = value["number"], (1...1e9).contains(number) else { return nil }
         let id = PullRequestID(repository: repository, number: Int(number), service: window.reviews.service)
         // Only what the lists named: the name becomes part of an address.
-        let isListed = ReviewInbox.Group.allCases.contains { window.reviews.inbox?[$0].contains { $0.id == id } == true }
-        return isListed || window.reviews.details[id] != nil ? id : nil
+        return window.reviews.isKnown(id) ? id : nil
     }
 
     private nonisolated static func id(_ id: PullRequestID) -> JSONValue { .object(["repository": .string(id.repository), "number": .count(id.number)]) }
 
     static func list(_ monitor: ReviewMonitor) -> JSONValue {
-        let service = monitor.service
-        func title(_ group: ReviewInbox.Group) -> String {
-            switch group {
+        .object(["title": .string(monitor.service.requests), "problem": .text(monitor.problem?.text ?? monitor.inbox?.warning), "isLoading": .bool(monitor.inbox == nil && monitor.problem == nil), "groups": groups(monitor.inbox)])
+    }
+
+    private static func groups(_ inbox: ReviewInbox?) -> JSONValue {
+        .list(ReviewInbox.Group.allCases) { group in
+            let title = switch group {
             case .waiting: "Waiting for you"
             case .reviewing: "Reviewed by you"
             case .own: "Yours"
             }
+            return .object(["title": .string(title), "pulls": .list(inbox?[group] ?? []) { pull in
+                .object(["id": id(pull.id), "label": .string(pull.id.label), "title": .string(pull.title), "author": .string(pull.author), "date": .date(pull.updated),
+                         "state": .string(pull.stateName), "status": .string(pull.status(in: group).text)])
+            }])
         }
-        return .object([
-            "title": .string(service.requests), "problem": .text(monitor.problem?.text ?? monitor.inbox?.warning), "isLoading": .bool(monitor.inbox == nil && monitor.problem == nil),
-            "groups": .list(ReviewInbox.Group.allCases) { group in
-                .object(["title": .string(title(group)), "pulls": .list(monitor.inbox?[group] ?? []) { pull in
-                    .object(["id": id(pull.id), "label": .string(pull.id.label), "title": .string(pull.title), "author": .string(pull.author), "date": .date(pull.updated),
-                             "state": .string(pull.stateName), "status": .string(pull.status(in: group).text)])
-                }])
-            },
-        ])
     }
 
     @concurrent private static func value(_ pull: PullRequestDetails, _ files: ReviewMonitor.Files?, _ viewer: String) async -> JSONValue {
@@ -102,6 +99,10 @@ extension RemoteProject {
     }
 
     func reviewWork(_ action: String, _ message: JSONValue) async throws -> JSONValue? {
+        if action == "mergedPulls" {
+            let found = try await window.reviews.merged(matching: String((message["text"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)))
+            return .object(["problem": .text(found.warning), "groups": Self.groups(found)])
+        }
         guard ["pullDiff", "review", "people", "askPeople", "comment", "reply", "resolve", "mergePull", "pullText"].contains(action) else { return nil }
         let window = try window, monitor = window.reviews
         guard let id = message["pull"].flatMap({ pullID($0, window) }), let details = monitor.details[id] else { throw RemoteProblem(text: "It is not loaded any more. Open it again.") }
@@ -215,9 +216,13 @@ extension RemoteProject {
     }
 
     func issueWork(_ action: String, _ message: JSONValue) async throws -> JSONValue? {
-        guard ["issueState", "issueComment", "issueText", "picture"].contains(action) else { return nil }
+        guard ["issueState", "issueComment", "issueText", "picture", "findIssues"].contains(action) else { return nil }
         let window = try window, monitor = window.linear
         guard window.showsIssues else { throw RemoteProblem(text: "Linear is turned off for this project.") }
+        if action == "findIssues" {
+            guard let text = message["text"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return .array([]) }
+            return .list(try await monitor.issues(matching: text, isMine: message["isMine"] != .bool(false), projects: window.project.linear.ids)) { Self.value($0) }
+        }
         if action == "picture" {
             guard let url = message["url"]?.stringValue.flatMap({ URL(string: $0) }), LinearClient.isPicture(url) else { return .null }
             guard let picture = await Self.picture(try await monitor.picture(url)) else { throw RemoteProblem(text: "This picture cannot be shown.") }

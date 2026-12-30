@@ -55,6 +55,23 @@ struct ReviewTests {
         ([(view as? NSTextField)?.stringValue, (view as? NSButton)?.title, (view as? SideRow)?.accessibilityLabel()] + view.subviews.map(texts)).compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    @Test func theTabOfMergedOnesAndTheSearch() async throws {
+        let gh = try fake(), window = await Window(gh), list = window.list
+        defer { window.fixture.tearDown() }
+        try gh.answer("is:merged", FakeGitHub.json(["data": ["viewer": ["login": "linh"], "reviewing": ["nodes": []], "own": ["nodes": [FakeGitHub.pull(4, "Prices", author: "linh", ["state": "MERGED"])]]]]))
+        window.controller.showReviews(nil)
+        #expect(await waitUntil { list.rows.compactMap(\.pull).count == 2 } && gh.calls("is:merged").isEmpty)
+        list.frame.search()
+        list.frame.field.stringValue = "coup"
+        list.frame.onSearch()
+        #expect(list.rows.compactMap(\.pull).map(\.id.number) == [12])
+        list.frame.endSearch()
+        list.show(.merged)
+        #expect(await waitUntil { list.rows.compactMap(\.pull).map(\.id.number) == [4] } && window.monitor.isKnown(list.rows.compactMap(\.pull)[0].id))
+        list.show(.open)
+        #expect(list.rows.compactMap(\.pull).count == 2)
+    }
+
     @Test func nothingIsAskedBeforeTheListIsOpened() async throws {
         let window = await Window(try fake())
         defer { window.fixture.tearDown() }

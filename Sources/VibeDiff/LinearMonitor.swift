@@ -207,6 +207,9 @@ final class LinearMonitor {
     /// To choose from; asked for each time.
     func projects() async throws -> [LinearProject] { try await client().projects() }
 
+    /// Asked for each time, so wait until the user has typed.
+    func issues(matching text: String, isMine: Bool, projects: Set<String>) async throws -> [LinearIssue] { try await client().issues(matching: text, isMine: isMine, projects: projects) }
+
     // MARK: Pictures
 
     func keptPicture(_ url: URL) -> Data? { pictures.object(forKey: url as NSURL) as Data? }

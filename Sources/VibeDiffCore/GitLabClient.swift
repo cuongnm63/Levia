@@ -22,14 +22,29 @@ public struct GitLabClient: ReviewClient {
 
     public func inbox() async throws -> ReviewInbox {
         for name in repositories { _ = try ReviewTool.parts(name) }
-        let answer = try await ask(GitLabAnswer.Inbox.query(repositories), as: GitLabAnswer.Inbox.self)
-        guard let user = answer.currentUser else { throw ReviewProblem.notLoggedIn(.gitLab) }
+        let (viewer, asked, own) = try await rows(GitLabAnswer.Inbox.query(repositories))
+        return ReviewInbox(viewer: viewer, groups: [.waiting: asked.filter { $0.ownReview == nil }, .reviewing: asked.filter { $0.ownReview != nil }, .own: own], warning: nil)
+    }
+
+    public func merged(matching text: String) async throws -> ReviewInbox {
+        for name in repositories { _ = try ReviewTool.parts(name) }
+        // A number is not searched for; it can only be among the latest.
+        let searches = !text.isEmpty && !text.contains(/^[!#]?[0-9]+$/)
+        do {
+            let (viewer, asked, own) = try await rows(GitLabAnswer.Inbox.query(repositories, isMerged: true, searches: searches), searches ? ["text": text] : [:])
+            let found = ReviewInbox(viewer: viewer, groups: [.reviewing: asked, .own: own], warning: nil)
+            return text.isEmpty || searches ? found : found.matching(text)
+        } catch ReviewProblem.failed where searches {
+            // An older GitLab has no such search.
+            return try await merged(matching: "").matching(text)
+        }
+    }
+
+    private func rows(_ query: String, _ variables: [String: any Sendable] = [:]) async throws -> (viewer: String, asked: [PullRequest], own: [PullRequest]) {
+        guard let user = try await ask(query, variables, as: GitLabAnswer.Inbox.self).currentUser else { throw ReviewProblem.notLoggedIn(.gitLab) }
         func isWanted(_ pull: PullRequest) -> Bool { repositories.count < 2 || repositories.contains { $0.caseInsensitiveCompare(pull.id.repository) == .orderedSame } }
         func rows(_ found: GitLabAnswer.List<GitLabAnswer.Row>) -> [PullRequest] { found.nodes.compactMap { $0?.pullRequest(viewer: user.username) }.filter(isWanted) }
-        let asked = rows(user.asked).filter { $0.author != user.username }
-        return ReviewInbox(viewer: user.username,
-                           groups: [.waiting: asked.filter { $0.ownReview == nil }, .reviewing: asked.filter { $0.ownReview != nil }, .own: rows(user.own)],
-                           warning: nil)
+        return (user.username, rows(user.asked).filter { $0.author != user.username }, rows(user.own))
     }
 
     public func details(of id: PullRequestID) async throws -> PullRequestDetails {
@@ -237,14 +252,16 @@ enum GitLabAnswer {
         let currentUser: User?
 
         /// GitLab takes one project; with several, the others are left out of the answer.
-        static func query(_ repositories: [String]) -> String {
-            let place = repositories.count == 1 ? "projectPath: \"\(repositories[0])\", " : ""
+        /// `searches`: with a variable `text`.
+        static func query(_ repositories: [String], isMerged: Bool = false, searches: Bool = false) -> String {
+            let place = (repositories.count == 1 ? "projectPath: \"\(repositories[0])\", " : "") + (searches ? "search: $text, in: [TITLE], " : "")
+                + (isMerged ? "state: merged, sort: MERGED_AT_DESC, first: \(searches ? 50 : 100)" : "state: opened, sort: UPDATED_DESC, first: ")
             return """
-            query {
+            query\(searches ? "($text: String!)" : "") {
               currentUser {
                 username
-                asked: reviewRequestedMergeRequests(\(place)state: opened, sort: UPDATED_DESC, first: 50) { nodes { ...row } }
-                own: authoredMergeRequests(\(place)state: opened, sort: UPDATED_DESC, first: 30) { nodes { ...row } }
+                asked: reviewRequestedMergeRequests(\(place)\(isMerged ? "" : "50")) { nodes { ...row } }
+                own: authoredMergeRequests(\(place)\(isMerged ? "" : "30")) { nodes { ...row } }
               }
             }
             fragment row on MergeRequest { \(Row.fields) }

@@ -349,10 +349,12 @@ public final class ProjectModel {
     }
 
     /// A path in the project for a name typed in `folder`, which can have folders of its own; nil if there cannot be a new file.
-    public func newPath(_ name: String, in folder: String) -> String? {
+    /// `old`: what gets this name, which can be its own in another case.
+    public func newPath(_ name: String, in folder: String, renaming old: String? = nil) -> String? {
         let parts = name.split(separator: "/", omittingEmptySubsequences: false)
         guard let root, parts.allSatisfy({ !["", ".", ".."].contains($0) && $0.lowercased() != ".git" }) else { return nil }
         let path = folder.isEmpty ? name : folder + "/" + name
+        if let old, old != path, old.lowercased() == path.lowercased() { return path }
         // Without following a link, which may lead nowhere.
         return (try? FileManager.default.attributesOfItem(atPath: root.appendingPathComponent(path).path)) == nil ? path : nil
     }
@@ -382,31 +384,52 @@ public final class ProjectModel {
 
     /// Moves files and folders into a folder of the project. Those that git knows it is told about, so that it sees a new name and not a new file.
     public func move(_ items: [URL], into folder: String) async throws -> (moved: [Moved], isInGit: Bool) {
-        guard let root, let client else { return ([], true) }
-        saveText()
+        guard let root else { return ([], true) }
         let top = root.resolvingSymlinksInPath().path + "/"
         let old = items.map { item -> String? in
             let path = item.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(item.lastPathComponent).path
             return path.hasPrefix(top) ? String(path.dropFirst(top.count)) : nil
         }
+        return try await moving(old) {
+            try FileCopies.move(items, into: folder.isEmpty ? root : root.appendingPathComponent(folder)).map { (folder.isEmpty ? "" : folder + "/") + $0.lastPathComponent }
+        }
+    }
+
+    /// A file or a folder, to a path that `newPath` gave. False: git could not be told.
+    public func rename(_ path: String, to new: String) async throws -> Bool {
+        guard let root, !path.isEmpty else { return true }
+        return try await moving([path]) {
+            try FileCopies.rename(root.appendingPathComponent(path), to: root.appendingPathComponent(new))
+            return [new]
+        }.isInGit
+    }
+
+    /// `work` moves what is at the paths `old`, and returns the new ones.
+    private func moving(_ old: [String?], _ work: @escaping @Sendable () throws -> [String]) async throws -> (moved: [Moved], isInGit: Bool) {
+        guard let root, let client else { return ([], true) }
+        saveText()
         for (submodule, _) in client.hasSubmodules ? try await client.recordedSubmodules() : [] where old.contains(where: { $0.map { (submodule + "/").hasPrefix($0 + "/") } == true }) {
             throw GitError(message: "The submodule \u{201C}\(submodule)\u{201D} can only be moved with git mv.")
         }
         let unknown = Set(allChanges.filter(\.isUntracked).map(\.path)), tree = fileTree
         let known = old.map { path in path.map { tree?.files(at: $0) ?? [] }?.filter { !unknown.contains($0) } ?? [] }
         defer { start() }
-        let places = try await Task.detached { try FileCopies.move(items, into: folder.isEmpty ? root : root.appendingPathComponent(folder)) }.value
-        var moved: [Moved] = [], new: [ChangedFile] = []
-        for (index, place) in places.enumerated() {
-            let path = (folder.isEmpty ? "" : folder + "/") + place.lastPathComponent
+        let places = try await Task.detached { try work() }.value
+        var moved: [Moved] = [], new: [ChangedFile] = [], recased: [String] = []
+        for (index, path) in places.enumerated() {
             moved.append(Moved(from: old[index], to: path))
             guard let from = old[index], from != path else { continue }
+            if from.lowercased() == path.lowercased() { recased += known[index] }
             new += known[index].map { path + $0.dropFirst(from.count) }
                 .filter { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }.map { ChangedFile(path: $0, status: .added) }
         }
         guard !new.isEmpty else { return (moved, true) }
         // The files are moved either way.
-        return (moved, (try? await add(new)) != nil)
+        return (moved, (try? await during(.adding) { [recased] (git, environment) -> Void in
+            // Git would keep the old name beside a new one that is the same for the disk.
+            if !recased.isEmpty { try await git.change(["rm", "-q", "--cached"], on: recased, environment: environment) }
+            try await git.add(new, environment: environment)
+        }) != nil)
     }
 
     public func fetch() async throws {
