@@ -431,7 +431,7 @@ final class PullRequestViewController: NSViewController {
     }
 
     /// Others ask whom they want for their own.
-    private static func canAsk(_ details: PullRequestDetails) -> Bool { details.isOwn && [.open, .draft].contains(details.summary.state) }
+    nonisolated static func canAsk(_ details: PullRequestDetails) -> Bool { details.isOwn && [.open, .draft].contains(details.summary.state) }
 
     @objc private func openPage(_ sender: Any?) { if let details { Self.open(details.url) } }
 

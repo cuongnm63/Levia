@@ -149,6 +149,40 @@ struct RemoteProjectTests {
         #expect(gh.calls("--method POST").count == 1)
     }
 
+    @Test(arguments: [true, false]) func onlyTheAuthorAsksForAReview(isOwn: Bool) async throws {
+        let gh = try FakeGitHub(), pull = FakeGitHub.pull(12, "Coupons")
+        try gh.answerInbox(waiting: [pull])
+        try gh.answerDetails(FakeGitHub.details(pull, ["viewerDidAuthor": isOwn]))
+        try gh.answer("/pulls/12/files", "")
+        try gh.answer("/assignees", "an\nbinh\n")
+        try gh.answer("/requested_reviewers", "{}")
+        let fixture = WindowFixture()
+        defer { fixture.tearDown() }
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        fixture.git(["remote", "add", "origin", "git@github.com:shop/coffee.git"])
+        let reviews = ReviewMonitors(make: { source in
+            ReviewMonitor(source, pauses: .init(list: .milliseconds(100), open: .milliseconds(100), idle: .seconds(600)), isActive: { false }, connect: { GitHubClient(repositories: source.repositories, environment: gh.environment) })
+        })
+        let (_, project, sent) = await open(fixture, reviews: reviews)
+        defer { project.end() }
+        let id = object(["repository": .string("shop/coffee"), "number": .number(12)])
+        func asking(_ name: String) -> JSONValue { object(["pull": id, "people": .array([object(["name": .string(name), "isTeam": .bool(false)])])]) }
+        _ = try await project.work("look", object(["list": .string("pulls")]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pulls" && !self.list(self.list($0.value["groups"]).first?["pulls"]).isEmpty } })
+        _ = try await project.work("look", object(["pull": id]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pull" && $0.value["canAsk"] == .bool(isOwn) } })
+        guard isOwn else {
+            await #expect(throws: RemoteProblem.self) { _ = try await project.work("people", object(["pull": id])) }
+            await #expect(throws: RemoteProblem.self) { _ = try await project.work("askPeople", asking("an")) }
+            return #expect(gh.calls("requested_reviewers").isEmpty)
+        }
+        #expect(list(try await project.work("people", object(["pull": id]))).map { $0["name"] } == [.string("an"), .string("binh")])
+        await #expect(throws: RemoteProblem.self) { _ = try await project.work("askPeople", asking("somebody")) }
+        #expect(gh.calls("requested_reviewers").isEmpty)
+        _ = try await project.work("askPeople", asking("binh"))
+        #expect(gh.calls("requested_reviewers").last?.contains(#""binh""#) == true)
+    }
+
     @Test func issuesNeedTheirProjectToShowThem() async throws {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }

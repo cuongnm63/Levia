@@ -155,11 +155,17 @@
   <input id="find-switch" type="search" placeholder="Find a project or group" aria-label="Find a project or group" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
   <div class="scroll"><ul id="switch-list" class="list"></ul></div>
 </dialog>
+<dialog id="people" aria-label="Ask for a review">
+  <header><div class="title"><strong>Ask for a review</strong><span id="people-for"></span></div><button id="people-end" class="quiet">Cancel</button></header>
+  <input id="find-person" type="search" placeholder="Find a person" aria-label="Find a person" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="scroll"><ul id="people-list" class="list"></ul></div>
+  <footer><button id="people-send" class="main"></button></footer>
+</dialog>
 <dialog id="write"><form method="dialog"><h2></h2><p></p><textarea rows="5"></textarea><label hidden><input type="checkbox"><span></span></label><div id="write-actions"></div><button type="button" id="write-end" class="quiet">Cancel</button></form></dialog>
 <dialog id="dialog"><h2></h2><p></p><ul></ul><div class="pair"><button value="no">Cancel</button><button value="yes" class="main"></button></div></dialog>
 <dialog id="accounts" aria-label="Claude accounts"><header><div class="title"><strong></strong><span></span></div><button id="accounts-end" class="quiet">Done</button></header><div class="scroll"></div></dialog>
 <dialog id="menu"><ul></ul></dialog>
-<div id="note" role="status"></div>
+<div id="note" role="status" popover="manual"></div>
 <template id="tab"><span class="tab"><button role="tab"></button><button class="close" aria-label="Close">×</button></span></template>
 </body>
 </html>

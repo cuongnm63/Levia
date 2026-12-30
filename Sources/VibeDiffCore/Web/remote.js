@@ -88,6 +88,8 @@ function take(message) {
 let noteTimer = 0
 function note(text) {
   $("note").textContent = text
+  // Shown anew, it stands above a dialog that was opened since.
+  if ($("note").showPopover) { $("note").hidePopover(); $("note").showPopover() }
   $("note").classList.add("on")
   clearTimeout(noteTimer)
   noteTimer = setTimeout(() => $("note").classList.remove("on"), Math.min(12000, 2500 + text.length * 40))

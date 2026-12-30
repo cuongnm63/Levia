@@ -69,7 +69,7 @@ extension RemoteProject {
         var value: [String: JSONValue] = [
             "id": id(pull.id), "label": .string(pull.id.label), "request": .string(pull.id.service.request), "service": .string(pull.id.service.name), "title": .string(pull.summary.title),
             "author": .string(pull.summary.author), "date": .date(pull.summary.updated), "head": .string(pull.headBranch), "base": .string(pull.baseBranch), "commit": .string(pull.headCommit), "url": .string(pull.url.absoluteString),
-            "isOpen": .bool(isOpen), "isOwn": .bool(pull.isOwn), "isApproved": .bool(pull.isApprovedByViewer), "viewer": .string(viewer), "body": blocks(pull.body),
+            "isOpen": .bool(isOpen), "isOwn": .bool(pull.isOwn), "isApproved": .bool(pull.isApprovedByViewer), "canAsk": .bool(PullRequestViewController.canAsk(pull)), "viewer": .string(viewer), "body": blocks(pull.body),
             "checks": .list(pull.checks) { .array([.string($0.name), state($0.state)]) },
             "reviewers": .list(pull.reviewers) { one in
                 let said: String? = switch one.state {
@@ -100,7 +100,7 @@ extension RemoteProject {
     }
 
     func reviewWork(_ action: String, _ message: JSONValue) async throws -> JSONValue? {
-        guard ["pullDiff", "review", "reply", "resolve", "mergePull", "pullText"].contains(action) else { return nil }
+        guard ["pullDiff", "review", "people", "askPeople", "reply", "resolve", "mergePull", "pullText"].contains(action) else { return nil }
         let window = try window, monitor = window.reviews
         guard let id = message["pull"].flatMap({ pullID($0, window) }), let details = monitor.details[id] else { throw RemoteProblem(text: "It is not loaded any more. Open it again.") }
         func thread() throws -> PullRequestThread {
@@ -127,6 +127,15 @@ extension RemoteProject {
             guard answer == .approve || !text.isEmpty else { throw RemoteProblem(text: "Write something first.") }
             if answer != .comment { try requireSeen() }
             try await monitor.send(answer, text, to: id, commit: details.headCommit)
+        case "people", "askPeople":
+            guard PullRequestViewController.canAsk(details) else { throw RemoteProblem(text: "Only the author asks for a review, while it is open.") }
+            let people = try await monitor.candidates(for: id)
+            if action == "people" { return .list(people) { .object(["name": .string($0.name), "detail": .string($0.detail), "isTeam": .bool($0.isTeam)]) } }
+            let asked = message["people"]?.arrayValue ?? []
+            // Only who the service lists: the name becomes part of what is sent.
+            let chosen = people.filter { one in asked.contains { $0["name"]?.stringValue == one.name && ($0["isTeam"] == .bool(true)) == one.isTeam } }
+            guard !chosen.isEmpty, chosen.count == asked.count else { throw RemoteProblem(text: "Some of them cannot be asked any more. Nobody was asked. Choose again.") }
+            try await monitor.request(chosen, for: id)
         case "reply":
             guard !text.isEmpty else { throw RemoteProblem(text: "Write something first.") }
             try await monitor.reply(text, to: try thread(), of: id)

@@ -578,6 +578,11 @@ function showPull() {
   if (pull.problem) parts.push(make("p", "hint", pull.problem))
   if (pull.body.length) parts.push(prose(pull.body))
   if (pull.reviewers.length) parts.push(facts("Reviewers", pull.reviewers))
+  if (pull.canAsk) {
+    const buttons = make("div", "acts")
+    buttons.append(press("Ask for a review", "", () => askPeople(pull)))
+    parts.push(buttons)
+  }
   if (pull.checks.length) {
     const failed = pull.checks.filter(([, state]) => state === "failed").length, running = pull.checks.filter(([, state]) => state === "running").length
     parts.push(facts(failed ? `${count(failed, "check")} failed` : running ? `${count(running, "check")} running` : `${count(pull.checks.length, "check")} passed`, pull.checks, !!failed))
@@ -644,10 +649,60 @@ $("pull-answer").onclick = () => {
       ["Approve", async text => { if (!await question(`Approve ${pull.label}?`, about, "Approve")) return false; await send("approve", text); note("Approved") }, false, false])
   }
   const comment = () => write({ title: `Review ${pull.label}`, hint: "What do you think of it?", actions })
-  if (!pull.merging) return comment()
-  const { methods, blocker } = pull.merging
-  choose([["Review", comment], ...(blocker ? [[`Merge`, () => question(`${pull.label} cannot be merged now`, `${blocker}.`), blocker]] : methods.map(([method, title, meaning]) => [title, () => merge(pull, method, title, meaning)]))])
+  const { methods = [], blocker } = pull.merging ?? {}
+  if (!pull.merging && !pull.canAsk) return comment()
+  choose([["Review", comment], ...(pull.canAsk ? [["Ask for a review", () => askPeople(pull)]] : []), ...(blocker ? [[`Merge`, () => question(`${pull.label} cannot be merged now`, `${blocker}.`), blocker]] : methods.map(([method, title, meaning]) => [title, () => merge(pull, method, title, meaning)]))])
 }
+
+/// The people and teams that can be asked, those that were chosen, and for which pull request.
+let people = null
+async function askPeople(pull) {
+  const mine = people = { pull, all: null, chosen: new Set() }
+  $("people-for").textContent = `${pull.label}, ${pull.title}`
+  $("find-person").value = ""
+  showPeople()
+  $("people").showModal()
+  $("people-end").focus()
+  try { mine.all = await ask("people", { pull: pull.id }) } catch (error) { mine.problem = error.message }
+  if (people === mine) showPeople()
+}
+
+function showPeople() {
+  const { all, problem, chosen } = people, text = $("find-person").value.trim().toLowerCase()
+  const found = (all ?? []).filter(one => `${one.name}\n${one.detail}`.toLowerCase().includes(text))
+  const rows = found.slice(0, 200).map(one => {
+    const row = line(one.name, one.detail, null, event => {
+      if (!chosen.delete(one)) chosen.add(one)
+      event.currentTarget.setAttribute("aria-checked", chosen.has(one))
+      showChosen()
+    }, make("i"))
+    row.firstChild.setAttribute("role", "checkbox")
+    row.firstChild.setAttribute("aria-checked", chosen.has(one))
+    return row
+  })
+  const empty = problem ?? (!all ? "Loading" : !all.length ? "Nobody else can be asked here" : rows.length ? "" : "Nobody with this name")
+  $("people-list").replaceChildren(...rows, ...(empty ? [make("li", "empty", empty)] : []))
+  showChosen()
+}
+function showChosen(isSending = false) {
+  const { chosen } = people, hasTeam = [...chosen].some(one => one.isTeam)
+  $("people-send").disabled = isSending || !chosen.size
+  $("people-send").textContent = isSending ? "Asking" : chosen.size > 1 ? `Ask ${chosen.size} ${hasTeam ? "reviewers" : "people"} for a review` : chosen.size ? `Ask ${[...chosen][0].name} for a review` : "Ask for a review"
+}
+$("find-person").oninput = showPeople
+$("people-end").onclick = () => $("people").close()
+$("people").onclick = event => { if (event.target === $("people")) $("people").close() }
+$("people-send").onclick = async () => {
+  const mine = people, names = [...mine.chosen].map(one => one.name)
+  showChosen(true)
+  try {
+    await ask("askPeople", { pull: mine.pull.id, people: [...mine.chosen].map(({ name, isTeam }) => ({ name, isTeam })) })
+    if (people === mine) $("people").close()
+    note(`Asked ${names.join(", ")}`)
+  } catch (error) { note(error.message) }
+  if (people === mine) showChosen()
+}
+
 async function merge(pull, method, title, meaning) {
   const failed = pull.checks.some(([, state]) => state === "failed"), running = pull.checks.some(([, state]) => state === "running")
   const text = `“${pull.title}”\nfrom ${pull.head} into ${pull.base} of ${pull.id.repository}, at commit ${pull.commit.slice(0, 7)}.\n\n${meaning} VibeDiff cannot undo it.${failed ? "\n\nSome checks failed." : running ? "\n\nSome checks are still running." : ""}`
