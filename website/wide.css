@@ -48,7 +48,6 @@ html:not(.js) .tabs a.on { background: var(--track); }
 .lead { font-size: 20px; }
 .modes { display: flex; }
 .rows { overflow-x: hidden; }
-.much span { font-size: 17px; }
 .pane { margin: 0 0 54px; }
 .pane > .wbox { border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pane figcaption { padding: 0 60px; }
