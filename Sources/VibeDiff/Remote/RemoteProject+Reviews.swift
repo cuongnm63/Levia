@@ -70,7 +70,8 @@ extension RemoteProject {
             "id": id(pull.id), "label": .string(pull.id.label), "request": .string(pull.id.service.request), "service": .string(pull.id.service.name), "title": .string(pull.summary.title),
             "author": .string(pull.summary.author), "date": .date(pull.summary.updated), "head": .string(pull.headBranch), "base": .string(pull.baseBranch), "commit": .string(pull.headCommit), "url": .string(pull.url.absoluteString),
             "isOpen": .bool(isOpen), "isOwn": .bool(pull.isOwn), "isApproved": .bool(pull.isApprovedByViewer), "canAsk": .bool(PullRequestViewController.canAsk(pull)), "viewer": .string(viewer), "body": blocks(pull.body),
-            "checks": .list(pull.checks) { .array([.string($0.name), state($0.state)]) },
+            "additions": .count(pull.additions), "deletions": .count(pull.deletions), "mergedBy": .text(pull.summary.mergedBy),
+            "checks": .list(pull.checks) { .array([.string($0.name), state($0.state), .text($0.url.flatMap { ["https", "http"].contains($0.scheme?.lowercased()) ? $0.absoluteString : nil })]) },
             "reviewers": .list(pull.reviewers) { one in
                 let said: String? = switch one.state {
                 case .approved: "Approved"
@@ -79,7 +80,7 @@ extension RemoteProject {
                 case .dismissed: "Dismissed"
                 default: nil
                 }
-                return .array([.string(one.name), .string(said ?? "Asked")])
+                return .array([.string(one.name), .string(said ?? "Waiting"), .bool(one.isTeam)])
             },
             "activity": .array(activity.sorted { $0.0 < $1.0 }.map(\.1)),
             "files": files.map { .list($0.files) { .array([.string($0.file.path), .string(RemoteProject.mark($0.file)), .count($0.additions), .count($0.deletions)]) } } ?? .null,
@@ -91,11 +92,12 @@ extension RemoteProject {
         return .object(value)
     }
 
-    static func value(_ id: PullRequestID, _ monitor: ReviewMonitor) async -> JSONValue {
+    /// `issue`: that of its branch.
+    static func value(_ id: PullRequestID, _ monitor: ReviewMonitor, issue: LinearIssue?) async -> JSONValue {
         guard let details = monitor.details[id] else { return .object(["id": Self.id(id), "problem": .text(monitor.failures[id]?.text)]) }
-        let value = await value(details, monitor.files[id], monitor.inbox?.viewer ?? "")
-        guard case .object(var parts) = value, let problem = monitor.failures[id] else { return value }
-        parts["problem"] = .string(problem.text)
+        guard case .object(var parts) = await value(details, monitor.files[id], monitor.inbox?.viewer ?? "") else { return .null }
+        parts["problem"] = .text(monitor.failures[id]?.text)
+        parts["issue"] = issue.map { value($0) } ?? .null
         return .object(parts)
     }
 

@@ -334,7 +334,11 @@ final class RemoteProject {
                 if news != seen {
                     seen = news
                     if look.list == "pulls", let reviews { values.append(("pulls", Self.list(reviews))) }
-                    if let id = look.pull, let reviews { values.append(("pull", await Self.value(id, reviews))) }
+                    if let id = look.pull, let reviews {
+                        let branch = reviews.details[id]?.headBranch
+                        if let branch { shown.lookForIssue(of: branch) }
+                        values.append(("pull", await Self.value(id, reviews, issue: branch.flatMap(shown.issue))))
+                    }
                     if look.list == "issues" { values.append(("issues", Self.list(shown.linear, shown.project.linear))) }
                     if let number = look.issue { values.append(("issue", await Self.value(number, shown.linear))) }
                 }

@@ -198,6 +198,50 @@ struct RemoteProjectTests {
         #expect(gh.calls("requested_reviewers").last?.contains(#""binh""#) == true)
     }
 
+    @Test(arguments: [true, false]) func aPullRequestComesWithItsPeopleChecksAndIssue(showsIssues: Bool) async throws {
+        let gh = try FakeGitHub(), linear = try FakeGitHub("curl"), folder = try TemporaryFolder(), pull = FakeGitHub.pull(12, "Coupons"), cups = FakeLinear.issue(7, "Count cups")
+        try gh.answerInbox(waiting: [pull])
+        try gh.answerDetails(FakeGitHub.details(pull, [
+            "headRefName": "mai/tea-7-count-cups",
+            "reviewRequests": ["nodes": [["requestedReviewer": ["login": "linh"]], ["requestedReviewer": ["name": "kitchen"]]]],
+            "rollup": ["contexts": ["nodes": [["name": "test", "status": "COMPLETED", "conclusion": "SUCCESS", "detailsUrl": "https://example.com/1"], ["name": "lint", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "file:///etc"]]]],
+        ]))
+        try gh.answer("/pulls/12/files", "")
+        try linear.answerHTTP("assignedIssues", FakeLinear.inbox([FakeLinear.issue(9, "Later")]))
+        try linear.answerHTTP("\"id\":\"TEA-7\"", FakeLinear.details(cups))
+        let fixture = WindowFixture(), file = folder.url.appendingPathComponent("test.keychain-db").path
+        defer { fixture.tearDown() }
+        try makeKeychain(file)
+        let key = KeychainToken(name: "VibeDiff test", keychain: file)
+        try await key.write("lin_api_test")
+        fixture.storage.write(true, "VibeDiff.usesLinear")
+        fixture.makeRepo(changing: ["a.ts": [3]])
+        fixture.git(["remote", "add", "origin", "git@github.com:shop/coffee.git"])
+        let reviews = ReviewMonitors(make: { source in
+            ReviewMonitor(source, pauses: .init(list: .milliseconds(100), open: .milliseconds(100), idle: .seconds(600)), isActive: { false }, connect: { GitHubClient(repositories: source.repositories, environment: gh.environment) })
+        })
+        let issues = LinearMonitor(key: key, storage: fixture.storage, pauses: .init(list: .milliseconds(100), open: .milliseconds(100)), isActive: { false }) {
+            LinearClient(key: $0, environment: linear.environment, executable: linear.executable)
+        }
+        let (controller, project, sent) = await open(fixture, reviews: reviews, linear: issues)
+        defer { project.end() }
+        controller.setLinear(.init(isShown: showsIssues))
+        _ = try await project.work("look", object(["list": .string("pulls")]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pulls" && !self.list(self.list($0.value["groups"]).first?["pulls"]).isEmpty } })
+        _ = try await project.work("look", object(["pull": object(["repository": .string("shop/coffee"), "number": .number(12)])]))
+        #expect(await waitUntil { sent.values.contains { $0.name == "pull" && $0.value["head"] == .string("mai/tea-7-count-cups") } })
+        func shown() -> JSONValue? { sent.values.last { $0.name == "pull" }?.value }
+        #expect(shown()?["reviewers"] == .array([.array([.string("linh"), .string("Waiting"), .bool(false)]), .array([.string("kitchen"), .string("Waiting"), .bool(true)])]))
+        #expect(shown()?["checks"] == .array([.array([.string("test"), .string("passed"), .string("https://example.com/1")]), .array([.string("lint"), .string("failed"), .null])]))
+        guard showsIssues else {
+            await pump(0.6)
+            #expect(shown()?["issue"] == .null)
+            return #expect(linear.calls.isEmpty)
+        }
+        #expect(await waitUntil { shown()?["issue"]?["number"] == .string("TEA-7") })
+        #expect(shown()?["issue"]?["title"] == .string("Count cups"))
+    }
+
     @Test func issuesNeedTheirProjectToShowThem() async throws {
         let fixture = WindowFixture()
         defer { fixture.tearDown() }

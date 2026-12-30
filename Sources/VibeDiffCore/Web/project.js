@@ -539,6 +539,8 @@ function openPull(pull) {
   const place = { view: "pull", key: `pull ${pullKey(pull.id)}`, pull: pull.id }
   place.fill = () => {
     pullPage = "overview"
+    openedAt = null
+    opened.clear()
     $("pull-name").textContent = pull.title
     $("pull-place").textContent = `${pull.label}, ${pull.author}`
     $("pull").querySelector(".page").scrollTop = 0
@@ -557,11 +559,12 @@ function showPull() {
   const pull = known.pull, box = $("pull").querySelector(".page"), isLoaded = !!pull.commit
   for (const button of $("pull-pages").children) button.setAttribute("aria-selected", button.dataset.page === pullPage)
   $("pull-pages").children[1].textContent = pull.files ? `Files ${pull.files.length}` : "Files"
-  $("pull-ask").disabled = $("pull-answer").disabled = !isLoaded
+  $("pull-ask").disabled = $("pull-answer").disabled = $("pull-more").disabled = !isLoaded
   showDock(pull)
   if (!isLoaded) return box.replaceChildren(make("p", "empty", pull.problem ?? "Loading"))
   $("pull-name").textContent = pull.title
   $("pull-place").textContent = `${pull.label}, ${pull.author}`
+  openedAt ??= pull.commit
   if (pullPage === "files") {
     const list = make("ul", "list"), paths = () => (known.pull.files ?? []).map(([file]) => file)
     list.append(...(pull.files ?? []).map(([file, mark, added, removed]) => {
@@ -571,19 +574,19 @@ function showPull() {
     }))
     return box.replaceChildren(list, ...(pull.files?.length ? [] : [make("p", "empty", pull.files ? "No files" : "Loading")]))
   }
-  const top = make("div", "facts"), branches = make("p", "by")
-  top.append(chip(pull.state, pull.state))
-  if (pull.isApproved) top.append(chip("Approved by you", "Approved"))
-  branches.append(make("code", "", pull.head), " into ", make("code", "", pull.base))
-  const parts = [make("h2", "", pull.title), top, branches]
+  const about = make("div", "by")
+  about.append(face(pull.author), byline(pull.author, pull.date), ...counts(pull.additions, pull.deletions))
+  const parts = [make("h2", "", pull.title), about]
   if (pull.problem) parts.push(make("p", "hint", pull.problem))
-  if (pull.body.length) parts.push(prose(pull.body))
-  if (pull.reviewers.length) parts.push(facts("Reviewers", pull.reviewers, pull.reviewers.length < 6))
-  if (pull.checks.length) {
-    const failed = pull.checks.filter(([, state]) => state === "failed").length, running = pull.checks.filter(([, state]) => state === "running").length
-    parts.push(facts(failed ? `${count(failed, "check")} failed` : running ? `${count(running, "check")} running` : `${count(pull.checks.length, "check")} passed`, pull.checks, !!failed))
+  if (openedAt !== pull.commit) parts.push(newCommits(pull))
+  parts.push(places(pull), facts("Status", [fact(icon("pull"), pull.mergedBy ? `Merged by ${pull.mergedBy}` : pull.state, { is: pull.state }), ...(pull.isApproved ? [fact(icon("check"), "Approved by you", { is: "Approved" })] : [])]))
+  if (pull.reviewers.length || pull.canAsk) {
+    const rows = pull.reviewers.map(([name, state, isTeam]) => fact(isTeam ? icon("people") : face(name), name, { end: chip(state, state) }))
+    parts.push(facts("Reviewers", few("reviewers", rows, 6), ...(pull.canAsk ? [fact(icon("plus"), "Ask someone", { look: "soft", work: () => askPeople(pull) })] : [])))
   }
+  if (pull.checks.length) parts.push(facts("Checks", checks(pull)))
   if (pull.merging && !pull.isOwn) parts.push(mergeStep(pull))
+  parts.push(pull.body.length ? prose(pull.body) : make("p", "hint", "No description"))
   if (pull.activity.length) parts.push(make("h3", "", "Activity"), ...pull.activity.map(one => one.thread ? threadCard(one.thread) : said(one)))
   if (mergesInDock(pull)) {
     const buttons = make("div", "acts")
@@ -602,13 +605,76 @@ function keepOpen(box, parts) {
   box.scrollTop = place
 }
 
-function facts(title, rows, isOpen = false) {
-  const box = make("details", "facts-list"), list = make("ul")
-  box.dataset.is = title.replace(/\d+/, "")
-  box.open = isOpen
-  list.append(...rows.map(([name, state]) => { const row = make("li"); row.append(make("span", "", name), chip(state[0].toUpperCase() + state.slice(1), state)); return row }))
-  box.append(make("summary", "", title), list)
+/// The commit it had when it was opened, or when the new ones were seen.
+let openedAt = null
+function newCommits(pull) {
+  const box = make("div", "news")
+  box.append(make("span", "", "New commits were pushed since you opened this."), press("OK", "", () => { openedAt = pull.commit; showPull() }))
   return box
+}
+
+/// The first letter in a color of its own, as on the Mac.
+function face(name) {
+  const mark = make("i", "face", [...name][0]?.toUpperCase() ?? "")
+  mark.style.background = `var(--p${[...new TextEncoder().encode(name)].reduce((sum, byte) => (Math.imul(sum, 31) + byte) >>> 0, 7) % 8 + 1})`
+  mark.ariaHidden = true
+  return mark
+}
+
+function facts(title, ...rows) {
+  const box = make("section", "facts-list"), list = make("ul")
+  list.append(...rows.flat())
+  box.append(make("h3", "", title), list)
+  return box
+}
+
+/// One line about it: a button with `work`, a link with `url`.
+function fact(before, text, { end, is, look = "", work, url } = {}) {
+  const row = make("li"), inner = make(work ? "button" : url ? "a" : "div", `fact ${look}`)
+  if (work) inner.onclick = work
+  if (url) Object.assign(inner, { href: url, target: "_blank", rel: "noopener noreferrer" })
+  if (is) inner.dataset.is = is
+  inner.append(before, typeof text === "string" ? make("span", "name", text) : text, ...(end ? [end] : []))
+  row.append(inner)
+  return row
+}
+
+/// What was opened in full, for the pull request on screen.
+const opened = new Set()
+function few(what, rows, limit) {
+  if (rows.length <= limit || opened.has(what)) return rows
+  return [...rows.slice(0, limit), fact(icon("more"), `${rows.length - limit} more`, { look: "soft", work: () => { opened.add(what); showPull() } })]
+}
+
+/// Where it comes from and goes to, and its issue.
+function places(pull) {
+  const list = make("ul", "places"), code = text => make("code", "name", text)
+  list.append(fact(icon("branch"), code(pull.head), { end: icon("copy"), work: () => copyText(pull.head) }), fact(icon("into"), code(pull.base), { look: "soft" }))
+  list.children[0].firstChild.ariaLabel = `Copy the name of the branch ${pull.head}`
+  if (pull.issue) {
+    const name = make("span", "name")
+    name.append(make("small", "", pull.issue.number), pull.issue.title)
+    list.append(fact(dot(pull.issue.state.color), name, { end: make("i", "next"), work: () => openIssue(pull.issue, "issue") }))
+  }
+  return list
+}
+
+/// Each by its name; of many, how they are together and those that did not pass.
+function checks(pull) {
+  const signs = { passed: "check", failed: "cross", running: "log", skipped: "small" }, all = pull.checks, limit = 5
+  const row = ([name, state, url]) => fact(icon(signs[state] ?? "log"), name, { is: state, url, end: chip(state[0].toUpperCase() + state.slice(1), state) })
+  if (all.length <= limit || opened.has("checks")) return all.map(row)
+  const some = state => all.filter(one => one[1] === state), failed = some("failed"), running = some("running")
+  const is = failed.length ? "failed" : running.length ? "running" : "passed", text = is === "passed" ? `${count(some("passed").length, "check")} passed` : `${some(is).length} of ${count(all.length, "check")} ${is}`
+  return [fact(icon(signs[is]), text, { is, end: make("i", "next down"), work: () => { opened.add("checks"); showPull() } }), ...[...failed, ...running].slice(0, limit).map(row)]
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); note(`Copied ${text}`) } catch { note("The browser did not allow copying") }
+}
+$("pull-more").onclick = () => {
+  const { url, head, service } = known.pull
+  choose([[`Open on ${service}`, () => { if (/^https?:/i.test(url)) Object.assign(make("a"), { href: url, target: "_blank", rel: "noopener noreferrer" }).click() }], ["Copy link", () => copyText(url)], ["Copy branch name", () => copyText(head)]])
 }
 
 function said(one) {
