@@ -5,6 +5,8 @@ import VibeDiffCore
 enum FileIcon: Equatable {
     case file(String)
     case folder(String, isOpen: Bool)
+    /// The searches pass by it. Orange, as in WebStorm.
+    case excluded(isOpen: Bool)
 }
 
 /// The icons of files and folders, each drawn once as a small bitmap when it is first needed.
@@ -15,10 +17,13 @@ enum FileIcons {
     private static var numbers: [String: Int] = [:]
     private static let remembered = 5_000
 
+    private static let excluded = [false, true].map { draw(pack.folder(in: "#C77D55", isOpen: $0)) }
+
     static func image(_ icon: FileIcon) -> NSImage {
+        if case .excluded(let isOpen) = icon { return excluded[isOpen ? 1 : 0] }
         let number = number(icon)
         if let known = images[number] { return known }
-        let image = draw(number)
+        let image = draw(pack.drawing(number))
         images[number] = image
         return image
     }
@@ -30,11 +35,13 @@ enum FileIcons {
         let key = switch icon {
         case .file(let path): path
         case .folder(let path, let isOpen): path + (isOpen ? "//" : "/")
+        case .excluded(let isOpen): isOpen ? "//" : "/"
         }
         if let known = numbers[key] { return known }
         let number = switch icon {
         case .file(let path): pack.file(path)
         case .folder(let path, let isOpen): pack.folder(path, isOpen: isOpen)
+        case .excluded(let isOpen): pack.folder("", isOpen: isOpen)
         }
         if numbers.count >= remembered { numbers = [:] }
         numbers[key] = number
@@ -43,10 +50,10 @@ enum FileIcons {
 
     static func image(of path: String) -> NSImage { image(.file(path)) }
 
-    private static func draw(_ number: Int) -> NSImage {
+    private static func draw(_ drawing: Data) -> NSImage {
         let size = NSSize(width: size, height: size)
         let image = NSImage(size: size)
-        if let drawing = bitmap(NSImage(data: pack.drawing(number)), size) { image.addRepresentation(drawing) }
+        if let drawing = bitmap(NSImage(data: drawing), size) { image.addRepresentation(drawing) }
         return image
     }
 

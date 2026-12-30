@@ -84,5 +84,10 @@ public final class FileIconPack {
         return Self.unpacked(icons[start..<(start + place[1])])
     }
 
+    /// The plain folder in another color, such as "#C77D55".
+    public func folder(in color: String, isOpen: Bool) -> Data {
+        Data(String(decoding: drawing(index.folder + (isOpen ? 1 : 0)), as: UTF8.self).replacing("#78909C", with: color).utf8)
+    }
+
     var count: Int { index.icons.count }
 }

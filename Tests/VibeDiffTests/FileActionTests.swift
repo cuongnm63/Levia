@@ -41,12 +41,37 @@ struct FileActionTests {
         _ = exclude.target?.perform(exclude.action, with: exclude)
         #expect(try await found().isEmpty)
         #expect(try await controller.model.search("line").allSatisfy { !$0.path.hasPrefix("src/") })
-        #expect(list.rows.first { $0.id == "src/" }?.trailing == "not searched" && controller.project.searchExclusions.chosen == ["src"])
+        #expect(list.rows.first { $0.id == "src/" }?.icon == .excluded(isOpen: false) && controller.project.searchExclusions.chosen == ["src"])
         let include = try #require(item())
         #expect(include.title == "Include in Search")
         _ = include.target?.perform(include.action, with: include)
         #expect(try await found() == ["src/b.ts"] && controller.project.searchExclusions == SearchExclusions())
     }
+
+    @Test func aNewFileIsMadeBesideTheOneThatIsChosen() async throws {
+        let (fixture, controller, _) = await opened()
+        defer { fixture.tearDown() }
+        let list = controller.sidebar.files.list, new = #selector(ProjectWindowController.newFile(_:)), item = NSMenuItem(title: "", action: new, keyEquivalent: "")
+        controller.showFiles(nil)
+        #expect(await waitUntil { list.rows.contains { $0.id == "src/" } } && controller.validateMenuItem(item))
+        #expect(controller.fileMenu(for: list.rows.filter { $0.id == "src/" })?.items.contains { $0.title == "New File\u{2026}" && $0.isEnabled } == true)
+
+        controller.askForFile(at: "src/")
+        let sheet = try #require(controller.window?.attachedSheet), field = try #require(sheet.initialFirstResponder as? NameField), create = try #require(buttons(in: sheet.contentView!).first { $0.title == "Create" })
+        #expect(!create.isEnabled && !controller.validateMenuItem(item))
+        for (name, isPossible) in [("b.ts", false), ("../x.ts", false), ("parts/", false), (".git/x", false), ("parts/new.ts", true)] {
+            field.stringValue = name
+            field.onChange(name)
+            #expect(create.isEnabled == isPossible, "\(name)")
+        }
+        click(create)
+        #expect(await waitUntil { controller.model.selection?.path == "src/parts/new.ts" && list.selectedRow?.id == "src/parts/new.ts" })
+        #expect(try Data(contentsOf: fixture.folder.appendingPathComponent("src/parts/new.ts")).isEmpty)
+        #expect(throws: (any Error).self) { try controller.model.createFile("src/b.ts") }
+        #expect(try !Data(contentsOf: fixture.folder.appendingPathComponent("src/b.ts")).isEmpty)
+    }
+
+    private func buttons(in view: NSView) -> [NSButton] { view.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons(in: $0) } }
 
     @Test func commandOneShowsWhereTheOpenFileIs() async {
         let (fixture, controller, _) = await opened()

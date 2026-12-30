@@ -13,6 +13,17 @@ struct ShortcutsTests {
 
     private let pull = #selector(ProjectWindowController.pull(_:)), commit = #selector(ProjectWindowController.openCommit(_:))
 
+    private let newFile = #selector(ProjectWindowController.newFile(_:)), nextFile = #selector(ProjectWindowController.nextFile(_:))
+
+    /// Which of them is meant depends on the list that is shown.
+    @Test func aNewFileAndTheNextOneShareTheirKeys() throws {
+        let (shortcuts, _) = shortcuts(), new = try #require(shortcuts.entry(newFile)), next = try #require(shortcuts.entry(nextFile))
+        #expect(shortcuts.text(newFile) == "\u{2318}N" && shortcuts.text(nextFile) == "\u{2318}N")
+        #expect(shortcuts.user(of: try #require(new.usual), besides: next) == nil)
+        shortcuts.reset(next)
+        #expect(shortcuts.text(newFile) == "\u{2318}N" && !shortcuts.hasChanges)
+    }
+
     @Test func readsAsOnTheKeyboard() {
         #expect(Shortcut(key: "N", modifiers: [.command, .shift]).text == "\u{21E7}\u{2318}N")
         #expect(Shortcut(key: "}", modifiers: [.command, .shift]).text == "\u{21E7}\u{2318}]")
@@ -24,7 +35,7 @@ struct ShortcutsTests {
     }
 
     @Test func everyActionHasKeysOfItsOwn() {
-        let (shortcuts, _) = shortcuts(), used = shortcuts.entries.compactMap { shortcuts.shortcut(of: $0)?.text }
+        let (shortcuts, _) = shortcuts(), used = shortcuts.entries.filter { $0.item.action != newFile }.compactMap { shortcuts.shortcut(of: $0)?.text }
         #expect(Set(used).count == used.count && Set(shortcuts.entries.map(\.id)).count == shortcuts.entries.count)
         #expect(shortcuts.text(pull) == "\u{21E7}\u{2318}P" && shortcuts.text(#selector(ProjectWindowController.toggleTerminal(_:))) == "\u{21E7}\u{2318}J, \u{2325}1")
         for step in TutorialStep.all { #expect(step.keys.allSatisfy { shortcuts.entry($0.action, tag: $0.tag) != nil }, "\(step.title)") }

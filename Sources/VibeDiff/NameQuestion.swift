@@ -2,13 +2,13 @@ import AppKit
 
 extension NSWindow {
     /// `text` explains what a name leads to while it is typed.
-    func askForName(_ title: String, button: String, name: String, accepts: @escaping (String) -> Bool, text: @escaping (String) -> String, then work: @escaping (String) -> Void) {
+    func askForName(_ title: String, button: String, name: String, placeholder: String = "Name, such as Work", accepts: @escaping (String) -> Bool, text: @escaping (String) -> String, then work: @escaping (String) -> Void) {
         guard attachedSheet == nil else { return }
         let alert = Question()
         alert.messageText = title
         let field = NameField()
         field.font = .systemFont(ofSize: 13)
-        field.placeholderString = "Name, such as Work"
+        field.placeholderString = placeholder
         field.stringValue = name
         let box = FieldBox(field)
         box.frame.size = NSSize(width: 420, height: 32)

@@ -113,13 +113,19 @@ final class Shortcuts {
 
     // MARK: Changing
 
+    /// One is for the files and one for the changes, so they can have the same keys.
+    private static let pair: Set<Selector?> = [#selector(ProjectWindowController.newFile(_:)), #selector(ProjectWindowController.nextFile(_:))]
+    private func isUser(_ other: Entry, of shortcut: Shortcut, besides entry: Entry) -> Bool {
+        other.id != entry.id && self.shortcut(of: other) == shortcut && Set([other.item.action, entry.item.action]) != Self.pair
+    }
+
     /// What has these keys already.
-    func user(of shortcut: Shortcut, besides entry: Entry) -> Entry? { entries.first { $0.id != entry.id && self.shortcut(of: $0) == shortcut } }
+    func user(of shortcut: Shortcut, besides entry: Entry) -> Entry? { entries.first { isUser($0, of: shortcut, besides: entry) } }
 
     /// Whoever had the keys before has none any more.
     func set(_ shortcut: Shortcut?, for entry: Entry) {
         if let shortcut {
-            for other in entries where other.id != entry.id && self.shortcut(of: other) == shortcut { own[other.id] = "" }
+            for other in entries where isUser(other, of: shortcut, besides: entry) { own[other.id] = "" }
         }
         own[entry.id] = shortcut == entry.usual ? nil : shortcut?.stored ?? ""
         save()

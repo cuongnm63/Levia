@@ -166,7 +166,8 @@ The two controls in the middle of the top choose how a change is shown and what 
 | Keys | Action |
 |---|---|
 | ⌥↓ / ⌥↑ | next / previous change, continuing into the next file |
-| ⌘N / ⌘P | next / previous file, as the two buttons below the code say; ⌘] and ⌘[ work too |
+| ⌘N | in Code: new file, in the folder that is selected or beside the open file; a name such as `tests/cart.ts` makes the folder too |
+| ⌘N / ⌘P | in Changes: next / previous file, as the two buttons below the code say; ⌘] and ⌘[ work everywhere |
 | ⌘1 | show the open file in the file tree, with its folders opened |
 | ⌘2 / ⌘3 / ⌘4 | changes / pull requests / issues |
 | ⌥1 / ⌥2 / ⌥3 | show or hide the terminal / the scripts / the history |
@@ -214,7 +215,7 @@ The two controls in the middle of the top choose how a change is shown and what 
 
 While a terminal or a script has the keyboard, ⌥↓ and ⌥↑ go to it, because shells and `claude` use them. A program that uses the mouse itself gets the clicks: hold ⌘ to open a link there, and ⌥ or ⇧ to select text. In the find bar and the search panel, Return goes to the next match or opens the result, and Esc closes them.
 
-Find in Files shows the lines it found with the colors they have in their files. It ignores upper and lower case until you turn on Match Case. No search goes into `node_modules`, nor into a folder that you exclude: right-click it in Code and choose Exclude from Search. Such a folder says “not searched” there, and the same menu takes it back in, also a `node_modules`. The page on the phone goes by the same choice. Ignored files over 2 MB are found by their name, but not searched. Find in the open file always ignores it.
+Find in Files shows the lines it found with the colors they have in their files. It ignores upper and lower case until you turn on Match Case. No search goes into `node_modules`, nor into a folder that you exclude: right-click it in Code and choose Exclude from Search. Such a folder is orange there, as in WebStorm, and the same menu takes it back in, also a `node_modules`. The page on the phone goes by the same choice. Ignored files over 2 MB are found by their name, but not searched. Find in the open file always ignores it.
 
 ## Measured figures
 

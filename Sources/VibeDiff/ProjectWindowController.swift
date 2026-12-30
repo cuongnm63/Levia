@@ -673,6 +673,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(nextChange(_:)), #selector(previousChange(_:)), #selector(nextFile(_:)), #selector(previousFile(_:)):
             // Under the search panel the arrows belong to its results, and the file behind it must not change.
             return !model.files.isEmpty && !isSearching
+        case #selector(newFile(_:)): return canAddFile && !isSearching
         case #selector(goBack(_:)): return trail.canGoBack && !isSearching
         case #selector(goForward(_:)): return trail.canGoForward && !isSearching
         case #selector(sendSelectionToClaude(_:)): return code.codeView.selectedCode != nil && window?.attachedSheet == nil

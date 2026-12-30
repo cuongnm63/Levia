@@ -126,9 +126,9 @@ final class FilesViewController: SidebarListController {
             for entry in inner where !(entry.isFolder && ProjectModel.editorFolders.contains(entry.name)) {
                 let path = folder.isEmpty ? entry.name : folder + "/" + entry.name
                 if entry.isFolder {
-                    let isOpen = openFolders.contains(path)
-                    rows.append(TreeRow(id: TreeRow.folderID(path), name: entry.name, depth: depth, kind: .folder(isOpen: isOpen), icon: .folder(path, isOpen: isOpen),
-                                        trailing: model.searchExclusions.isExcluded(path) ? "not searched" : "", toolTip: path, isMarked: changedFolders.contains(path), isIgnored: entry.isIgnored))
+                    let isOpen = openFolders.contains(path), isExcluded = model.searchExclusions.covers(path)
+                    rows.append(TreeRow(id: TreeRow.folderID(path), name: entry.name, depth: depth, kind: .folder(isOpen: isOpen), icon: isExcluded ? .excluded(isOpen: isOpen) : .folder(path, isOpen: isOpen),
+                                        toolTip: isExcluded ? path + "\nExcluded from search" : path, isMarked: changedFolders.contains(path), isIgnored: entry.isIgnored))
                     if isOpen { add(path, depth: depth + 1) }
                 } else {
                     rows.append(TreeRow(id: path, name: entry.name, depth: depth, icon: .file(path), mark: changed[path].flatMap { FileMark($0) }, toolTip: path, isIgnored: entry.isIgnored))

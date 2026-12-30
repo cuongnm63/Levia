@@ -348,6 +348,24 @@ public final class ProjectModel {
         for path in paths where !path.isEmpty { try moveToTrash(root.appendingPathComponent(path)) }
     }
 
+    /// A path in the project for a name typed in `folder`, which can have folders of its own; nil if there cannot be a new file.
+    public func newPath(_ name: String, in folder: String) -> String? {
+        let parts = name.split(separator: "/", omittingEmptySubsequences: false)
+        guard let root, parts.allSatisfy({ !["", ".", ".."].contains($0) && $0.lowercased() != ".git" }) else { return nil }
+        let path = folder.isEmpty ? name : folder + "/" + name
+        // Without following a link, which may lead nowhere.
+        return (try? FileManager.default.attributesOfItem(atPath: root.appendingPathComponent(path).path)) == nil ? path : nil
+    }
+
+    /// An empty file, with the folders it needs; never over another one.
+    public func createFile(_ path: String) throws {
+        guard let root else { return }
+        defer { start() }
+        let url = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: url, options: .withoutOverwriting)
+    }
+
     /// Copies files and folders from anywhere into a folder of the project, "" for the top. Returns the paths of the copies.
     public func paste(_ items: [URL], into folder: String) async throws -> [String] {
         guard let root else { return [] }

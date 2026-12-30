@@ -82,7 +82,8 @@ extension ProjectWindowController {
             MenuAction("Mark as Resolved", isEnabled: isFree) { [weak self] in self?.markResolved(conflicts) },
             .separator,
         ]
-        return MenuAction.menu(run + sides + [
+        let new = sidebar.shown == .files && rows.count == 1 ? [MenuAction("New File\u{2026}", isEnabled: canAddFile) { [weak self] in self?.askForFile(at: first.id) }] : []
+        return MenuAction.menu(run + sides + new + [
             MenuAction("Open", isEnabled: isSingleFile) { [weak self] in self?.openFile(first.id, line: nil) },
             MenuAction("Add to \(chatName)", isEnabled: !leaves.isEmpty) { [weak self] in leaves.forEach { self?.addToClaude($0.id) } },
             .separator,
@@ -167,6 +168,34 @@ extension ProjectWindowController {
         run("Could not add to git") {
             try await $0.model.add(files)
             $0.note(files.count == 1 ? "Added" : "Added \(files.count) files")
+        }
+    }
+
+    // MARK: A new file
+
+    /// Beside the changes their keys go to the next one, as its button says.
+    @objc func newFile(_ sender: Any?) {
+        if sidebar.shown == .changes, !model.files.isEmpty, let pressed = NSApp.currentEvent.flatMap({ Shortcut($0) }),
+           let next = Shortcuts.shared.entry(#selector(nextFile(_:))), Shortcuts.shared.shortcut(of: next) == pressed { return nextFile(sender) }
+        guard canAddFile else { return NSSound.beep() }
+        askForFile(at: pathsAtHand.first)
+    }
+
+    var canAddFile: Bool { isInProject && model.root != nil && window?.attachedSheet == nil }
+
+    /// In the folder `id`, or beside the file.
+    func askForFile(at id: String?) {
+        let folder = id.map { $0.hasSuffix("/") ? TreeRow.folderPath($0) : ($0 as NSString).deletingLastPathComponent } ?? ""
+        let place = folder.isEmpty ? model.root?.lastPathComponent ?? "" : folder
+        window?.askForName("New File", button: "Create", name: "", placeholder: "Name, such as cart.ts or tests/cart.ts", accepts: { [model] in model.newPath($0, in: folder) != nil }, text: { [model] name in
+            name.isEmpty || model.newPath(name, in: folder) != nil ? "In \(place)" : "In \(place). This name is taken or not possible."
+        }) { [weak self] name in
+            guard let self, let path = model.newPath(name, in: folder) else { return }
+            run("Could not create \u{201C}\(name)\u{201D}") {
+                try $0.model.createFile(path)
+                $0.sidebar.files.reveal(path, isNew: true)
+                $0.openFile(path, line: nil)
+            }
         }
     }
 
