@@ -202,7 +202,7 @@ The two controls in the middle of the top choose how a change is shown and what 
 | ⌘, | change the keyboard shortcuts |
 | ⇧⌘K | push the current branch: shows the commits and asks |
 | ⇧⌘1 | the welcome window with the recent projects |
-| ⌘W / ⌥⌘W | in the code: select the word, then the expression, the statement and the functions around it / take back the last step |
+| ⌘W / ⌥⌘W | in the code: select the word, then the expression, the statement and the functions around it, or in a `.env` file the value and its line / take back the last step |
 | ⇧⌘W | close the tab where the keyboard is; asks while a command or a script runs in it, while closing a chat ends its `claude` without asking. ⌥-click on the cross of a tab closes the others |
 | ⌘C / ⌘A | copy / select all |
 | ⇧⌘C | copy the path of the open file, or of those selected in the list at the left |

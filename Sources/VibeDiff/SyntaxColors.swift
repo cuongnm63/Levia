@@ -22,7 +22,7 @@ final class SyntaxColors {
     private var oldLanguage: Language?
     private var newText: TextLines?
     private var newLanguage: Language?
-    private var shownPath: String?
+    private(set) var shownPath: String?
     /// For files that have no grammar.
     private var oldLines: LineColors?, newLines: LineColors?
     private var lineJob: Task<Void, Never>?

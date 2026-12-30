@@ -40,7 +40,8 @@ extension CodeViewController {
         if codeView.head == nil { codeView.moveCaret(toRow: codeView.visibleRowRange.lowerBound) }
         guard let (side, selected) = grown else { return NSSound.beep() }
         if selectionSteps.last?.after != selected { selectionSteps = [] }
-        let next = side == .old ? diff.old.extending(selected, syntax.oldTree) : diff.new.extending(selected, syntax.newTree)
+        let kind = syntax.shownPath.flatMap { LineColors.Kind(path: $0) }
+        let next = side == .old ? diff.old.extending(selected, syntax.oldTree, kind: kind) : diff.new.extending(selected, syntax.newTree, kind: kind)
         guard let next else { return NSSound.beep() }
         selectionSteps.append(SelectionStep(side: side, before: selected, after: next))
         select(next, side)

@@ -39,15 +39,23 @@ extension TextLines {
     }
 
     /// What Extend Selection takes next: the word, then ever larger pieces of code, or of text when there is no tree.
-    public func extending(_ range: Range<CodePoint>, _ tree: SyntaxTree?) -> Range<CodePoint>? {
-        guard range.isEmpty else { return tree.map { $0.enclosing(range) } ?? enclosing(range) }
+    /// `kind`: that of a file without a tree, since a `.env` file has a value behind each name.
+    public func extending(_ range: Range<CodePoint>, _ tree: SyntaxTree?, kind: LineColors.Kind? = nil) -> Range<CodePoint>? {
+        guard range.isEmpty else { return tree.map { $0.enclosing(range) } ?? enclosing(range, kind: kind) }
         if let word = word(at: range.lowerBound) { return word }
+        if part(around: range, kind) != nil { return enclosing(range, kind: kind) }
         // Before or behind everything on a line, that line is meant.
         if let line = trimmed(line: range.lowerBound.line), range.lowerBound <= line.lowerBound || range.lowerBound >= line.upperBound {
             if self[line.lowerBound.line].contains(where: TextWords.isWord) { return line }
             return tree.map { $0.enclosing(line) } ?? line
         }
-        return tree.map { $0.enclosing(range) } ?? enclosing(range)
+        return tree.map { $0.enclosing(range) } ?? enclosing(range, kind: kind)
+    }
+
+    /// The name or the value that a place in a line of settings is in.
+    private func part(around range: Range<CodePoint>, _ kind: LineColors.Kind?) -> Range<Int>? {
+        guard kind == .environment || kind == .settings, range.lowerBound.line == range.upperBound.line, range.lowerBound.line < count else { return nil }
+        return EnvironmentFiles.parts(of: self[range.lowerBound.line]).last { $0.lowerBound <= range.lowerBound.utf16Offset && $0.upperBound >= range.upperBound.utf16Offset }
     }
 
     private func trimmed(line: Int) -> Range<CodePoint>? {
@@ -60,13 +68,15 @@ extension TextLines {
     private static func isSpace(_ unit: UInt16) -> Bool { unit == 0x20 || unit == 0x09 || unit == 0x0D }
 
     /// For text without a syntax: what is between spaces, quotes or brackets, the line, its paragraph, the lines that are indented as much, those with the line above them, then everything.
-    public func enclosing(_ range: Range<CodePoint>) -> Range<CodePoint>? {
+    public func enclosing(_ range: Range<CodePoint>, kind: LineColors.Kind? = nil) -> Range<CodePoint>? {
         guard count > 0, range.upperBound.line < count else { return nil }
         let first = range.lowerBound.line, last = range.upperBound.line
         func isLarger(_ found: Range<CodePoint>) -> Bool { found != range && found.lowerBound <= range.lowerBound && found.upperBound >= range.upperBound }
         if first == last {
             let offsets = range.lowerBound.utf16Offset..<range.upperBound.utf16Offset
-            for found in TextPieces.around(offsets, in: Array(self[first].utf16)) {
+            var pieces = TextPieces.around(offsets, in: Array(self[first].utf16))
+            if let part = part(around: range, kind) { pieces = pieces.filter { $0.lowerBound >= part.lowerBound && $0.upperBound <= part.upperBound } + [part] }
+            for found in pieces {
                 let piece = CodePoint(line: first, utf16Offset: found.lowerBound)..<CodePoint(line: first, utf16Offset: found.upperBound)
                 if isLarger(piece) { return piece }
             }
@@ -133,7 +143,9 @@ enum TextPieces {
         // What belongs to the sentence around it.
         while words.lowerBound < range.lowerBound, "([{\"'`<".utf16.contains(units[words.lowerBound]) { words = words.lowerBound + 1..<words.upperBound }
         while words.upperBound > range.upperBound, ".,;:!?)]}\"'`>".utf16.contains(units[words.upperBound - 1]) { words = words.lowerBound..<words.upperBound - 1 }
-        return [hyphens, words]
+        guard let equals = words.first(where: { units[$0] == 0x3D }), equals > words.lowerBound, units[words.lowerBound..<equals].allSatisfy({ isWord($0) || $0 == 0x2D || $0 == 0x2E }) else { return [hyphens, words] }
+        // The name or the value of `NAME=https://example.com`, before both.
+        return [hyphens, range.upperBound <= equals ? words.lowerBound..<equals : range.lowerBound > equals ? equals + 1..<words.upperBound : words, words]
     }
 
     static func around(_ range: Range<Int>, in units: [UInt16]) -> [Range<Int>] {

@@ -31,6 +31,9 @@ enum EnvironmentFiles {
         return spans
     }
 
+    /// The name and the value of one line, in UTF-16 units.
+    static func parts(of line: Substring) -> [Range<Int>] { spans(in: line).filter { $0.kind != .comment }.suffix(2).map(\.utf16Range) }
+
     /// Where a variable is set, from the folder of `path` up to `root`. The value is left out: it can be a secret, and these are shown in a list.
     static func places(of name: String, from path: String, in root: URL) -> [CodePlace] {
         var folder = (path as NSString).deletingLastPathComponent, places: [CodePlace] = []

@@ -4,14 +4,14 @@ import Testing
 
 struct CodeEnclosingTests {
     /// Everything that Extend Selection selects, from the place marked with `|`.
-    private func steps(_ marked: String, _ language: Language? = .tsx) throws -> [String] {
+    private func steps(_ marked: String, _ language: Language? = .tsx, kind: LineColors.Kind? = nil) throws -> [String] {
         let before = marked.prefix { $0 != "|" }, text = marked.replacing("|", with: "", maxReplacements: 1), lines = TextLines(text)
         var point = CodePoint(line: 0, utf16Offset: 0)
         let parts = before.split(separator: "\n", omittingEmptySubsequences: false)
         point = CodePoint(line: parts.count - 1, utf16Offset: parts.last!.utf16.count)
         let tree = language.flatMap { SyntaxTree(lines, language: $0) }
         var range = point..<point, found: [String] = []
-        while let next = lines.extending(range, tree) {
+        while let next = lines.extending(range, tree, kind: kind) {
             // From the spaces before a line it takes that line, without them.
             #expect(range.isEmpty || next.lowerBound <= range.lowerBound && next.upperBound >= range.upperBound && next != range)
             range = next
@@ -67,6 +67,22 @@ struct CodeEnclosingTests {
         #expect(found == ["release", "\"release\"", "main, \"release\"", "[main, \"release\"]", "branches: [main, \"release\"]", "push:\n    branches: [main, \"release\"]", "push:\n    branches: [main, \"release\"]\n  other: 1",
                           "on:\n  push:\n    branches: [main, \"release\"]\n  other: 1", "on:\n  push:\n    branches: [main, \"release\"]\n  other: 1\n\njobs:\n  a: 1"])
         #expect(try steps("it's o|ne that's", nil) == ["one", "it's one that's"])
+    }
+
+    @Test func namesAndValuesOfSettings() throws {
+        func env(_ text: String) throws -> [String] { try steps(text, nil, kind: .environment) }
+        let address = "https://shop.example.com:3002/a"
+        #expect(try env("A=1\nLOGIN_URL=https://shop.exa|mple.com:3002/a\nB=2").prefix(4) == ["example", address, "LOGIN_URL=\(address)", "A=1\nLOGIN_URL=\(address)\nB=2"])
+        #expect(try env("LOG|IN_URL=\(address)").prefix(2) == ["LOGIN_URL", "LOGIN_URL=\(address)"])
+        #expect(try env("LOGIN_URL=https:|//a.b/") == ["https://a.b/", "LOGIN_URL=https://a.b/"])
+        #expect(try env("LOGIN_URL=https://a.b/|").prefix(2) == ["https://a.b/", "LOGIN_URL=https://a.b/"])
+        #expect(try env("export SHOP = Coffee and c|akes  # for now").prefix(3) == ["cakes", "Coffee and cakes", "export SHOP = Coffee and cakes  # for now"])
+        #expect(try env("SHOP=\"Coffee and c|akes\"").prefix(4) == ["cakes", "Coffee and cakes", "\"Coffee and cakes\"", "SHOP=\"Coffee and cakes\""])
+        #expect(try env("KEY=ab|c==").prefix(3) == ["abc", "abc==", "KEY=abc=="])
+        #expect(try env("# to do: a|sk") == ["ask", "# to do: ask"])
+        // Also where such a line stands in another file.
+        #expect(try steps("run:\n  - URL=https://a.exa|mple/b next", nil).prefix(4) == ["example", "https://a.example/b", "URL=https://a.example/b", "- URL=https://a.example/b next"])
+        #expect(try steps("see https://a.b/c?d=e|f", nil).prefix(2) == ["ef", "https://a.b/c?d=ef"])
     }
 
     @Test func textWithoutASyntax() throws {
