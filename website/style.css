@@ -222,7 +222,7 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .js .picks .on b { color: var(--accent); }
 html:not(.js) .picks button { pointer-events: none; }
 @media (max-width: 520px) {
-  .picks { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .picks { display: grid; grid-template-columns: repeat(3, 1fr); }
   .picks button { display: flex; flex-direction: column; height: auto; padding: 9px 10px 10px; font-size: 14px; line-height: 1.3; text-align: left; white-space: normal; }
   .picks b { font-size: 17px; }
 }

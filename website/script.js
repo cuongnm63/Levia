@@ -465,9 +465,10 @@
     return rest + (t < 1 ? 4 * t * (1 - t) * jump[2] : 0);
   }
 
-  function weigh(room, choice, wait = 0) {
+  // `full`: the bar first runs full, which it does once, when the file is reached.
+  function weigh(room, choice, full = false, wait = 0) {
     const n = +choice.dataset.n, takes = $(".takes", room), number = $("b", takes), bar = $(".tube i", room);
-    const mine = room.turn = (room.turn || 0) + 1, rest = n / room.dataset.total;
+    const mine = room.turn = (room.turn || 0) + 1, total = +room.dataset.total, from = parseFloat(bar.style.width) / 100 * total;
     $$(".picks button", room).forEach((other) => {
       other.classList.toggle("on", other === choice);
       other.setAttribute("aria-pressed", other === choice);
@@ -475,25 +476,23 @@
     takes.classList.remove("rising", "landed");
     takes.style.minHeight = "";
     $("span", takes).textContent = choice.dataset.say;
-    const land = () => {
-      number.textContent = `${n} MB`;
-      bar.style.width = `${rest * 100}%`;
-      takes.classList.remove("rising");
-      takes.style.minHeight = "";
-    };
-    if (!moves) return land();
     number.textContent = `${n} MB`;
-    // The long numbers on the way must not move what is below.
-    takes.style.minHeight = `${takes.getBoundingClientRect().height}px`;
-    takes.classList.add("rising");
-    const start = performance.now() + wait;
+    if (full) {
+      // The long numbers on the way must not move what is below.
+      takes.style.minHeight = `${takes.getBoundingClientRect().height}px`;
+      takes.classList.add("rising");
+    }
+    const start = performance.now() + wait, length = !moves ? 0 : full ? 1720 : 600;
     const step = (now) => {
       if (room.turn !== mine) return;
-      const ms = Math.max(0, now - start), full = drop(ms, rest);
-      bar.style.width = `${full * 100}%`;
-      number.textContent = `${Math.round(ms < 1300 ? full * room.dataset.total : n).toLocaleString("en-US")} MB`;
-      if (ms >= 1300) takes.classList.add("landed");
-      if (ms < 1720) requestAnimationFrame(step); else land();
+      const ms = Math.max(0, now - start), done = ms >= length;
+      const shown = done ? n : full ? drop(ms, n / total) * total : from + (n - from) * (1 - Math.pow(1 - ms / 600, 3));
+      bar.style.width = `${shown / total * 100}%`;
+      number.textContent = `${Math.round(full && ms >= 1300 ? n : shown).toLocaleString("en-US")} MB`;
+      if (full && ms >= 1300) takes.classList.add("landed");
+      if (!done) return requestAnimationFrame(step);
+      takes.classList.remove("rising");
+      takes.style.minHeight = "";
     };
     step(performance.now());
   }
@@ -506,7 +505,7 @@
   });
 
   function countUp() {
-    rooms.forEach((room, k) => weigh(room, $(".picks .on", room), 300 + k * 450));
+    rooms.forEach((room, k) => weigh(room, $(".picks .on", room), true, 300 + k * 450));
   }
 
   // The notifications: a new one comes to the Mac and the phone, and a click on it opens the chat there
