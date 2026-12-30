@@ -164,6 +164,7 @@
     ["light", /light|\bram\b|memory|\bmb\b|small|fast|heavy/],
     ["accounts", /account|login|log in|personal|codex|usage|limit/],
     ["pull-requests", /pull|\bprs?\b|review|github|gitlab|bitbucket|merge|approve/],
+    ["notify", /notif|alert|remind|\bping|\bbell\b/],
     ["phone", /phone|mobile|remote|iphone|android|tailscale|cloudflare/],
     ["install", /install|download|build|notariz|open it|get it/],
     ["read", /what|this|read|change|diff|hello|^hi\b|help|\?/],
@@ -178,7 +179,7 @@
     const my = ++token, hit = topics.find(([, words]) => words.test(low));
     line("you").textContent = said;
     const answer = line("m");
-    if (!hit) return fill(answer, "This chat only knows VibeDiff. Try: how light? accounts? pull requests? from my phone? install", 24, my);
+    if (!hit) return fill(answer, "This chat only knows VibeDiff. Try: how light? accounts? pull requests? notifications? from my phone? install", 24, my);
     const i = ids.indexOf(hit[0]);
     told.add(i);
     forget(ids[i]);
@@ -267,6 +268,7 @@
     if (e.key !== "Escape" || sheet.open) return;
     if (note.classList.contains("open")) return keep(false);
     if (pops.classList.contains("one")) return putBack(null);
+    if (alerts.matches(".macopen, .phopen")) return [mac, phone].forEach((device) => look(device, false));
     if ($(".ver").open) { $(".ver").open = false; return; }
     if (!ask.hidden) { asking(false); if (wide.matches) input.focus({ preventScroll: true }); }
   });
@@ -487,6 +489,44 @@
     });
   }
 
+  // The notifications: a new one comes to the Mac and the phone, and a click on it opens the chat there
+
+  const alerts = $("#alerts"), kinds = $$(".picks button", alerts);
+  const mac = { notice: $(".onmac", alerts), frame: $(".lap", alerts), open: "macopen" };
+  const phone = { notice: $(".onphone", alerts), frame: $(".ph", alerts), open: "phopen" };
+
+  function look(device, open) {
+    alerts.classList.toggle(device.open, open);
+    device.notice.setAttribute("aria-pressed", open);
+    if (device === mac) $("#front").textContent = open ? "VibeDiff" : "Notes";
+  }
+
+  function ring(kind) {
+    const text = `${kind === "asks" ? "Claude asks" : "Claude is done"}: Fix the cart`;
+    alerts.dataset.kind = kind;
+    kinds.forEach((button) => {
+      button.classList.toggle("on", button.dataset.kind === kind);
+      button.setAttribute("aria-pressed", button.dataset.kind === kind);
+    });
+    [mac, phone].forEach((device) => {
+      look(device, false);
+      $(".what", device.notice).textContent = text;
+      device.notice.setAttribute("aria-label", `A notification on the ${device === mac ? "Mac" : "phone"}: coffee-shop, ${text}. Open the chat.`);
+    });
+    again(alerts, "ring");
+  }
+
+  kinds.forEach((button) => button.addEventListener("click", () => ring(button.dataset.kind)));
+  [mac, phone].forEach((device) => device.frame.addEventListener("click", () => look(device, !alerts.classList.contains(device.open))));
+
+  function tick() {
+    const now = new Date();
+    $$("[data-clock]", alerts).forEach((clock) => { clock.textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); });
+    $("#day").textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  }
+  tick();
+  setInterval(tick, 10000);
+
   // The start: the chat writes the page, file by file
 
   let timers = [];
@@ -598,6 +638,7 @@
       seen.unobserve(entry.target);
       entry.target.classList.add("seen");
       if (entry.target.id === "light" && moves) countUp();
+      if (entry.target.id === "notify" && moves) setTimeout(() => ring(alerts.dataset.kind), 500);
     }), { rootMargin: "0px 0px -14% 0px" });
     files.forEach((file) => { spy.observe(file); seen.observe(file); });
   } else {
