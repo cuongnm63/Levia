@@ -222,7 +222,7 @@ Version 1.0.0 on an 8-core Apple silicon Mac with a Retina display and macOS 27.
 
 | What | Figure |
 |---|---|
-| Size of the download and of the installed app, version 1.8.3 | 9 MB and 23 MB |
+| Size of the download and of the installed app, version 1.8.4 | 9 MB and 24 MB |
 | Memory after starting, with nothing to show | 35 MB |
 | Memory with the large file open | 95 MB, up to 140 MB for a moment while it changes |
 | Memory over 30 minutes and 100 different files | 44 to 60 MB between two files, no growth |
