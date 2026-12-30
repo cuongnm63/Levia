@@ -2,7 +2,7 @@ import AppKit
 
 /// What the app is and which version, in the look of the other windows.
 final class AboutWindowController: NSWindowController {
-    private static let website = URL(string: "https://cuongnm63.github.io/VibeDiff/")!, source = URL(string: "https://github.com/cuongnm63/VibeDiff")!
+    private static let website = URL(string: "https://codebyc.com/vibediff/")!, source = URL(string: "https://github.com/cuongnm63/VibeDiff")!
     let websiteButton = PillButton("Website"), sourceButton = PillButton("Source Code")
 
     init() {

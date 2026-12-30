@@ -30,7 +30,7 @@ enum WebPush {
     }
 
     static func authorization(for endpoint: URL, key: P256.Signing.PrivateKey, at now: Date = .now) throws -> String {
-        let claims = ["aud": .string("https://\(endpoint.host() ?? "")"), "exp": .number(Double(Int(now.timeIntervalSince1970) + 43_200)), "sub": .string("https://cuongnm63.github.io/VibeDiff/")] as [String: JSONValue]
+        let claims = ["aud": .string("https://\(endpoint.host() ?? "")"), "exp": .number(Double(Int(now.timeIntervalSince1970) + 43_200)), "sub": .string("https://codebyc.com/vibediff/")] as [String: JSONValue]
         let text = Data(#"{"typ":"JWT","alg":"ES256"}"#.utf8).base64URL + "." + (try JSONEncoder().encode(JSONValue.object(claims))).base64URL
         return "vapid t=\(text).\(try key.signature(for: Data(text.utf8)).rawRepresentation.base64URL), k=\(key.publicKey.x963Representation.base64URL)"
     }
