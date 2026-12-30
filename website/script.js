@@ -179,7 +179,7 @@
     const my = ++token, hit = topics.find(([, words]) => words.test(low));
     line("you").textContent = said;
     const answer = line("m");
-    if (!hit) return fill(answer, "This chat only knows VibeDiff. Try: how light? accounts? pull requests? notifications? from my phone? install", 24, my);
+    if (!hit) return fill(answer, "This chat only knows VibeDiff. Try: how light? accounts? pull requests? from my phone? notifications? install", 24, my);
     const i = ids.indexOf(hit[0]);
     told.add(i);
     forget(ids[i]);
@@ -455,22 +455,45 @@
     flash(button, "Copied");
   });
 
-  // How light it is: what VibeDiff takes of the memory and of the disk
+  // How light it is: what VibeDiff takes of the memory and of the disk.
+  // How full the bar is after so many milliseconds: up, a moment at the top, down, and two small jumps where it lands.
+  function drop(ms, rest) {
+    if (ms < 650) return rest + (1 - rest) * (1 - Math.pow(1 - ms / 650, 3));
+    if (ms < 850) return 1;
+    if (ms < 1300) return 1 - (1 - rest) * Math.pow((ms - 850) / 450, 3);
+    const jump = ms < 1560 ? [1300, 260, 0.07] : [1560, 160, 0.02], t = (ms - jump[0]) / jump[1];
+    return rest + (t < 1 ? 4 * t * (1 - t) * jump[2] : 0);
+  }
 
   function weigh(room, choice, wait = 0) {
-    const n = +choice.dataset.n, number = $(".takes b", room), bar = $(".tube i", room), mine = room.turn = (room.turn || 0) + 1;
+    const n = +choice.dataset.n, takes = $(".takes", room), number = $("b", takes), bar = $(".tube i", room);
+    const mine = room.turn = (room.turn || 0) + 1, rest = n / room.dataset.total;
     $$(".picks button", room).forEach((other) => {
       other.classList.toggle("on", other === choice);
       other.setAttribute("aria-pressed", other === choice);
     });
-    $(".takes span", room).textContent = choice.dataset.say;
-    const from = parseInt(number.textContent, 10), start = performance.now() + wait;
+    takes.classList.remove("rising", "landed");
+    takes.style.minHeight = "";
+    $("span", takes).textContent = choice.dataset.say;
+    const land = () => {
+      number.textContent = `${n} MB`;
+      bar.style.width = `${rest * 100}%`;
+      takes.classList.remove("rising");
+      takes.style.minHeight = "";
+    };
+    if (!moves) return land();
+    number.textContent = `${n} MB`;
+    // The long numbers on the way must not move what is below.
+    takes.style.minHeight = `${takes.getBoundingClientRect().height}px`;
+    takes.classList.add("rising");
+    const start = performance.now() + wait;
     const step = (now) => {
       if (room.turn !== mine) return;
-      const t = moves ? Math.min(1, Math.max(0, (now - start) / 600)) : 1, shown = from + (n - from) * (1 - Math.pow(1 - t, 3));
-      number.textContent = `${Math.round(shown)} MB`;
-      bar.style.width = `${shown / room.dataset.total * 100}%`;
-      if (t < 1) requestAnimationFrame(step);
+      const ms = Math.max(0, now - start), full = drop(ms, rest);
+      bar.style.width = `${full * 100}%`;
+      number.textContent = `${Math.round(ms < 1300 ? full * room.dataset.total : n).toLocaleString("en-US")} MB`;
+      if (ms >= 1300) takes.classList.add("landed");
+      if (ms < 1720) requestAnimationFrame(step); else land();
     };
     step(performance.now());
   }
@@ -483,10 +506,7 @@
   });
 
   function countUp() {
-    rooms.forEach((room, k) => {
-      $(".takes b", room).textContent = "0 MB";
-      weigh(room, $(".picks .on", room), 350 + k * 350);
-    });
+    rooms.forEach((room, k) => weigh(room, $(".picks .on", room), 300 + k * 450));
   }
 
   // The notifications: a new one comes to the Mac and the phone, and a click on it opens the chat there

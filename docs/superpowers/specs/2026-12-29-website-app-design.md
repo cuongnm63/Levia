@@ -23,7 +23,7 @@ The owner chose 2, and asked that every button can be clicked and moves.
 ## What was built
 
 - Seven files at first: read, light, accounts, pull-requests, issues, phone, install. Issues, with its drawn panes, was taken out on 30 December 2026: the owner found it not needed. Light then got the size of the download and of the installed app, beside the memory. They scroll as one list in the middle pane, as the app shows all changes at once. So links work without JavaScript, and a narrow window gets an ordinary page.
-- `notify.md` came later, chosen from five drawings: the same notification on a Mac and on a phone. The others were one large notification, the corner of a Mac's screen, a timeline of Claude and the user, and a lock screen.
+- `notify.md` came later, after `phone.md`, chosen from five drawings: the same notification on a Mac and on a phone. The others were one large notification, the corner of a Mac's screen, a timeline of Claude and the user, and a lock screen.
 - The headline of the first file is there in the first tenth of a second. The rest of the start is written around it by the chat in about four seconds, and any key, click or scroll ends it. `+` beside the chat plays it again. (call)
 - The chat tells about the file on screen, takes typed questions about VibeDiff, and gets what Ask Claude and Send to Claude put in its input, as in the app. It speaks about VibeDiff in the third person: it is the page, not Claude. The disclaimer stays at the end.
 - "Download VibeDiff for macOS?" looks like a question of Claude Code beside the code, and like the buttons of the phone page below 1000 pixels.

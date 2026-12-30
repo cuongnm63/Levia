@@ -76,14 +76,14 @@
 </header>
 
 <nav class="files" aria-label="What it does, file by file">
-  <div class="head"><label class="ck" title="Mark all as read"><input type="checkbox" id="all" aria-label="Mark all as read"><i></i></label><b><span id="count">7</span> files changed</b><span class="cnt"><i class="pl">+20</i><i class="mi">−1</i></span></div>
+  <div class="head"><label class="ck" title="Mark all as read"><input type="checkbox" id="all" aria-label="Mark all as read"><i></i></label><b><span id="count">7</span> files changed</b><span class="cnt"><i class="pl">+19</i><i class="mi">−1</i></span></div>
   <ol>
     <li class="on" data-in><label class="ck"><input type="checkbox" aria-label="read.md is read"><i></i></label><a href="#read"><i class="md">MD</i><span class="nm">read.md</span><span class="cnt"><i class="pl">+1</i><i class="mi">−1</i></span></a></li>
-    <li data-in><label class="ck"><input type="checkbox" aria-label="light.md is read"><i></i></label><a href="#light"><i class="md">MD</i><span class="nm">light.md</span><span class="cnt"><i class="pl">+5</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="light.md is read"><i></i></label><a href="#light"><i class="md">MD</i><span class="nm">light.md</span><span class="cnt"><i class="pl">+4</i></span></a></li>
     <li data-in><label class="ck"><input type="checkbox" aria-label="accounts.md is read"><i></i></label><a href="#accounts"><i class="md">MD</i><span class="nm">accounts.md</span><span class="cnt"><i class="pl">+2</i></span></a></li>
     <li data-in><label class="ck"><input type="checkbox" aria-label="pull-requests.md is read"><i></i></label><a href="#pull-requests"><i class="md">MD</i><span class="nm">pull-requests.md</span><span class="cnt"><i class="pl">+6</i></span></a></li>
-    <li data-in><label class="ck"><input type="checkbox" aria-label="notify.md is read"><i></i></label><a href="#notify"><i class="md">MD</i><span class="nm">notify.md</span><span class="cnt"><i class="pl">+2</i></span></a></li>
     <li data-in><label class="ck"><input type="checkbox" aria-label="phone.md is read"><i></i></label><a href="#phone"><i class="md">MD</i><span class="nm">phone.md</span><span class="cnt"><i class="pl">+3</i></span></a></li>
+    <li data-in><label class="ck"><input type="checkbox" aria-label="notify.md is read"><i></i></label><a href="#notify"><i class="md">MD</i><span class="nm">notify.md</span><span class="cnt"><i class="pl">+2</i></span></a></li>
     <li data-in><label class="ck"><input type="checkbox" aria-label="install.md is read"><i></i></label><a href="#install"><i class="md">MD</i><span class="nm">install.md</span><span class="cnt"><i class="pl">+1</i></span></a></li>
   </ol>
   <div class="commit" data-in>
@@ -95,7 +95,7 @@
 <main class="code" id="code">
   <nav class="ft" aria-label="Files">
     <i class="ind" aria-hidden="true"></i>
-    <a href="#read" class="on">read.md</a><a href="#light">light.md</a><a href="#accounts">accounts.md</a><a href="#pull-requests">pull-requests.md</a><a href="#notify">notify.md</a><a href="#phone">phone.md</a><a href="#install">install.md</a>
+    <a href="#read" class="on">read.md</a><a href="#light">light.md</a><a href="#accounts">accounts.md</a><a href="#pull-requests">pull-requests.md</a><a href="#phone">phone.md</a><a href="#notify">notify.md</a><a href="#install">install.md</a>
     <span class="pos" id="pos" aria-hidden="true">1/7</span>
   </nav>
 
@@ -168,18 +168,17 @@
     </figure>
   </article>
 
-  <article class="file" id="light" data-ask="how light?" data-answer="9 MB to download, 23 MB installed. About 35 MB of RAM when it opens, and 128 MB in a repo with 100,000 files.">
-    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>light.md</b></span><span class="cnt"><i class="pl">+5</i></span></header>
+  <article class="file" id="light" data-ask="how light?" data-answer="9 MB to download, 23 MB installed. About 95 MB of RAM with a 10,000-line file open, and 128 MB in a repo with 100,000 files.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>light.md</b></span><span class="cnt"><i class="pl">+4</i></span></header>
     <div class="page">
       <h2 class="big">Small download, low RAM.</h2>
       <div class="room">
         <section data-total="8192">
           <p class="whose"><b>RAM</b><span>of 8 GB</span></p>
-          <div class="tube"><i style="width:0.427%"></i><span>the rest of your RAM</span></div>
-          <p class="takes"><b>35 MB</b> <span>VibeDiff, just opened</span></p>
+          <div class="tube"><i style="width:1.16%"></i><span>the rest of your RAM</span></div>
+          <p class="takes"><b>95 MB</b> <span>VibeDiff with a 10,000-line file open</span></p>
           <div class="picks">
-            <button type="button" class="on" data-n="35" data-say="VibeDiff, just opened" aria-pressed="true"><b>35 MB</b>just opened</button>
-            <button type="button" data-n="95" data-say="VibeDiff with a 10,000-line file open" aria-pressed="false"><b>95 MB</b>10,000-line file</button>
+            <button type="button" class="on" data-n="95" data-say="VibeDiff with a 10,000-line file open" aria-pressed="true"><b>95 MB</b>10,000-line file</button>
             <button type="button" data-n="128" data-say="VibeDiff in a repo with 100,000 files" aria-pressed="false"><b>128 MB</b>100,000 files</button>
           </div>
         </section>
@@ -281,6 +280,23 @@
     </figure>
   </article>
 
+  <article class="file" id="phone" data-ask="from my phone?" data-answer="A page for your Home Screen. Claude asks, you answer, and your Mac does the work, also while it is locked.">
+    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>phone.md</b></span><span class="cnt"><i class="pl">+3</i></span></header>
+    <div class="page">
+      <h2 class="big">Answer Claude from your phone.</h2>
+      <p class="lead">Your Mac does the work, also while it is locked.</p>
+      <div class="pop">
+        <div class="pops" id="pops">
+          <div class="ph" aria-hidden="true"><div class="screen"><p class="sbar"><b>9:41</b><i></i><svg viewBox="0 0 26 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="currentColor"/><path d="M23.5 4.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></p><div class="shots"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""></div></div></div>
+          <a class="piece p-asks" href="media/phone-ask.webp"><b>It asks.</b><span class="cut"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A question on the phone: run npm test? The first answer is Yes."></span></a>
+          <a class="piece p-works" href="media/phone-done.webp"><b>It works.</b><span class="cut"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="What Claude did: it read cart.ts, edited two files, wrote a test and ran npm test."></span></a>
+          <a class="piece p-review" href="media/phone-diff.webp"><b>You review.</b><span class="cut"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green."></span></a>
+        </div>
+      </div>
+      <p class="note">A PWA for your Home Screen, no app store needed. It connects through Tailscale or your own Cloudflare Tunnel.</p>
+    </div>
+  </article>
+
   <article class="file" id="notify" data-ask="notifications?" data-answer="You get one when Claude asks something, or when it’s done after 30 seconds or more. They show up on your Mac, and on your phone once you turn them on there.">
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>notify.md</b></span><span class="cnt"><i class="pl">+2</i></span></header>
     <div class="page">
@@ -307,23 +323,6 @@
         <div class="picks js-only"><button type="button" class="on" data-kind="asks" aria-pressed="true">Claude asks</button><button type="button" data-kind="done" aria-pressed="false">Claude is done</button></div>
       </div>
       <p class="note">If Claude finishes in under 30 seconds, you don’t get one. You can turn them off in the VibeDiff menu.</p>
-    </div>
-  </article>
-
-  <article class="file" id="phone" data-ask="from my phone?" data-answer="A page for your Home Screen. Claude asks, you answer, and your Mac does the work, also while it is locked.">
-    <header class="fh"><i class="md">MD</i><span class="path">tour/<b>phone.md</b></span><span class="cnt"><i class="pl">+3</i></span></header>
-    <div class="page">
-      <h2 class="big">Answer Claude from your phone.</h2>
-      <p class="lead">Your Mac does the work, also while it is locked.</p>
-      <div class="pop">
-        <div class="pops" id="pops">
-          <div class="ph" aria-hidden="true"><div class="screen"><p class="sbar"><b>9:41</b><i></i><svg viewBox="0 0 26 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="currentColor"/><path d="M23.5 4.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></p><div class="shots"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt=""></div></div></div>
-          <a class="piece p-asks" href="media/phone-ask.webp"><b>It asks.</b><span class="cut"><img src="media/phone-ask.webp" width="780" height="1688" loading="lazy" decoding="async" alt="A question on the phone: run npm test? The first answer is Yes."></span></a>
-          <a class="piece p-works" href="media/phone-done.webp"><b>It works.</b><span class="cut"><img src="media/phone-done.webp" width="780" height="1688" loading="lazy" decoding="async" alt="What Claude did: it read cart.ts, edited two files, wrote a test and ran npm test."></span></a>
-          <a class="piece p-review" href="media/phone-diff.webp"><b>You review.</b><span class="cut"><img src="media/phone-diff.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The changes of cart.ts on the phone, removed lines red and added lines green."></span></a>
-        </div>
-      </div>
-      <p class="note">A PWA for your Home Screen, no app store needed. It connects through Tailscale or your own Cloudflare Tunnel.</p>
     </div>
   </article>
 
@@ -363,11 +362,11 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
     <p class="you" data-in><span>&gt;</span> what is this?</p>
     <p class="m" data-in><i class="dot">⏺</i> A Mac app that shows the diff next to the terminal your agent runs in.</p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(read.md) <span class="cnt"><i class="pl">+1</i><i class="mi">−1</i></span></p>
-    <p class="tool" data-in><i class="dot">⏺</i> Write(light.md) <span class="cnt"><i class="pl">+5</i></span></p>
+    <p class="tool" data-in><i class="dot">⏺</i> Write(light.md) <span class="cnt"><i class="pl">+4</i></span></p>
     <p class="tool" data-in><i class="dot">⏺</i> Write(accounts.md) <span class="cnt"><i class="pl">+2</i></span></p>
     <p class="tool more" data-in><i class="dot">⏺</i> Write(pull-requests.md) <span class="cnt"><i class="pl">+6</i></span></p>
-    <p class="tool more" data-in><i class="dot">⏺</i> Write(notify.md) <span class="cnt"><i class="pl">+2</i></span></p>
     <p class="tool more" data-in><i class="dot">⏺</i> Write(phone.md) <span class="cnt"><i class="pl">+3</i></span></p>
+    <p class="tool more" data-in><i class="dot">⏺</i> Write(notify.md) <span class="cnt"><i class="pl">+2</i></span></p>
     <p class="tool more" data-in><i class="dot">⏺</i> Write(install.md) <span class="cnt"><i class="pl">+1</i></span></p>
   </div>
   <div class="ask" id="ask" data-in role="group" aria-labelledby="askq">
@@ -381,7 +380,7 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
     <label><span aria-hidden="true">&gt;</span><span class="ghost caret" id="ghost" aria-hidden="true"></span><input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Ask about VibeDiff" aria-label="Ask about VibeDiff"></label>
   </form>
   <div class="chips" id="chips" hidden>
-    <a href="#light">how light?</a><a href="#accounts">accounts?</a><a href="#pull-requests">pull requests?</a><a href="#notify">notifications?</a><a href="#phone">from my phone?</a><a href="#install">install</a>
+    <a href="#light">how light?</a><a href="#accounts">accounts?</a><a href="#pull-requests">pull requests?</a><a href="#phone">from my phone?</a><a href="#notify">notifications?</a><a href="#install">install</a>
   </div>
 </aside>
 
