@@ -129,7 +129,7 @@ final class TabBar: NSView {
     }
 }
 
-/// One tab: a dot for what it is doing, its name, and a button that closes it.
+/// One tab: a dot for what it is doing, its icon, its name, and a button that closes it.
 final class TabView: NSView {
     private static let widest: CGFloat = 200
     let id: ObjectIdentifier
@@ -159,13 +159,14 @@ final class TabView: NSView {
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         icon.contentTintColor = .secondaryLabelColor
         icon.imageScaling = .scaleProportionallyDown
-        icon.widthAnchor.constraint(equalToConstant: 16).isActive = true
+        icon.widthAnchor.constraint(equalToConstant: look == .files ? FileIcons.size : 16).isActive = true
         for view in [dot, icon, closeButton] as [NSView] { view.setContentCompressionResistancePriority(.required, for: .horizontal) }
         closeButton.target = self
         closeButton.action = #selector(close(_:))
         closeButton.toolTip = "Close\n\u{2318}-click closes the others"
         let stack = NSStackView(views: [dot, icon, label, closeButton])
         stack.spacing = look == .files ? 4 : 6
+        if look == .files { stack.setCustomSpacing(6, after: icon) }
         stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
@@ -226,8 +227,8 @@ final class TabView: NSView {
         guard isShown else { return }
         if look == .files {
             Theme.accent.setFill()
-            let word = label.convert(label.bounds, to: self)
-            return NSRect(x: word.minX, y: 0, width: word.width, height: 2).fill()
+            let word = label.convert(label.bounds, to: self), start = icon.isHidden ? word.minX : icon.convert(icon.bounds, to: self).minX
+            return NSRect(x: start, y: 0, width: word.maxX - start, height: 2).fill()
         }
         let height: CGFloat = look == .chats ? 32 : 28
         Theme.pressed.setFill()

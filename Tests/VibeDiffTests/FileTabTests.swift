@@ -28,6 +28,7 @@ struct FileTabTests {
         let controller = await opened(fixture)
         // The file a window shows by itself.
         #expect(titles(controller) == ["a.ts"] && controller.fileTabs.tabs[0].isPassing)
+        #expect(controller.fileTabs.bar.tabs[0].item.icon === FileIcons.image(of: "a.ts"))
         click("b.ts", controller)
         #expect(titles(controller) == ["b.ts"] && !controller.fileTabs.tabs[0].isPassing)
         controller.nextFile(nil)
