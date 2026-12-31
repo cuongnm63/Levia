@@ -463,7 +463,7 @@
     const start = performance.now();
     const step = (now) => {
       if (opening !== turn) return;
-      const t = Math.min(1, Math.max(0, (now - start) / 300));
+      const t = Math.min(1, Math.max(0, (now - start) / 200));
       amount.textContent = Math.round(from + (to - from) * t);
       if (t < 1) requestAnimationFrame(step);
     };
@@ -485,13 +485,13 @@
     [...projects, ...shares.slice(1)].forEach((part) => part.classList.add("shut"));
     projects.forEach((project) => { project.style.zIndex = ""; });
     amount.textContent = levels[0];
-    await sleep(500);
+    await sleep(300);
     for (let k = 0; k < projects.length; k++) {
       if (opening !== turn) return;
       projects[k].classList.remove("shut");
       shares[k + 1].classList.remove("shut");
       climb(levels[k], levels[k + 1], turn);
-      await sleep(k ? 330 : 560);
+      await sleep(k ? 210 : 380);
     }
   }
 
@@ -503,7 +503,8 @@
 
   projects.forEach((project, k) => project.addEventListener("click", () => bringForward(k)));
   shares.slice(1).forEach((share, k) => share.addEventListener("click", () => bringForward(k)));
-  $("#again").addEventListener("click", openAll);
+  $("#again").addEventListener("click", (e) => { e.currentTarget.classList.add("spun"); openAll(); });
+  $("#again").addEventListener("animationend", (e) => e.currentTarget.classList.remove("spun"));
 
   // The notifications: a new one comes to the Mac and the phone, and a click on it opens the chat there
 
@@ -627,37 +628,30 @@
   const toMac = (there) => wire.classList.toggle("back", !there);
   const acts = [
     [0, () => { finger(); toMac(false); step(0); }],
-    [1600, () => finger("reach")],
-    [950, () => finger("reach", "pressed")],
-    [480, () => { finger(); toMac(true); }],
-    [600, () => step(1)],
-    [2200, () => toMac(false)],
-    [600, () => step(2)],
-    [2400, () => finger("reach")],
-    [950, () => finger("reach", "pressed")],
-    [480, () => { finger(); step(3); }],
-    [3800, () => {}],
+    [900, () => finger("reach")],
+    [600, () => finger("reach", "pressed")],
+    [300, () => { finger(); toMac(true); }],
+    [400, () => step(1)],
+    [1200, () => toMac(false)],
+    [400, () => step(2)],
+    [1300, () => finger("reach")],
+    [600, () => finger("reach", "pressed")],
+    [300, () => { finger(); step(3); }],
+    [2200, () => {}],
   ];
-  let watched = false, going = false, round = 0;
+  let watched = false, going = false;
 
   async function goRound() {
-    const turn = ++round;
+    if (going) return;
     going = true;
     do {
       for (const [ms, act] of acts) {
         await sleep(ms);
-        if (turn !== round) return;
         act();
       }
     } while (watched);
     going = false;
   }
-
-  $("#rerun").addEventListener("click", goRound);
-  $$(".again").forEach((button) => {
-    button.addEventListener("click", () => button.classList.add("spun"));
-    button.addEventListener("animationend", () => button.classList.remove("spun"));
-  });
 
   if (moves) {
     wire.classList.add("back");
@@ -680,7 +674,7 @@
     files.forEach((file) => { spy.observe(file); seen.observe(file); });
     const near = new IntersectionObserver((entries) => {
       watched = entries[entries.length - 1].isIntersecting;
-      if (watched && !going) goRound();
+      if (watched) goRound();
     }, { threshold: 0.35 });
     if (moves) near.observe(far);
   } else {

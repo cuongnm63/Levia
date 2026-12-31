@@ -196,7 +196,7 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 /* How light it is: ten projects open one after another, each with its share of the RAM beside them */
 .many { display: grid; grid-template-columns: 1fr 112px; gap: 26px; margin-top: 36px; }
 .opens { position: relative; isolation: isolate; container-type: inline-size; aspect-ratio: 640 / 478; border-radius: 14px; overflow: hidden; background: #17181c; box-shadow: inset 0 0 0 1px var(--line2); }
-.pj { position: absolute; left: var(--x); top: var(--y); width: 50.94%; height: 44.35%; display: flex; flex-direction: column; text-align: left; font-size: 1.85cqw; border-radius: 0.8em; overflow: hidden; background: #141519; box-shadow: 0 0 0 1px #3a3c47, 0 1.4em 3em -1em #000; transition: opacity 0.22s, transform 0.42s var(--ease), box-shadow 0.2s; }
+.pj { position: absolute; left: var(--x); top: var(--y); width: 50.94%; height: 44.35%; display: flex; flex-direction: column; text-align: left; font-size: 1.85cqw; border-radius: 0.8em; overflow: hidden; background: #141519; box-shadow: 0 0 0 1px #3a3c47, 0 1.4em 3em -1em #000; transition: opacity 0.22s, transform 0.32s var(--ease), box-shadow 0.2s; }
 .pj:hover { box-shadow: 0 0 0 1px #6a6d7c, 0 1.4em 3em -1em #000; }
 .pj.on { box-shadow: 0 0 0 1px var(--accent), 0 1.4em 3em -1em #000; }
 .pj:focus-visible { outline-offset: -2px; border-radius: 0.8em; }
@@ -212,7 +212,7 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .mb span { display: block; margin: 7px 0 18px; font: 14px/1 var(--sans); color: var(--soft); }
 .tube { position: relative; flex: 1; }
 .tube div { position: absolute; inset: 0 auto 0 0; width: 56px; border-radius: 11px; overflow: hidden; background: #1a1b20; box-shadow: inset 0 0 0 1px var(--line2); }
-.tube i { position: absolute; left: 0; right: 0; bottom: var(--b); height: var(--h); border-top: 2px solid var(--back); background: var(--fill); background-clip: padding-box; transform-origin: bottom; transition: transform 0.42s var(--ease), background-color 0.2s; }
+.tube i { position: absolute; left: 0; right: 0; bottom: var(--b); height: var(--h); border-top: 2px solid var(--back); background: var(--fill); background-clip: padding-box; transform-origin: bottom; transition: transform 0.3s var(--ease), background-color 0.2s; }
 .js .tube i:not(:first-child) { cursor: pointer; }
 .tube i:first-child { background-color: #8c3560; }
 .tube i.on, .tube i:not(:first-child):hover { background-color: var(--accent); }
@@ -232,7 +232,6 @@ html:not(.js) .pj { pointer-events: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 html:not(.anim) .again { display: none; }
 #again { z-index: 999; right: 10px; top: 10px; }
-#rerun { right: 0; top: -44px; }
 @container light (max-width: 519.98px) {
   .many { grid-template-columns: 1fr 74px; gap: 14px; }
   .opens { aspect-ratio: 262 / 356; }
@@ -406,7 +405,7 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
 .anim .job .busy::before { animation: beat 0.9s infinite alternate; }
 @keyframes beat { to { opacity: 0.25; } }
 .wire { position: absolute; left: 54cqw; top: 28cqw; width: 8cqw; border-top: 2px dashed #8c3560; }
-.wire i { position: absolute; left: 0; top: -1px; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 6px #572a40; transition: left 0.6s var(--ease), top 0.6s var(--ease); }
+.wire i { position: absolute; left: 0; top: -1px; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 6px #572a40; transition: left 0.4s var(--ease), top 0.4s var(--ease); }
 .wire.back i { left: 100%; }
 .ph { position: absolute; left: calc(var(--px) * 1cqw); top: calc(var(--py) * 1cqw); width: calc(var(--pw) * 1cqw); padding: calc(var(--pw) * 0.026cqw); border-radius: calc(var(--pw) * 0.155cqw); background: #050506; box-shadow: 0 0 0 1.5px #55586a, 0 30px 60px -24px #000; }
 .far .ph { --pw: 37; --px: 63; --py: 0; }
@@ -425,17 +424,16 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
 .spot::before, .spot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
 .spot::before { background: #ffffff80; box-shadow: 0 0 0 2px #fff, 0 4px 14px #000a; transition: transform 0.16s; }
 .spot::after { box-shadow: 0 0 0 2px #fff; opacity: 0; }
-.reach .spot { opacity: 1; transition: opacity 0.25s, left 0.8s var(--ease), top 0.8s var(--ease); }
+.reach .spot { opacity: 1; transition: opacity 0.25s, left 0.5s var(--ease), top 0.5s var(--ease); }
 .reach[data-step="0"] .spot { left: 46%; top: 61.6%; }
 .reach[data-step="2"] .spot { left: 88%; top: 65.6%; }
 .pressed .spot::before { transform: scale(0.68); }
-.pressed .spot::after { animation: tapped 0.45s 0.12s ease-out; }
+.pressed .spot::after { animation: tapped 0.35s 0.08s ease-out; }
 @keyframes tapped { from { opacity: 0.9; transform: scale(0.7); } to { opacity: 0; transform: scale(2.1); } }
 .tell { position: absolute; left: var(--out); top: 53cqw; width: 48cqw; font-size: 17px; line-height: 1.5; color: var(--soft); }
 .tell b { color: var(--text); font-weight: 650; }
 @container pop (max-width: 559.98px) {
   .far { height: 193cqw; --bw: 88; }
-  #rerun { top: calc(71cqw - 38px); }
   .book { left: 3.5cqw; top: 0; }
   .locked { padding-top: 2.6em; }
   .job { margin-bottom: 2.6em; }
