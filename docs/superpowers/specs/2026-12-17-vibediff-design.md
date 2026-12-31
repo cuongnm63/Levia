@@ -171,3 +171,28 @@ Version 1.0.0, release build, measured on 2026-12-17 and 2026-12-18 on an 8-core
 - **No growth over time.** With the list empty, RAM moved between 44 and 60 MB from the first file to the last, depending on whether macOS still kept a spare bitmap of the code pane (16.5 MB). The memory the app really uses was 17 MB at the end of the run.
 - **Hidden windows.** When the window cannot be seen, macOS slows the app down after about 30 seconds (App Nap), and an update then takes up to 2.2 seconds. The times above are with that turned off by a launch argument, as it is for a visible window.
 - **Found while measuring.** The header and the background of the code pane each kept a bitmap of the whole pane. Without them the 10,000-line file takes 95 MB instead of 121, and the highest value while opening it is 125 MB instead of 158.
+
+### Memory with many projects
+
+Version 1.9.0 from its disk image, measured on 2026-12-31 on an M1 Pro with 32 GB and macOS 27.3. The app was a copy with a bundle identifier and a home folder of its own, so that it touched no settings, and `claude` a stand-in that printed 300 lines and waited. Ten invented repositories of 240 to 12,000 files, nine of them changed in each, were opened one after another with `open`. Each had three tabs, one of the changed files on screen and a chat. The memory is `ri_phys_footprint` of `proc_pid_rusage`, read ten times a second; it agreed with `footprint` and `top`. A figure is the median of the last two seconds before the next project, 3.6 seconds after the one before, and the page and the README have the median of three runs with the app in front.
+
+| Open | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| nothing, the welcome window | 23 | 24 | 24 |
+| 1 project | 70 | 82 | 70 |
+| 2 | 94 | 94 | 95 |
+| 3 | 116 | 116 | 118 |
+| 4 | 141 | 141 | 142 |
+| 5 | 168 | 168 | 169 |
+| 6 | 194 | 193 | 194 |
+| 7 | 220 | 220 | 221 |
+| 8 | 251 | 246 | 248 |
+| 9 | 271 | 270 | 274 |
+| 10, eight seconds later | 300 | 298 | 299 |
+
+- Opening a project takes 10 to 25 MB more for a moment.
+- Four runs with the app behind others ended at 294 or 295 MB.
+- Another run, in which a file of each project was changed twelve times, went from 302 to 303 MB, with 393 MB as its highest value.
+- A file of 10,000 lines (367 KB, 14% of the lines changed) took 93 MB, 110 MB while it opened, and 109 MB after five changes. A repository of 100,000 small files took 73 MB with Changes shown.
+- With all ten open and nothing to do, the app used 0.017 seconds of the processor in 30 seconds.
+- Not covered: long use, pictures in chats and long scrollbacks, all of which take more.

@@ -2,7 +2,7 @@
 
 Levia is a small macOS app for people who let [Claude Code](https://www.claude.com/product/claude-code) write the code and want to review what it did. One window shows the changed files on the left, the changes in the middle, and on the right Claude Code itself, in its own terminal window, with more terminals below the code. The list and the open file follow along while Claude works. There is nothing to refresh. [See it on its website](https://codebyc.com/levia/).
 
-It changes your project only through what you type in the code and the git actions you choose: such as committing, pulling and pushing, and what is done with branches, commits and stashes. For small corrections you can type in the open file; it has no code completion, language servers or plugins. Leaving those out is what keeps it light: it takes between 35 and 140 MB of memory, and each `claude` its own.
+It changes your project only through what you type in the code and the git actions you choose: such as committing, pulling and pushing, and what is done with branches, commits and stashes. For small corrections you can type in the open file; it has no code completion, language servers or plugins. Leaving those out is what keeps it light: it takes about 70 MB of memory with one project open and 300 MB with ten, and each `claude` its own.
 
 <img src="website/media/window-dark.webp" alt="The changed files at the left, a file with its changes marked in the middle, Claude Code at the right">
 
@@ -224,17 +224,21 @@ Find in Files shows the lines it found with the colors they have in their files.
 
 ## Measured figures
 
-Version 1.0.0 on an 8-core Apple silicon Mac with a Retina display and macOS 27.3, in a window of 1920 x 961 points. "Large file" is a TypeScript file of 10,000 lines (505 KB) with 15% of its lines changed.
+On an 8-core Apple silicon Mac (M1 Pro) with macOS 27.3. Memory is what Activity Monitor shows for Levia, version 1.9.0, with its windows on screen. Each project is an invented repository with nine changed files, one of them open, and a chat with a stand-in for Claude Code. The figures below the memory are of version 1.0.0 where no other is named; "large file" is a TypeScript file of 10,000 lines there, too.
 
 | What | Figure |
 |---|---|
-| Size of the download and of the installed app, version 1.9.0 | 9 MB and 24 MB |
-| Memory after starting, with nothing to show | 35 MB |
-| Memory with the large file open | 95 MB, up to 140 MB for a moment while it changes |
-| Memory over 30 minutes and 100 different files | 44 to 60 MB between two files, no growth |
+| Size of the download and of the installed app | 9 MB and 24 MB |
+| Memory after starting, with nothing open | 24 MB |
+| Memory with one project open | 70 MB |
+| Memory with ten projects open, from 240 to 12,000 files | 299 MB: each after the first takes 22 to 28 MB |
+| The same after 120 changes to their files | 303 MB, up to 393 MB for a moment |
+| Memory with a file of 10,000 lines open, 14% of them changed | 93 MB, and 109 MB after it was changed five times |
+| Memory with a repository of 100,000 files, Changes shown | 73 MB |
+| Memory over 30 minutes and 100 different files, version 1.0.0 | no growth |
 | From saving a file to seeing the change | about 0.5 seconds, at most 0.8 |
 | Our own drawing code, for the full code pane while scrolling the large file | at most 6 ms; single whole frames in split mode, with the work of macOS, reached 10.5 ms |
-| Processor time when nothing happens | 0.01 seconds in two minutes |
+| Processor time when nothing happens, with ten projects open, version 1.9.0 | 0.02 seconds in 30 seconds |
 | Memory with a repository of 100,000 files, version 1.1.0, Files shown, in a test program | 128 MB |
 | Opening a folder in that repository | 2 to 3 ms |
 

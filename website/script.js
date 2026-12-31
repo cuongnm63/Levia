@@ -455,73 +455,57 @@
     flash(button, "Copied");
   });
 
-  // How light it is: a window of Activity Monitor, with a column and a case to choose
+  // How light it is: projects open one after another, and each adds its share to the RAM beside them
 
-  const mon = $("#mon"), columns = $$(".mrow button", mon), area = $("polygon", mon), curve = $("polyline", mon), TOP = 160;
-  let levels = levelsOf($(".cases.on .on", mon)), latest = 0;
+  const many = $("#many"), projects = $$(".pj", many), shares = $$(".tube i", many), amount = $(".mb b", many), mine = $("#mine");
+  const levels = [parseInt($(".figs dd").textContent), ...projects.map((project) => +project.dataset.mb)];
+  let opening = 0, height = projects.length;
 
-  function levelsOf(choice) {
-    return choice.dataset.n.split(" ").flatMap((run) => { const [n, times] = run.split("x"); return Array(+times).fill(+n); });
-  }
-
-  function draw(values) {
-    levels = values;
-    const points = values.map((n, k) => `${k * 10},${(TOP - n).toFixed(2)}`).join(" ");
-    curve.setAttribute("points", points);
-    area.setAttribute("points", `0,${TOP} ${points} 600,${TOP}`);
-  }
-
-  // How full the graph is after so many milliseconds: up, a moment at the top, down, and two small jumps where it lands.
-  function drop(ms) {
-    if (ms < 650) return 1 - Math.pow(1 - ms / 650, 3);
-    if (ms < 850) return 1;
-    if (ms < 1300) return 1 - Math.pow((ms - 850) / 450, 3);
-    const jump = ms < 1560 ? [1300, 260, 0.07] : [1560, 160, 0.02], t = (ms - jump[0]) / jump[1];
-    return t < 1 ? 4 * t * (1 - t) * jump[2] : 0;
-  }
-
-  // `full`: the graph first runs full, which it does once, when the file is reached.
-  function measure(choice, full = false) {
-    const group = choice.parentElement, of = group.dataset.of, mine = ++latest, from = levels, to = levelsOf(choice);
-    const big = $(".mbig b", mon), unit = of === "cpu" ? "%" : " MB", most = (all) => Math.max(...all);
-    mon.dataset.of = of;
-    $$(".cases", mon).forEach((other) => other.classList.toggle("on", other === group));
-    $$("button", group).forEach((other) => mark(other, other === choice));
-    columns.forEach((column) => mark(column, column.dataset.of === of));
-    $(".mrow .on b", mon).textContent = of === "cpu" ? "0.0%" : `${most(to) === 140 ? 95 : most(to)} MB`;
-    $(".mbig span", mon).textContent = choice.dataset.say;
-    $$(".mgraph i b", mon).forEach((label, k) => { label.textContent = `${(k + 1) * 50}${unit}`; });
-    $(".mgraph i:nth-of-type(3)", mon).hidden = of === "cpu";
-    $(".mtimes", mon).replaceChildren(...choice.dataset.times.split(",").map((time) => { const span = document.createElement("span"); span.textContent = time; return span; }));
-    const start = performance.now() + (full ? 300 : 0), length = !moves ? 0 : full ? 1720 : 450;
+  function climb(from, to, turn) {
+    const start = performance.now();
     const step = (now) => {
-      if (latest !== mine) return;
-      const ms = Math.max(0, now - start), t = Math.min(1, ms / 450);
-      if (ms >= length) {
-        draw(to);
-        big.textContent = choice.dataset.big;
-        mon.classList.remove("filling");
-        return;
-      }
-      draw(to.map((n, k) => full ? n + (TOP - n) * drop(ms) : from[k] + (n - from[k]) * (1 - Math.pow(1 - t, 3))));
-      if (full) mon.classList.toggle("filling", ms < 1300);
-      big.textContent = full && ms >= 1300 ? choice.dataset.big : `${Math.round(most(levels))}${unit}`;
-      requestAnimationFrame(step);
+      if (opening !== turn) return;
+      const t = Math.min(1, Math.max(0, (now - start) / 300));
+      amount.textContent = Math.round(from + (to - from) * t);
+      if (t < 1) requestAnimationFrame(step);
     };
-    step(performance.now());
+    requestAnimationFrame(step);
   }
 
-  function mark(button, on) {
-    button.classList.toggle("on", on);
-    button.setAttribute("aria-pressed", on);
+  function choose(k) {
+    projects.forEach((project, i) => project.classList.toggle("on", i === k));
+    shares.forEach((share, i) => share.classList.toggle("on", k >= 0 && i === k + 1));
+    if (k < 0) return mine.replaceChildren();
+    const name = document.createElement("b");
+    name.textContent = $("b", projects[k]).textContent;
+    mine.replaceChildren(name, ` takes ${levels[k + 1] - levels[k]} MB${k ? "" : ", as the first one"}`);
   }
 
-  $$(".cases button", mon).forEach((choice) => choice.addEventListener("click", () => measure(choice)));
-  columns.forEach((column) => column.addEventListener("click", () => measure($(`.cases[data-of="${column.dataset.of}"] .on`, mon))));
-  $(".mgraph", mon).addEventListener("click", () => {
-    const all = $$(".cases.on button", mon);
-    measure(all[(all.findIndex((choice) => choice.classList.contains("on")) + 1) % all.length]);
-  });
+  async function openAll() {
+    const turn = ++opening;
+    choose(-1);
+    [...projects, ...shares.slice(1)].forEach((part) => part.classList.add("shut"));
+    projects.forEach((project) => { project.style.zIndex = ""; });
+    amount.textContent = levels[0];
+    await sleep(500);
+    for (let k = 0; k < projects.length; k++) {
+      if (opening !== turn) return;
+      projects[k].classList.remove("shut");
+      shares[k + 1].classList.remove("shut");
+      climb(levels[k], levels[k + 1], turn);
+      await sleep(k ? 330 : 560);
+    }
+  }
+
+  function bringForward(k) {
+    if (projects[k].classList.contains("shut")) return;
+    projects[k].style.zIndex = ++height;
+    choose(k);
+  }
+
+  projects.forEach((project, k) => project.addEventListener("click", () => bringForward(k)));
+  shares.slice(1).forEach((share, k) => share.addEventListener("click", () => bringForward(k)));
+  $("#again").addEventListener("click", openAll);
 
   // The notifications: a new one comes to the Mac and the phone, and a click on it opens the chat there
 
@@ -671,7 +655,7 @@
       if (!entry.isIntersecting) return;
       seen.unobserve(entry.target);
       entry.target.classList.add("seen");
-      if (entry.target.id === "light" && moves) measure($(".cases.on .on", mon), true);
+      if (entry.target.id === "light" && moves) openAll();
       if (entry.target.id === "notify" && moves) setTimeout(() => ring(alerts.dataset.kind), 500);
     }), { rootMargin: "0px 0px -14% 0px" });
     files.forEach((file) => { spy.observe(file); seen.observe(file); });
