@@ -1,6 +1,6 @@
-# VibeDiff
+# Levia
 
-VibeDiff is a small macOS app for people who let [Claude Code](https://www.claude.com/product/claude-code) write the code and want to review what it did. One window shows the changed files on the left, the changes in the middle, and on the right Claude Code itself, in its own terminal window, with more terminals below the code. The list and the open file follow along while Claude works. There is nothing to refresh. [See it on its website](https://codebyc.com/vibediff/).
+Levia is a small macOS app for people who let [Claude Code](https://www.claude.com/product/claude-code) write the code and want to review what it did. One window shows the changed files on the left, the changes in the middle, and on the right Claude Code itself, in its own terminal window, with more terminals below the code. The list and the open file follow along while Claude works. There is nothing to refresh. [See it on its website](https://codebyc.com/levia/).
 
 It changes your project only through what you type in the code and the git actions you choose: such as committing, pulling and pushing, and what is done with branches, commits and stashes. For small corrections you can type in the open file; it has no code completion, language servers or plugins. Leaving those out is what keeps it light: it takes between 35 and 140 MB of memory, and each `claude` its own.
 
@@ -14,7 +14,9 @@ It changes your project only through what you type in the code and the git actio
 
 These are pictures of the app's real window, on an invented repository, with stand-ins for Claude Code, GitHub and Linear.
 
-VibeDiff is an independent project. It is not made, checked or supported by Anthropic. Claude Code is a separate program that you install yourself.
+Levia was called VibeDiff until version 1.8.4. Its settings, permissions and paired phones stay, so its folder in Application Support and some names in the source are still the old ones.
+
+Levia is an independent project. It is not made, checked or supported by Anthropic. Claude Code is a separate program that you install yourself.
 
 ## What it does
 
@@ -26,7 +28,7 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Opens a file by its name: ⇧⌘N, then a few letters of it, such as `crtst` for `cart.test.ts`, or `cart.ts:42` for a line. Folders are found too: Return opens one in Files. A file whose whole name was typed comes first, also one that git ignores: `.env` before `.env.local`.
 - Shows a file as a whole with marks beside what changed: green for new lines, blue for changed ones, a red wedge where lines were removed, and the same at the right edge for the whole length. Click a mark beside a line to see what was there, and to go to the next one, or check **Show changes** above the file to have all of them open below their lines; click one at the right edge to scroll to that change. Two symbols at the right end of the tabs show all changes in one column or side by side instead, with unchanged parts folded; a second click goes back to the file.
 - Marks the exact words that differ within a changed line.
-- Lets you type in the open file, as a whole or in its changes: the colors, the marks and the tab follow with every letter, and the file is saved by itself half a second after the last one. Return keeps the indentation, Tab and ⇧Tab move lines, and ⌘Z takes back what you typed. When Claude changes the same file while you type, VibeDiff asks which version to keep.
+- Lets you type in the open file, as a whole or in its changes: the colors, the marks and the tab follow with every letter, and the file is saved by itself half a second after the last one. Return keeps the indentation, Tab and ⇧Tab move lines, and ⌘Z takes back what you typed. When Claude changes the same file while you type, Levia asks which version to keep.
 - Closes and opens functions and other blocks with the arrows next to the line numbers, in JavaScript, TypeScript, JSX, CSS, SCSS and JSON.
 - Shows a Markdown file as a page, with headings, lists, tables and colored code. One with changes shows those first; the symbol at the right above the code switches between page and text.
 - Goes to a definition with ⌘-click, in JavaScript and TypeScript: on a component, a function, a type or a variable, and on the path of an import. Hold ⌘ to see what is a link. It follows `index` files, names that are passed on, the aliases in `tsconfig.json` and the packages of a monorepo; ⌘-click on a definition lists its usages. On `process.env.API_URL` it goes to the line of the nearest `.env` file, also one that git ignores. ⌥⌘← goes back to where you were.
@@ -58,9 +60,9 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - Comments on the code of a pull request: point at a line of its diff and click the + at the left, or select several lines first. A line with comments has a speech bubble there, gray when they are resolved; a click shows them and takes an answer.
 - Opens the windows again that were open when you quit, each where it was, with its tabs of files. The recent projects can be in groups: New Group makes one of projects in the list and of folders that are not in it yet, the right button changes it, and typing its name finds what is in it. After the last one is closed, the list of recent projects comes; closing that quits. ⌘Q asks first.
 - Runs the scripts of every `package.json`, listed below the files or changes at the left, with npm, yarn, pnpm or bun, whichever the project uses, and its shell scripts (`.sh`, `.bash`, `.zsh`), which run in the top folder of the project with the shell that their first line names. Run in the context menu of such a file does the same. The button at the bottom right chooses the Node.js they run with: what `.nvmrc` asks for, an installed version of nvm, fnm, Volta, asdf or mise, or that of your shell. Every branch keeps its own choice. A double click runs one; its output shows below the code, in a tab of its own. Run, Restart and Stop are at the top right, next to a dropdown of the scripts you used in this project: choose one to run it again. Next to the output are buttons for Restart, Stop, the end of the output and Clear. The bar at the bottom lists those that run.
-- Asks to install the packages after you switch to a branch where a `package.json` or its lock file differs, wherever you switched: in VibeDiff, in a terminal or through Claude. Install runs `npm install`, or that of yarn, pnpm or bun, with its output in a tab below the code, which goes away when all went well and stays when not. It asks only for folders that have a `node_modules`. Run › Ask to Install Packages After Switching Branches turns it off.
-- Runs Claude Code on the right, in its own terminal window, as you know it from the terminal: its permission questions, slash commands, `/resume`, modes (Shift-Tab) and models, and pictures pasted with Control-V. Pictures in the conversation are shown there in the fullscreen view of Claude Code (`/tui fullscreen`). Each tab is one `claude` in the repository's top folder, named as Claude Code names the conversation. A file in its output, such as `src/cart.ts:42`, opens in the app at that line. VibeDiff never answers a question for it.
-- Lets you change every shortcut, in VibeDiff › Keyboard Shortcuts… (⌘,) or right in the tutorial: click the keys and press others. The tutorial opens with your first project: it lights up one place of the window after another and says what it is for. The ? at the top right shows it again.
+- Asks to install the packages after you switch to a branch where a `package.json` or its lock file differs, wherever you switched: in Levia, in a terminal or through Claude. Install runs `npm install`, or that of yarn, pnpm or bun, with its output in a tab below the code, which goes away when all went well and stays when not. It asks only for folders that have a `node_modules`. Run › Ask to Install Packages After Switching Branches turns it off.
+- Runs Claude Code on the right, in its own terminal window, as you know it from the terminal: its permission questions, slash commands, `/resume`, modes (Shift-Tab) and models, and pictures pasted with Control-V. Pictures in the conversation are shown there in the fullscreen view of Claude Code (`/tui fullscreen`). Each tab is one `claude` in the repository's top folder, named as Claude Code names the conversation. A file in its output, such as `src/cart.ts:42`, opens in the app at that line. Levia never answers a question for it.
+- Lets you change every shortcut, in Levia › Keyboard Shortcuts… (⌘,) or right in the tutorial: click the keys and press others. The tutorial opens with your first project: it lights up one place of the window after another and says what it is for. The ? at the top right shows it again.
 - In the projects where you turn it on, lists the open issues in Linear that are assigned to you, with ⌘4 or the tab Issues. Each shows its description, state, priority, labels and comments, with their pictures; a click opens one larger. Create Branch starts the branch that Linear suggests for it, Send to Claude puts it in the chat's input, and you can change its state and comment. A pull request from a branch with the number of an issue in its name, such as `mai/tea-12-round-the-total`, shows that issue; a click opens it.
   Turn it on in Project Settings, the gear at the top right. There you also choose which projects of Linear they come from, and what Send to Claude begins with: a skill or command of yours, which then gets the number and the title. Without one, Claude gets the title, the address and the description. The list has a tab for each state with issues: what is to be done first, then what is in progress, what is ready and what is in triage. Sub-issues stand below their issue, also on its page, with who has them. The magnifier above the list, or ⌘F, searches Linear by words or by a number such as `TEA-12`, also among finished issues, in yours or in all.
 - Select code and click Send to Claude, or press ⌘S: `@src/cart.ts#L12-18` goes into Claude Code's input, for you to ask about it. Code of a commit or a pull request goes in as text. Without a selection ⌘S names the open file, or right-click files and choose Add to Claude, to name them with `@`.
@@ -70,25 +72,25 @@ VibeDiff is an independent project. It is not made, checked or supported by Anth
 - An account can also be one of [Codex](https://developers.openai.com/codex/cli), the CLI of OpenAI: its chats run `codex` in the same pane, with `~/.codex` or a folder of its own such as `~/.codex-work`. A small sign beside the name of each account says which of the two it runs. Codex needs its CLI on your shell's PATH; the Codex app alone is not enough. Its earlier conversations are in its own `/resume`, and the page of a phone shows its chat as a terminal. Who is logged in and the limits of its plan stand beside the account as those of Claude do. Nothing is handed over between Claude Code and Codex: choosing an account of the other one begins a new chat beside the old one. Ask Claude, Send to Claude and the like say Codex while a chat of Codex is shown.
 - Uses the Claude Code that is installed, so a new chat always has its latest version; a chat that is open keeps the one it began with.
 - Lists the earlier conversations of the project when you open a chat, to go on with one of them or begin a new one; typing searches them. File › Continue Last Conversation takes the last one, which starts `claude --continue`.
-- Notifies you when Claude asks something, or is done after 30 seconds or more, unless you are looking at that chat. VibeDiff › Notify When Claude Asks or Is Done turns it off.
+- Notifies you when Claude asks something, or is done after 30 seconds or more, unless you are looking at that chat. Levia › Notify When Claude Asks or Is Done turns it off.
 - Opens terminals below the code, as many as you want, next to the scripts. Each is your own shell in the project folder. A click on a link opens it: an address in your browser, a file of the project, such as `src/cart.ts:42`, in a tab at that line.
 - Opens your projects on your phone, or in a browser on another computer, through Tailscale, a Cloudflare Tunnel or a small server of your own: the files, the changes, commit and push, the chats with Claude, branches, pull requests, issues of Linear, scripts, terminals and the git log. A pull request shows its branches, its issue, who reviews it and its checks as on the Mac, a tap on a line of its files begins a comment on it, and an issue its state, which can be changed there, its priority, its sub-issues and what was said. The bar at the bottom of a pull request has what comes next: Add reviewer and the button to merge for your own, with what is in the way, and Review for those of others. The projects can be searched there and are in the same groups as on the Mac, and code can fill the screen sideways. See [Remote access](#remote-access).
 - Is always dark. Uses the JetBrains Mono font if it is installed, otherwise the system's own.
 
 ## Remote access
 
-VibeDiff › Remote Access… lets you reach the Mac from your phone, also while it is locked: an app for the Home Screen that needs no store. It is off until you turn it on.
+Levia › Remote Access… lets you reach the Mac from your phone, also while it is locked: an app for the Home Screen that needs no store. It is off until you turn it on.
 
 It goes through [Tailscale](https://tailscale.com), which is free for one person and connects your own devices with each other, wherever they are:
 
 1. Install Tailscale on the Mac and on the phone, and log in to the same account on both.
 2. On the [DNS page](https://login.tailscale.com/admin/dns) of Tailscale, turn on MagicDNS and HTTPS Certificates, once. The name of the Mac in Tailscale then gets into a public list of certificates, as with every website; change it there first if it says too much.
-3. Turn the switch in VibeDiff on.
+3. Turn the switch in Levia on.
 4. Click Add Phone…, scan the code with the phone, and allow the phone on the Mac when both show the same number. On an iPhone the page first asks you to put it on the Home Screen, because Safari can forget pages that are not there. On another computer, open the address and type the code.
 
 There is no password: the phone makes a key of its own that cannot leave it, and the Mac answers only to phones that it knows. Others see a page without anything to type in. If somebody may hold your phone unlocked, turn on the 6-digit PIN, which is asked for again after 15 minutes away. Remove a phone in the same window, and it is out at once.
 
-The connection is encrypted between the phone and the Mac, also where Tailscale has to pass it on, and nothing at home has to be opened. Only the devices in your Tailscale account reach the page at all. VibeDiff uses `tailscale serve`, never `funnel`, which would open it to everybody. Tailscale knows your devices and could add one to your network, but that one would still not be paired.
+The connection is encrypted between the phone and the Mac, also where Tailscale has to pass it on, and nothing at home has to be opened. Only the devices in your Tailscale account reach the page at all. Levia uses `tailscale serve`, never `funnel`, which would open it to everybody. Tailscale knows your devices and could add one to your network, but that one would still not be paired.
 
 The first page lists the projects: those where Claude waits for an answer come first, then those where it works, with what it does, and below them how much of each plan is used.
 
@@ -106,15 +108,15 @@ A paired phone can do almost as much as somebody at the Mac. Terminals and scrip
 
 The phone can notify you too when Claude asks or is done, also while the page is closed: open the menu of the list of projects and choose Turn on notifications. They go through the push service of the phone's browser, such as Apple's. It learns when one is sent; the text is encrypted, and names no more than the project.
 
-The Mac has to be awake. VibeDiff keeps it from falling asleep by itself, but not when its lid closes.
+The Mac has to be awake. Levia keeps it from falling asleep by itself, but not when its lid closes.
 
 ### Through a Cloudflare Tunnel
 
 With a domain at Cloudflare the phone needs no program: `cloudflared` on the Mac keeps a connection to Cloudflare open, and nothing is opened in your router.
 
 1. Install it: `brew install cloudflared`.
-2. Choose Cloudflare Tunnel in the window, fill in the address, such as `vibediff.example.com`, and click Open Cloudflare.
-3. Make a tunnel there and copy its token into Set Token…. The install command that Cloudflare shows is not needed; VibeDiff runs the tunnel while remote access is on.
+2. Choose Cloudflare Tunnel in the window, fill in the address, such as `levia.example.com`, and click Open Cloudflare.
+3. Make a tunnel there and copy its token into Set Token…. The install command that Cloudflare shows is not needed; Levia runs the tunnel while remote access is on.
 4. In the tunnel, add a route: a published application with the address and the service `http://127.0.0.1:47820`.
 5. Turn the switch on.
 
@@ -129,23 +131,23 @@ Without Tailscale you need a Linux server with systemd and a public address, a d
 - macOS 14.4 or later on a Mac with Apple silicon. It is made and tested on macOS 26 and later; on older versions some details may look different.
 - Apple's Command Line Tools, for `git` and to build the app: `xcode-select --install`. Xcode is not needed.
 - Claude Code, for the chat, installed and logged in as for the terminal. Without it the chat says that it was not found, and everything else works.
-- For issues, a personal API key of Linear, which VibeDiff asks for and keeps in your keychain. A key can be limited: it needs Read, "Create and update issues" and "Create comments".
+- For issues, a personal API key of Linear, which Levia asks for and keeps in your keychain. A key can be limited: it needs Read, "Create and update issues" and "Create comments".
 - For pull requests, what the project's service needs. Without it only their list is empty.
   - GitHub: the [GitHub CLI](https://cli.github.com), logged in with `gh auth login`.
   - GitLab: the [GitLab CLI](https://docs.gitlab.com/cli/), logged in with `glab auth login`, for your own server with `--hostname`.
-  - Bitbucket Cloud: an API token, which VibeDiff asks for and keeps in your keychain. It needs the scopes `read:user:bitbucket`, `read:repository:bitbucket`, `read:pullrequest:bitbucket` and `write:pullrequest:bitbucket`.
+  - Bitbucket Cloud: an API token, which Levia asks for and keeps in your keychain. It needs the scopes `read:user:bitbucket`, `read:repository:bitbucket`, `read:pullrequest:bitbucket` and `write:pullrequest:bitbucket`.
 
 ## Build and install
 
-A disk image is on the [releases page](https://github.com/cuongnm63/VibeDiff/releases); see the note about the signature below. Or build it:
+A disk image is on the [releases page](https://github.com/cuongnm63/Levia/releases); see the note about the signature below. Or build it:
 
 ```bash
-git clone https://github.com/cuongnm63/VibeDiff.git
-cd VibeDiff
+git clone https://github.com/cuongnm63/Levia.git
+cd Levia
 make install
 ```
 
-This builds the app and copies it to `/Applications`. An older VibeDiff there is replaced; if it is running, `make install` stops and asks you to quit it first. The first build also downloads the terminal library.
+This builds the app and copies it to `/Applications`. An older version there is replaced, also one with the old name; if it is running, `make install` stops and asks you to quit it first. The first build also downloads the terminal library.
 
 Other commands: `make run` builds and opens the app without installing it, `make dmg` makes a disk image in `build/`, `make test` runs the tests.
 
@@ -153,13 +155,13 @@ Other commands: `make run` builds and opens the app without installing it, `make
 
 ## How to use it
 
-1. Open a git repository: choose one of the recent projects or Open Folder… when the app starts, press ⌘O, drop the folder on that window or on the app's icon, or run `open -a VibeDiff path/to/project`. Each project gets its own window, and each window its own chats.
+1. Open a git repository: choose one of the recent projects or Open Folder… when the app starts, press ⌘O, drop the folder on that window or on the app's icon, or run `open -a Levia path/to/project`. Each project gets its own window, and each window its own chats.
 2. Write to Claude in the chat on the right, as in a terminal. The changed files show up at the left while it works.
 3. Press ⌥↓ to go from change to change. After the last change of a file it goes on to the next file.
 
 The chat starts `claude` with your login shell's environment, as your terminal would, in the repository's top folder, and with the config folder of the project's Claude account. Logging in, `/config` and everything else work as in a terminal. To use a `claude` that is not on your shell's PATH, run `defaults write com.cuongnguyen.VibeDiff ClaudePath /path/to/claude`.
 
-The first time a project is inside your Desktop, Documents or Downloads folder, macOS asks whether VibeDiff may read it.
+The first time a project is inside your Desktop, Documents or Downloads folder, macOS asks whether Levia may read it.
 
 The two controls in the middle of the top choose how a change is shown and what it is compared with.
 
@@ -236,7 +238,7 @@ Version 1.0.0 on an 8-core Apple silicon Mac with a Retina display and macOS 27.
 | Memory with a repository of 100,000 files, version 1.1.0, Files shown, in a test program | 128 MB |
 | Opening a folder in that repository | 2 to 3 ms |
 
-These figures are for VibeDiff alone. `claude` is a separate program and needs its own memory. The drawing times were taken in a test program, the rest in the app itself. When its window is hidden, macOS slows the app down and changes can take about 2 seconds to arrive. All figures and how they were measured are in the [design document](docs/superpowers/specs/2026-12-17-vibediff-design.md#measured-results).
+These figures are for Levia alone. `claude` is a separate program and needs its own memory. The drawing times were taken in a test program, the rest in the app itself. When its window is hidden, macOS slows the app down and changes can take about 2 seconds to arrive. All figures and how they were measured are in the [design document](docs/superpowers/specs/2026-12-17-vibediff-design.md#measured-results).
 
 ## Limits
 
@@ -251,11 +253,11 @@ These figures are for VibeDiff alone. `claude` is a separate program and needs i
 
   Everything else is plain text. Usages, folding and going to a definition need the first group.
 - ⌘-click does not go into installed packages; it says which one a name comes from. The type of a value is not known, so a method of one is looked for by name in all classes and objects, with a list when there are several. Removed lines and files from the git log have no links.
-- Pull requests are those of the service where `origin` is, or else the first remote that VibeDiff knows; without any, those on GitHub. Only those of the repositories in the project's remotes are listed, so for a fork the original has to be a remote too; a project without remotes lists all of yours on GitHub. GitHub Enterprise and Bitbucket Data Center are not recognized. A GitLab server is recognized by "gitlab" in its name or by a login in `glab`. Merged shows the latest of them, about 50 for each group. A GitLab too old to search by title gets its search done among the latest 100, and a number is always looked for only among those there.
-- The services tell only servers when something changes, so VibeDiff asks: every 5 seconds for the one on screen, every 10 for the list, once a minute for the number on the tab while neither is shown or another app is in front. Bitbucket allows about 1,000 requests per hour, so there it is every 30 seconds, 60 and 5 minutes. GitHub's search, which makes the list, can itself be some seconds late. Comments on code go on lines that changed or are at most 3 lines from a change, which is what GitHub takes, and each is sent at once, not collected into a review. Nothing is put into a merge queue or merged past the rules of the repository. The list holds at most 50 waiting ones, the page the latest 50 comments and 50 reviews, and people show with their initial instead of a picture.
-- Issues are those of one Linear workspace, the one the API key belongs to, the 100 that changed last, with 100 comments each. VibeDiff asks every minute for the list and every 30 seconds for the open issue, only while they can be seen and the app is in front. It cannot create issues or assign them. Pictures from other places than Linear, and videos, are links. A search shows the 50 that fit best, only from the projects of Linear that you chose for this project, if you chose any.
+- Pull requests are those of the service where `origin` is, or else the first remote that Levia knows; without any, those on GitHub. Only those of the repositories in the project's remotes are listed, so for a fork the original has to be a remote too; a project without remotes lists all of yours on GitHub. GitHub Enterprise and Bitbucket Data Center are not recognized. A GitLab server is recognized by "gitlab" in its name or by a login in `glab`. Merged shows the latest of them, about 50 for each group. A GitLab too old to search by title gets its search done among the latest 100, and a number is always looked for only among those there.
+- The services tell only servers when something changes, so Levia asks: every 5 seconds for the one on screen, every 10 for the list, once a minute for the number on the tab while neither is shown or another app is in front. Bitbucket allows about 1,000 requests per hour, so there it is every 30 seconds, 60 and 5 minutes. GitHub's search, which makes the list, can itself be some seconds late. Comments on code go on lines that changed or are at most 3 lines from a change, which is what GitHub takes, and each is sent at once, not collected into a review. Nothing is put into a merge queue or merged past the rules of the repository. The list holds at most 50 waiting ones, the page the latest 50 comments and 50 reviews, and people show with their initial instead of a picture.
+- Issues are those of one Linear workspace, the one the API key belongs to, the 100 that changed last, with 100 comments each. Levia asks every minute for the list and every 30 seconds for the open issue, only while they can be seen and the app is in front. It cannot create issues or assign them. Pictures from other places than Linear, and videos, are links. A search shows the 50 that fit best, only from the projects of Linear that you chose for this project, if you chose any.
 - A project search shows the first 500 results. Scripts shows the first 500 packages with 500 scripts of each and the first 500 shell scripts, and only files that git knows or that are new. Project search, blame and the list of changes do not look into submodules: open one in its own window for that.
-- VibeDiff asks to install packages 2 seconds after a switch, not after a pull, and not for a switch made while the project was closed.
+- Levia asks to install packages 2 seconds after a switch, not after a pull, and not for a switch made while the project was closed.
 - Scripts run as they are, without arguments. Other task runners, such as `make`, belong in the terminal.
 - Chats and terminals end with their window; when it opens again only its tabs of files come back. Claude Code keeps the conversations, so Continue Last Conversation or `/resume` brings them back. A tab does not show whether Claude is working or waiting for you.
 - A running chat stays with the Claude account it began with. Accounts share no settings, skills or plugins. Two Claude Console logins without an API key cannot be kept apart, because Claude Code stores these outside its config folder. Terminals follow the project's account unless your shell sets `CLAUDE_CONFIG_DIR` itself; scripts do not.
@@ -263,13 +265,13 @@ These figures are for VibeDiff alone. `claude` is a separate program and needs i
 
 ## Privacy
 
-VibeDiff has no account, no statistics, no update check, and no code that connects to the network. It reads your project through local `git` commands that do not change the repository; only the git actions you choose do, such as committing, switching the branch or pushing, and a fetch when you come into the project, which leaves your branches and files alone, with the repository's own hooks and filters, as in a terminal. It remembers the window layout, the list of recent folders, the names and folders of your Claude accounts, and for each project its account, the open folders and the scripts you ran, in `~/Library/Application Support/VibeDiff` on your Mac. Logins are not among them: Claude Code keeps those in the keychain. What Claude Code writes, such as `.claude/settings.local.json`, it writes as it does in a terminal.
+Levia has no account, no statistics, no update check, and no code that connects to the network. It reads your project through local `git` commands that do not change the repository; only the git actions you choose do, such as committing, switching the branch or pushing, and a fetch when you come into the project, which leaves your branches and files alone, with the repository's own hooks and filters, as in a terminal. It remembers the window layout, the list of recent folders, the names and folders of your Claude accounts, and for each project its account, the open folders and the scripts you ran, in `~/Library/Application Support/VibeDiff` on your Mac. Logins are not among them: Claude Code keeps those in the keychain. What Claude Code writes, such as `.claude/settings.local.json`, it writes as it does in a terminal.
 
-Some things in its window use the network, none of them by VibeDiff itself:
+Some things in its window use the network, none of them by Levia itself:
 
 - **The chat.** It runs `claude`, which sends your prompts and parts of your code to its provider, as it does in a terminal. Claude Code also runs the project's own hooks from `.claude/settings.json`, even in a folder you never trusted, exactly as it does in a terminal.
-- **Pull requests**, from the first time you open their list. VibeDiff runs `gh` or `glab`, which use their own login; VibeDiff never sees it. For Bitbucket it runs macOS's `curl` with the token you gave it, which it reads from your keychain; like the login of the other two, programs that you run can read it there. It asks the service of the project for your pull requests, on GitHub and GitLab also those of other projects, and for the files you open. It sends something only when you click Comment, Reply, Approve, Request Changes or Merge (or press ⌘↩ in the box for a line), or ask someone for a review; Approve, Request Changes and Merge ask once more. Those that were merged are asked for only when you open their tab or search there, with the words you type.
-- **Issues**, once you connected Linear, and only in projects where they are turned on. VibeDiff runs macOS's `curl` with your API key, which it reads from your keychain, as for Bitbucket. It asks for your issues while you look at them, with the pictures in them that Linear keeps, and once for the issue that the name of the current branch, or of a pull request's branch, has the number of. It changes something only when you choose another state or send a comment. Disconnect Linear, in the menu above the list, takes the key out of the keychain. A search sends the words you type to Linear, once you stop typing.
+- **Pull requests**, from the first time you open their list. Levia runs `gh` or `glab`, which use their own login; Levia never sees it. For Bitbucket it runs macOS's `curl` with the token you gave it, which it reads from your keychain; like the login of the other two, programs that you run can read it there. It asks the service of the project for your pull requests, on GitHub and GitLab also those of other projects, and for the files you open. It sends something only when you click Comment, Reply, Approve, Request Changes or Merge (or press ⌘↩ in the box for a line), or ask someone for a review; Approve, Request Changes and Merge ask once more. Those that were merged are asked for only when you open their tab or search there, with the words you type.
+- **Issues**, once you connected Linear, and only in projects where they are turned on. Levia runs macOS's `curl` with your API key, which it reads from your keychain, as for Bitbucket. It asks for your issues while you look at them, with the pictures in them that Linear keeps, and once for the issue that the name of the current branch, or of a pull request's branch, has the number of. It changes something only when you choose another state or send a comment. Disconnect Linear, in the menu above the list, takes the key out of the keychain. A search sends the words you type to Linear, once you stop typing.
 - **What runs in the terminal**, `claude` included, and the scripts you run.
 - **Installing packages**, when you click Install after switching to a branch with other ones. As when you type it, the package manager downloads them and runs their install scripts and those of the project.
 - **Git, in four cases.** When you come into a project or back to its window, at most every five minutes for the same branch, it runs `git fetch` for the remote of the current branch. If that needs a login that git has not stored, it fails without asking. Fetch, Pull and Push, updating submodules, and deleting a branch or pushing a tag there talk to the repository's remotes, with the login that git has stored. Switching, merging and rebasing run the repository's own hooks and filters, and Git LFS downloads files then. In a partial clone (`git clone --filter=...`), git downloads a file version that is missing on your Mac when something asks for it. Showing a change can ask for it, and so can a search in the project or switching the branch.
@@ -291,8 +293,8 @@ The license texts are in [LICENSES](LICENSES) and inside the app, under `Content
 
 ## Support the work
 
-VibeDiff is free and open source. If it saves you time, you can [buy me a coffee](https://ko-fi.com/cuongnm63).
+Levia is free and open source. If it saves you time, you can [buy me a coffee](https://ko-fi.com/cuongnm63).
 
 ## License
 
-VibeDiff is under the [MIT license](LICENSE). The cup on the website's coffee button is Ko-fi's, from its creator kit, and stays theirs.
+Levia is under the [MIT license](LICENSE). The cup on the website's coffee button is Ko-fi's, from its creator kit, and stays theirs.

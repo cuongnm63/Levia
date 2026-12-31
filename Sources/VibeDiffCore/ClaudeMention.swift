@@ -1,6 +1,6 @@
 import Foundation
 
-/// What VibeDiff puts in Claude Code's input for a file or for selected code: a mention of the file on disk, or the code itself.
+/// What Levia puts in Claude Code's input for a file or for selected code: a mention of the file on disk, or the code itself.
 public enum ClaudeMention {
     /// Characters of a selection that are pasted; Claude can read the rest.
     static let textLimit = 20_000

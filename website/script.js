@@ -1,5 +1,5 @@
 (() => {
-  window.vibediff = true;
+  window.levia = true;
   const root = document.documentElement;
   const $ = (q, el = document) => el.querySelector(q);
   const $$ = (q, el = document) => [...el.querySelectorAll(q)];
@@ -179,7 +179,7 @@
     const my = ++token, hit = topics.find(([, words]) => words.test(low));
     line("you").textContent = said;
     const answer = line("m");
-    if (!hit) return fill(answer, "This chat only knows VibeDiff. Try: how light? accounts? pull requests? from my phone? notifications? install", 24, my);
+    if (!hit) return fill(answer, "This chat only knows Levia. Try: how light? accounts? pull requests? from my phone? notifications? install", 24, my);
     const i = ids.indexOf(hit[0]);
     told.add(i);
     forget(ids[i]);
@@ -532,7 +532,7 @@
   function look(device, open) {
     alerts.classList.toggle(device.open, open);
     device.notice.setAttribute("aria-pressed", open);
-    if (device === mac) $("#front").textContent = open ? "VibeDiff" : "Notes";
+    if (device === mac) $("#front").textContent = open ? "Levia" : "Notes";
   }
 
   function ring(kind) {

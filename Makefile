@@ -4,18 +4,20 @@ TEST_FLAGS := $(if $(TESTING_PLUGINS),-Xswiftc -plugin-path -Xswiftc $(TESTING_P
 endif
 
 FILTER ?=
-# In a hidden folder: Spotlight would show a second VibeDiff next to the installed one.
-APP := .build/app/VibeDiff.app
+# In a hidden folder: Spotlight would show a second Levia next to the installed one.
+APP := .build/app/Levia.app
 STAGING := .build/app/staging
 # With an identity of its own every build is the same app to macOS, so permissions stay; see `make identity`. Without one it is signed ad hoc.
+# It and the bundle identifier keep the name the app had until 1.8.4: with others macOS would ask for every permission again.
 SIGNER := VibeDiff Local Signing
 SIGN_WITH = $(shell security find-certificate -c "$(SIGNER)" >/dev/null 2>&1 && echo "$(SIGNER)" || echo "-")
 INSTALL_DIR ?= /Applications
-INSTALLED := $(INSTALL_DIR)/VibeDiff.app
-NEW_COPY := $(INSTALL_DIR)/.VibeDiff-new.app
-OLD_COPY := $(INSTALL_DIR)/.VibeDiff-old.app
+INSTALLED := $(INSTALL_DIR)/Levia.app
+OLD_NAME := $(INSTALL_DIR)/VibeDiff.app
+NEW_COPY := $(INSTALL_DIR)/.Levia-new.app
+OLD_COPY := $(INSTALL_DIR)/.Levia-old.app
 VERSION := $(shell plutil -extract CFBundleShortVersionString raw Info.plist)
-DMG := build/VibeDiff-$(VERSION).dmg
+DMG := build/Levia-$(VERSION).dmg
 
 .PHONY: build test app run install dmg icon identity clean
 
@@ -38,13 +40,13 @@ app:
 	swift build -c release --product VibeDiff
 	rm -rf $(STAGING) $(APP)
 	mkdir -p $(STAGING)/Contents/MacOS $(STAGING)/Contents/Resources
-	cp .build/release/VibeDiff $(STAGING)/Contents/MacOS/VibeDiff
+	cp .build/release/VibeDiff $(STAGING)/Contents/MacOS/Levia
 	cp Info.plist $(STAGING)/Contents/Info.plist
 	cp Resources/AppIcon.icns $(STAGING)/Contents/Resources/AppIcon.icns
 	cp LICENSE $(STAGING)/Contents/Resources/LICENSE.txt
 	cp -R LICENSES $(STAGING)/Contents/Resources/LICENSES
 	# The debugging symbols name folders of the Mac it was built on.
-	strip -S $(STAGING)/Contents/MacOS/VibeDiff
+	strip -S $(STAGING)/Contents/MacOS/Levia
 	xattr -cr $(STAGING)
 	codesign --force --sign "$(SIGN_WITH)" $(STAGING)
 	mv $(STAGING) $(APP)
@@ -54,8 +56,8 @@ run: app
 
 # The copy is checked next to its final place first, and the old app is deleted last, so a failed step never costs the installed app.
 install: app
-	@if pgrep -qf "^$(INSTALLED)/Contents/MacOS/"; then \
-		echo "$(INSTALLED) is running. Quit it, then run make install again." >&2; exit 1; fi
+	@for app in "$(INSTALLED)" "$(OLD_NAME)"; do \
+		if pgrep -qf "^$$app/Contents/MacOS/"; then echo "$$app is running. Quit it, then run make install again." >&2; exit 1; fi; done
 	rm -rf "$(NEW_COPY)"
 	ditto --norsrc $(APP) "$(NEW_COPY)"
 	codesign --verify --strict "$(NEW_COPY)"
@@ -64,17 +66,17 @@ install: app
 	if ! mv "$(NEW_COPY)" "$(INSTALLED)"; then \
 		if [ -e "$(OLD_COPY)" ]; then mv "$(OLD_COPY)" "$(INSTALLED)"; echo "The new app could not be moved in. The old one is back." >&2; fi; \
 		exit 1; fi; \
-	rm -rf "$(OLD_COPY)"
+	rm -rf "$(OLD_COPY)" "$(OLD_NAME)"
 	@echo "Installed $(INSTALLED) $(VERSION)"
 
 # Put together in a temporary folder, for the reason given at `app`; macOS clears that folder by itself.
 dmg: app
 	mkdir -p build
 	set -e; folder=$$(mktemp -d); \
-	ditto --norsrc $(APP) "$$folder/VibeDiff.app"; \
+	ditto --norsrc $(APP) "$$folder/Levia.app"; \
 	ln -s /Applications "$$folder/Applications"; \
-	codesign --verify --strict "$$folder/VibeDiff.app"; \
-	hdiutil create -quiet -ov -volname VibeDiff -srcfolder "$$folder" -fs APFS -format UDZO $(DMG)
+	codesign --verify --strict "$$folder/Levia.app"; \
+	hdiutil create -quiet -ov -volname Levia -srcfolder "$$folder" -fs APFS -format UDZO $(DMG)
 	@echo "Created $(DMG)"
 
 # Needed only after a change to make-icon.swift; the result is in git.

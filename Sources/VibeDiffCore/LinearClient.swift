@@ -1,6 +1,6 @@
 import Foundation
 
-/// Asks Linear with macOS's own `curl` and an API key that the user made for VibeDiff.
+/// Asks Linear with macOS's own `curl` and an API key that the user made for Levia.
 public struct LinearClient: Sendable {
     private static let address = "https://api.linear.app/graphql"
     private let key: String
@@ -95,7 +95,7 @@ public struct LinearClient: Sendable {
         // An answer can have errors with status 200 as well.
         if let problem = Self.problem(code, output) { throw problem }
         do { return try BitbucketAnswer.decoder.decode(Answer<T>.self, from: output).data } catch {
-            throw LinearProblem.failed("Linear gave an answer that VibeDiff cannot read. (\(error))")
+            throw LinearProblem.failed("Linear gave an answer that Levia cannot read. (\(error))")
         }
     }
 

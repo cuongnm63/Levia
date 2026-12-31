@@ -311,7 +311,7 @@ const fromBase64 = text => Uint8Array.from(atob(text.replace(/-/g, "+").replace(
 
 async function turnOnPush() {
   // First of all: Safari only asks right after a tap.
-  if (await Notification.requestPermission() !== "granted") return note("Notifications are not allowed. Allow them for VibeDiff in the settings of this phone.", "error")
+  if (await Notification.requestPermission() !== "granted") return note("Notifications are not allowed. Allow them for Levia in the settings of this phone.", "error")
   const key = await ask("pushKey"), worker = await navigator.serviceWorker.ready
   // It may belong to an earlier key of the Mac.
   await (await worker.pushManager.getSubscription())?.unsubscribe()
@@ -352,7 +352,7 @@ $("projects-more").onclick = async () => {
     const isOn = Notification.permission === "granted" && await ask("push").catch(() => false)
     push = [isOn ? ["Turn off notifications", () => attempt(turnOffPush())] : ["Turn on notifications", () => attempt(turnOnPush()), "When Claude asks or is done, also while this is closed"]]
   }
-  choose([...push, ...(installer ? [["Install VibeDiff", install]] : []), ["Unpair this phone", unpair, "Its key is thrown away"]])
+  choose([...push, ...(installer ? [["Install Levia", install]] : []), ["Unpair this phone", unpair, "Its key is thrown away"]])
 }
 let installer = null
 addEventListener("beforeinstallprompt", event => {

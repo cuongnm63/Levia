@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>VibeDiff: review what Claude Code and Codex wrote, in a light Mac app</title>
-<meta name="description" content="See every change your AI agents make. VibeDiff is a small native macOS app for reading what Claude Code or Codex changed, and for reviewing pull requests.">
+<title>Levia: review what Claude Code and Codex wrote, in a light Mac app</title>
+<meta name="description" content="See every change your AI agents make. Levia is a small native macOS app for reading what Claude Code or Codex changed, and for reviewing pull requests.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f1012">
-<link rel="canonical" href="https://codebyc.com/vibediff/">
-<meta property="og:title" content="VibeDiff: review what Claude Code and Codex wrote, in a light Mac app">
+<link rel="canonical" href="https://codebyc.com/levia/">
+<meta property="og:title" content="Levia: review what Claude Code and Codex wrote, in a light Mac app">
 <meta property="og:description" content="See every change your AI agents make.">
-<meta property="og:url" content="https://codebyc.com/vibediff/">
-<meta property="og:image" content="https://codebyc.com/vibediff/media/share.png">
+<meta property="og:url" content="https://codebyc.com/levia/">
+<meta property="og:image" content="https://codebyc.com/levia/media/share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="VibeDiff: “See every change your AI agents make.” Beside it a chat asks “Download VibeDiff for macOS?”, with Yes as the first of three answers.">
+<meta property="og:image:alt" content="Levia: “See every change your AI agents make.” Beside it a chat asks “Download Levia for macOS?”, with Yes as the first of three answers.">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="media/icon.png">
@@ -28,7 +28,7 @@
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
   root.classList.add("anim");
   if (!location.hash) root.classList.add("intro");
-  setTimeout(function () { if (!window.vibediff) root.classList.remove("anim", "intro"); }, 4000);
+  setTimeout(function () { if (!window.levia) root.classList.remove("anim", "intro"); }, 4000);
 })(document.documentElement);
 </script>
 <script src="script.js" defer></script>
@@ -52,13 +52,13 @@
 <div class="app">
 <header class="bar">
   <div class="id">
-    <a class="brand" href="#read"><img src="media/icon.png" width="26" height="26" alt=""><b>VibeDiff</b></a>
+    <a class="brand" href="#read"><img src="media/icon.png" width="26" height="26" alt=""><b>Levia</b></a>
     <details class="ver">
       <summary aria-label="Version 1.8.4"><svg class="i" aria-hidden="true"><use href="#i-branch"/></svg>v1.8.4<svg class="i sm" aria-hidden="true"><use href="#i-down"/></svg></summary>
       <div class="menu">
-        <a href="https://github.com/cuongnm63/VibeDiff/releases/tag/v1.8.4">What is new in 1.8.4</a>
-        <a href="https://github.com/cuongnm63/VibeDiff/releases">All releases</a>
-        <a href="https://github.com/cuongnm63/VibeDiff">The source on GitHub</a>
+        <a href="https://github.com/cuongnm63/Levia/releases/tag/v1.8.4">What is new in 1.8.4</a>
+        <a href="https://github.com/cuongnm63/Levia/releases">All releases</a>
+        <a href="https://github.com/cuongnm63/Levia">The source on GitHub</a>
       </div>
     </details>
   </div>
@@ -67,11 +67,11 @@
     <a href="#read" class="on" data-for="read light accounts notify install"><svg class="i" aria-hidden="true"><use href="#i-diff"/></svg>Changes<b class="badge" id="badge">7</b></a>
     <a href="#pull-requests" data-for="pull-requests"><svg class="i" aria-hidden="true"><use href="#i-pr"/></svg>Pull requests</a>
     <a href="#phone" data-for="phone"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg>Phone</a>
-    <a href="https://github.com/cuongnm63/VibeDiff/releases"><svg class="i" aria-hidden="true"><use href="#i-log"/></svg>Releases</a>
+    <a href="https://github.com/cuongnm63/Levia/releases"><svg class="i" aria-hidden="true"><use href="#i-log"/></svg>Releases</a>
   </nav>
   <div class="side">
-    <a class="gh" href="https://github.com/cuongnm63/VibeDiff">GitHub</a>
-    <a class="btn p" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl>Download</a>
+    <a class="gh" href="https://github.com/cuongnm63/Levia">GitHub</a>
+    <a class="btn p" href="https://github.com/cuongnm63/Levia/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl>Download</a>
   </div>
 </header>
 
@@ -88,7 +88,7 @@
   </ol>
   <div class="commit" data-in>
     <p>Free and open source.</p>
-    <div class="row"><a class="btn p" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl>Download for macOS</a><a class="btn" href="https://github.com/cuongnm63/VibeDiff">GitHub</a></div>
+    <div class="row"><a class="btn p" href="https://github.com/cuongnm63/Levia/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl>Download for macOS</a><a class="btn" href="https://github.com/cuongnm63/Levia">GitHub</a></div>
   </div>
 </nav>
 
@@ -175,7 +175,7 @@
       <div class="mon" id="mon" data-of="memory">
         <p class="mhead" aria-hidden="true"><i></i><i></i><i></i><b>Activity Monitor</b></p>
         <div class="mrow">
-          <p><span>Process name</span><b><span class="mico"><img src="media/icon.png" alt=""></span>VibeDiff</b></p>
+          <p><span>Process name</span><b><span class="mico"><img src="media/icon.png" alt=""></span>Levia</b></p>
           <button type="button" data-of="cpu" aria-pressed="false"><span>CPU</span><b>0.0%</b></button>
           <button type="button" class="on" data-of="memory" aria-pressed="true"><span>Memory</span><b>60 MB</b></button>
           <button type="button" data-of="disk" aria-pressed="false"><span>Disk</span><b>24 MB</b></button>
@@ -202,11 +202,11 @@
           </div>
         </div>
       </div>
-      <p class="note">VibeDiff alone: Claude Code needs memory of its own. The curves are drawn from the measured figures. <a href="https://github.com/cuongnm63/VibeDiff#measured-figures">How it was measured</a></p>
+      <p class="note">Levia alone: Claude Code needs memory of its own. The curves are drawn from the measured figures. <a href="https://github.com/cuongnm63/Levia#measured-figures">How it was measured</a></p>
     </div>
   </article>
 
-  <article class="file" id="accounts" data-ask="accounts?" data-answer="You can add several Claude Code and Codex logins. VibeDiff remembers which one a project uses, and shows how much of the plan is gone.">
+  <article class="file" id="accounts" data-ask="accounts?" data-answer="You can add several Claude Code and Codex logins. Levia remembers which one a project uses, and shows how much of the plan is gone.">
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>accounts.md</b></span><span class="cnt"><i class="pl">+2</i></span></header>
     <div class="page">
       <h2 class="big">Different accounts for different projects.</h2>
@@ -332,7 +332,7 @@
         </div></div>
         <div class="picks js-only"><button type="button" class="on" data-kind="asks" aria-pressed="true">Claude asks</button><button type="button" data-kind="done" aria-pressed="false">Claude is done</button></div>
       </div>
-      <p class="note">If Claude finishes in under 30 seconds, you don’t get one. You can turn them off in the VibeDiff menu.</p>
+      <p class="note">If Claude finishes in under 30 seconds, you don’t get one. You can turn them off in the Levia menu.</p>
     </div>
   </article>
 
@@ -340,17 +340,17 @@
     <header class="fh"><i class="md">MD</i><span class="path">tour/<b>install.md</b></span><span class="cnt"><i class="pl">+1</i></span></header>
     <div class="page">
       <h2 class="big">Your turn.</h2>
-      <p class="get"><a class="btn p large" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download for macOS</a><a class="btn large coffee" href="https://ko-fi.com/cuongnm63"><img class="cup" src="media/kofi-cup.webp" width="30" height="30" alt="">Buy me a coffee</a></p>
+      <p class="get"><a class="btn p large" href="https://github.com/cuongnm63/Levia/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download for macOS</a><a class="btn large coffee" href="https://ko-fi.com/cuongnm63"><img class="cup" src="media/kofi-cup.webp" width="30" height="30" alt="">Buy me a coffee</a></p>
       <p class="note">Version 1.8.4, 9 MB, free and open source.<br>macOS 14.4 or later, Apple silicon.</p>
       <h3>Open it once</h3>
       <p>The app is not notarized, so macOS blocks it the first time. Go to System Settings, Privacy &amp; Security, and choose Open Anyway.</p>
       <h3>Or build it yourself</h3>
-      <div class="cmd"><pre><code id="build">git clone https://github.com/cuongnm63/VibeDiff.git
-cd VibeDiff
+      <div class="cmd"><pre><code id="build">git clone https://github.com/cuongnm63/Levia.git
+cd Levia
 make install</code></pre><button type="button" class="btn copy js-only" id="copy">Copy</button></div>
     </div>
     <footer class="about">
-      <p>VibeDiff is an independent project. It is not made, checked or supported by Anthropic or OpenAI.</p>
+      <p>Levia is an independent project. It is not made, checked or supported by Anthropic or OpenAI.</p>
       <p>The screenshots use a made-up repository.</p>
     </footer>
   </article>
@@ -361,7 +361,7 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
   </div>
 </main>
 
-<aside class="chat" id="chat" aria-label="A tour of VibeDiff, as a chat">
+<aside class="chat" id="chat" aria-label="A tour of Levia, as a chat">
   <header class="hd">
     <span class="tab">Tour</span>
     <button type="button" class="ib js-only" id="new" title="Play the tour again" aria-label="Play the tour again"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
@@ -380,14 +380,14 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
     <p class="tool more" data-in><i class="dot">⏺</i> Write(install.md) <span class="cnt"><i class="pl">+1</i></span></p>
   </div>
   <div class="ask" id="ask" data-in role="group" aria-labelledby="askq">
-    <p class="q" id="askq">Download VibeDiff for macOS?</p>
-    <a class="opt" href="https://github.com/cuongnm63/VibeDiff/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl><b>1</b>Yes</a>
-    <a class="opt" href="https://github.com/cuongnm63/VibeDiff"><b>2</b>Yes, and show me the source</a>
+    <p class="q" id="askq">Download Levia for macOS?</p>
+    <a class="opt" href="https://github.com/cuongnm63/Levia/releases/download/v1.8.4/VibeDiff-1.8.4.dmg" data-dl><b>1</b>Yes</a>
+    <a class="opt" href="https://github.com/cuongnm63/Levia"><b>2</b>Yes, and show me the source</a>
     <a class="opt" href="#light" id="later"><b>3</b>No, let me read more first</a>
     <p class="hint js-only">Esc to keep reading</p>
   </div>
   <form class="say" id="say" hidden>
-    <label><span aria-hidden="true">&gt;</span><span class="ghost caret" id="ghost" aria-hidden="true"></span><input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Ask about VibeDiff" aria-label="Ask about VibeDiff"></label>
+    <label><span aria-hidden="true">&gt;</span><span class="ghost caret" id="ghost" aria-hidden="true"></span><input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Ask about Levia" aria-label="Ask about Levia"></label>
   </form>
   <div class="chips" id="chips" hidden>
     <a href="#light">how light?</a><a href="#accounts">accounts?</a><a href="#pull-requests">pull requests?</a><a href="#phone">from my phone?</a><a href="#notify">notifications?</a><a href="#install">install</a>
@@ -395,15 +395,15 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
 </aside>
 
 <footer class="status">
-  <nav aria-label="More about VibeDiff">
-    <a href="https://github.com/cuongnm63/VibeDiff#what-it-does">What it does</a>
-    <a href="https://github.com/cuongnm63/VibeDiff#shortcuts">Shortcuts</a>
-    <a href="https://github.com/cuongnm63/VibeDiff#measured-figures">Measured figures</a>
-    <a href="https://github.com/cuongnm63/VibeDiff#limits">Limits</a>
-    <a href="https://github.com/cuongnm63/VibeDiff#privacy">Privacy</a>
-    <a href="https://github.com/cuongnm63/VibeDiff#libraries">Libraries</a>
-    <a href="https://github.com/cuongnm63/VibeDiff/issues">Issues</a>
-    <a href="https://github.com/cuongnm63/VibeDiff/blob/main/LICENSE">MIT license</a>
+  <nav aria-label="More about Levia">
+    <a href="https://github.com/cuongnm63/Levia#what-it-does">What it does</a>
+    <a href="https://github.com/cuongnm63/Levia#shortcuts">Shortcuts</a>
+    <a href="https://github.com/cuongnm63/Levia#measured-figures">Measured figures</a>
+    <a href="https://github.com/cuongnm63/Levia#limits">Limits</a>
+    <a href="https://github.com/cuongnm63/Levia#privacy">Privacy</a>
+    <a href="https://github.com/cuongnm63/Levia#libraries">Libraries</a>
+    <a href="https://github.com/cuongnm63/Levia/issues">Issues</a>
+    <a href="https://github.com/cuongnm63/Levia/blob/main/LICENSE">MIT license</a>
   </nav>
   <a class="coffee" href="https://ko-fi.com/cuongnm63"><img class="cup" src="media/kofi-cup.webp" width="18" height="18" alt="">Buy me a coffee</a>
   <span class="readn js-only" id="readn">0 of 7 read</span>
@@ -413,17 +413,17 @@ make install</code></pre><button type="button" class="btn copy js-only" id="copy
 
 <dialog class="sheet" id="warn" aria-labelledby="warn-title">
   <div class="in">
-    <h2 id="warn-title"><i class="sign" aria-hidden="true">!</i>macOS blocks VibeDiff the first time</h2>
+    <h2 id="warn-title"><i class="sign" aria-hidden="true">!</i>macOS blocks Levia the first time</h2>
     <p>It has no Apple developer certificate and is not notarized. If you trust it, open it like this:</p>
     <ol>
-      <li>Open VibeDiff once and close the warning.</li>
+      <li>Open Levia once and close the warning.</li>
       <li>Go to System Settings, Privacy &amp; Security.</li>
       <li>Choose Open Anyway.</li>
     </ol>
     <p class="more">If you <a href="#install" id="warn-build">build it yourself</a>, macOS won’t complain.</p>
     <div class="row">
       <button type="button" class="btn" id="warn-no">Cancel</button>
-      <a class="btn p" id="warn-go" href="https://github.com/cuongnm63/VibeDiff/releases/latest" autofocus><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download</a>
+      <a class="btn p" id="warn-go" href="https://github.com/cuongnm63/Levia/releases/latest" autofocus><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download</a>
     </div>
   </div>
 </dialog>

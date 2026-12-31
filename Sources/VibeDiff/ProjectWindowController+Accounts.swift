@@ -224,7 +224,7 @@ extension ProjectWindowController {
             let name = field.name, tool = ChatTool.allCases[tools.selectedSegment]
             let folder = (accounts.folder(for: name.isEmpty ? "name" : name, tool: tool) as NSString).abbreviatingWithTildeInPath
             let kept = tool == .claude ? "login, settings, plugins and conversations, which Claude Code keeps" : "login, settings and conversations, which Codex keeps"
-            alert?.informativeText = "It has its own \(kept) in \(folder). This project uses it from now on.\n\nYou log in with your browser; VibeDiff does not see the password."
+            alert?.informativeText = "It has its own \(kept) in \(folder). This project uses it from now on.\n\nYou log in with your browser; Levia does not see the password."
             add?.isEnabled = accounts.accepts(name)
         }
         let chooser = MenuAction("") { show() }

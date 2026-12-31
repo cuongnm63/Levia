@@ -169,7 +169,7 @@ public struct GitHubClient: ReviewClient {
             guard let data = answer.data else { throw ReviewProblem.failed(message ?? "GitHub gave no answer.") }
             return (data, message)
         } catch let error as DecodingError {
-            throw ReviewProblem.failed("GitHub gave an answer that VibeDiff cannot read. (\(error))")
+            throw ReviewProblem.failed("GitHub gave an answer that Levia cannot read. (\(error))")
         }
     }
 

@@ -21,7 +21,7 @@ public enum Language: Sendable, CaseIterable {
 }
 
 extension Language {
-    /// The language named after a code fence's opening backticks; nil for one VibeDiff does not color.
+    /// The language named after a code fence's opening backticks; nil for one Levia does not color.
     public init?(markdownHint: String) {
         let word = markdownHint.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
         switch word.lowercased() {

@@ -123,7 +123,7 @@ extension ProjectWindowController {
         let commands = folders.map { folder in "\(PackageManager.used(in: folder, root: root).rawValue) install" + (folder.isEmpty ? "" : " in \(folder)") }
         let alert = Question()
         alert.messageText = "Install the packages of \u{201C}\(branch)\u{201D}?"
-        alert.informativeText = "A package.json or its lock file differs on this branch. VibeDiff will run:\n\n" + commands.joined(separator: "\n")
+        alert.informativeText = "A package.json or its lock file differs on this branch. Levia will run:\n\n" + commands.joined(separator: "\n")
         let install = alert.addButton(withTitle: "Install")
         alert.addButton(withTitle: "Not Now").keyEquivalent = "\u{1B}"
         // It comes by itself: a Return that was meant for a terminal must not answer it.

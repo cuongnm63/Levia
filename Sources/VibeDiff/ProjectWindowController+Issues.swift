@@ -78,7 +78,7 @@ extension ProjectWindowController {
         askForSecret("Connect Linear", """
         Make a personal API key in Linear, under Security & access, and paste it here. If you limit what it may do, it needs Read, \u{201C}Create and update issues\u{201D} and \u{201C}Create comments\u{201D}.
 
-        VibeDiff keeps it in your keychain and sends it only to Linear.
+        Levia keeps it in your keychain and sends it only to Linear.
         """, name: "API key", link: "Create a Key on linear.app\u{2026}", page: Self.keyPage, button: "Connect") { [linear] window, key in
             Task { [weak window] in
                 do {
@@ -90,7 +90,7 @@ extension ProjectWindowController {
     }
 
     private func askToDisconnect() {
-        ask("Disconnect Linear?", "VibeDiff takes the API key out of your keychain. The key itself stays valid until you delete it in Linear.", button: "Disconnect") { [linear] _ in
+        ask("Disconnect Linear?", "Levia takes the API key out of your keychain. The key itself stays valid until you delete it in Linear.", button: "Disconnect") { [linear] _ in
             Task { await linear.disconnect() }
         }
     }

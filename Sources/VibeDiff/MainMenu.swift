@@ -39,8 +39,8 @@ enum MainMenu {
     }
 
     private static func appMenu() -> NSMenu {
-        let menu = NSMenu(title: "VibeDiff")
-        menu.addItem(item("About VibeDiff", #selector(AppDelegate.showAbout(_:))))
+        let menu = NSMenu(title: "Levia")
+        menu.addItem(item("About Levia", #selector(AppDelegate.showAbout(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Keyboard Shortcuts\u{2026}", #selector(AppDelegate.showShortcuts(_:)), ","))
         menu.addItem(item("Project Settings\u{2026}", #selector(ProjectWindowController.showProjectSettings(_:))))
@@ -48,11 +48,11 @@ enum MainMenu {
         menu.addItem(item("Notify When Claude Asks or Is Done", #selector(AppDelegate.toggleNotices(_:))))
         menu.addItem(item("Full Disk Access\u{2026}", #selector(AppDelegate.askForDiskAccess(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Hide VibeDiff", #selector(NSApplication.hide(_:)), "h"))
+        menu.addItem(item("Hide Levia", #selector(NSApplication.hide(_:)), "h"))
         menu.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
         menu.addItem(item("Show All", #selector(NSApplication.unhideAllApplications(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Quit VibeDiff", #selector(NSApplication.terminate(_:)), "q"))
+        menu.addItem(item("Quit Levia", #selector(NSApplication.terminate(_:)), "q"))
         return menu
     }
 
@@ -218,7 +218,7 @@ enum MainMenu {
         menu.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
         menu.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Welcome to VibeDiff", #selector(AppDelegate.showWelcome(_:)), "!", [.command, .shift]))
+        menu.addItem(item("Welcome to Levia", #selector(AppDelegate.showWelcome(_:)), "!", [.command, .shift]))
         menu.addItem(.separator())
         menu.addItem(item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
         return menu

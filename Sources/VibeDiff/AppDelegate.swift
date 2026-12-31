@@ -140,8 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         guard let window = frontController?.window ?? welcome?.window, window.attachedSheet == nil else { return }
         notices.hasTold = true
         let alert = Question()
-        alert.messageText = "Notifications are off for VibeDiff"
-        alert.informativeText = "macOS does not let VibeDiff say when Claude asks or is done. Allow it in System Settings, under Notifications."
+        alert.messageText = "Notifications are off for Levia"
+        alert.informativeText = "macOS does not let Levia say when Claude asks or is done. Allow it in System Settings, under Notifications."
         alert.addButton(withTitle: "Open System Settings")
         alert.addButton(withTitle: "Cancel")
         // A sheet and not a modal alert, which would stop the page of a phone until somebody comes to the Mac.
@@ -218,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let isSystem = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
         guard busy > 0 || !quitsWithoutAsking && !isSystem else { return .terminateNow }
         let alert = Question()
-        alert.messageText = "Quit VibeDiff?"
+        alert.messageText = "Quit Levia?"
         alert.informativeText = busy > 0
             ? "Claude, a command or a script is still working in \(busy) \(busy == 1 ? "window" : "windows"). Quitting stops it."
             : controllers.isEmpty ? "" : "\(controllers.count == 1 ? "The open window comes" : "The \(controllers.count) open windows come") back the next time."

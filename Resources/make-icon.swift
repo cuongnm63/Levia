@@ -28,35 +28,43 @@ func plate(_ rect: CGRect) -> CGPath {
     return path
 }
 
-/// An editor with a line that goes and one that comes, which is a speech bubble too.
+/// The letter L, which is a window with its list at the left and its terminal below, and in the room it leaves a line that goes and one that comes.
 struct Drawing {
     /// The length of a side of the icon, and the room around the plate.
     var units: CGFloat, inset: CGFloat
-    var window: CGRect, radius: CGFloat
-    /// Where it leaves the window at the left, its tip, and where it comes back.
-    var tail: [CGPoint], tipRadius: CGFloat
-    var titleHeight: CGFloat, dots: [CGRect]
-    /// The first of the two rows.
-    var row: CGRect
+    var letter: CGRect, stroke: CGFloat
+    /// The radius of the two ends, and how far the bend reaches at its outer and its inner side.
+    var end: CGFloat, outerBend: CGFloat, innerBend: CGFloat
     var removed: CGRect, added: CGRect
 }
 
-let detailed = Drawing(units: 1024, inset: 100, window: CGRect(x: 186, y: 226, width: 652, height: 474), radius: 96,
-                       tail: [CGPoint(x: 318, y: 660), CGPoint(x: 318, y: 850), CGPoint(x: 516, y: 680)], tipRadius: 22,
-                       titleHeight: 116, dots: [0, 1, 2].map { CGRect(x: 244 + $0 * 66, y: 262, width: 44, height: 44) }, row: CGRect(x: 186, y: 372, width: 652, height: 126),
-                       removed: CGRect(x: 244, y: 410, width: 270, height: 50), added: CGRect(x: 244, y: 536, width: 430, height: 50))
+let detailed = Drawing(units: 1024, inset: 100, letter: CGRect(x: 212, y: 212, width: 600, height: 600), stroke: 124, end: 48, outerBend: 130, innerBend: 60,
+                       removed: CGRect(x: 411, y: 340, width: 193, height: 73), added: CGRect(x: 411, y: 483, width: 334, height: 73))
 
 /// Units are points at 32 pt; every line is on whole pixels there.
-let simple = Drawing(units: 32, inset: 3, window: CGRect(x: 6, y: 7, width: 20, height: 15), radius: 4,
-                     tail: [CGPoint(x: 10, y: 21), CGPoint(x: 10, y: 26.5), CGPoint(x: 16, y: 21)], tipRadius: 0.5,
-                     titleHeight: 4, dots: [0, 1, 2].map { CGRect(x: 9 + $0 * 3, y: 8, width: 2, height: 2) }, row: CGRect(x: 6, y: 11, width: 20, height: 4),
-                     removed: CGRect(x: 9, y: 12, width: 8, height: 2), added: CGRect(x: 9, y: 16, width: 13, height: 2))
+let simple = Drawing(units: 32, inset: 3, letter: CGRect(x: 7, y: 7, width: 18, height: 18), stroke: 4, end: 1.5, outerBend: 4, innerBend: 2,
+                     removed: CGRect(x: 13, y: 11, width: 6, height: 2), added: CGRect(x: 13, y: 15, width: 10, height: 2))
 
 /// Units are points at 16 pt, where macOS leaves a smaller margin.
-let tiny = Drawing(units: 16, inset: 1, window: CGRect(x: 3, y: 3, width: 10, height: 9), radius: 2,
-                   tail: [CGPoint(x: 5, y: 11), CGPoint(x: 5, y: 14), CGPoint(x: 8, y: 11)], tipRadius: 0.2,
-                   titleHeight: 2, dots: [], row: CGRect(x: 3, y: 5, width: 10, height: 3),
-                   removed: CGRect(x: 5, y: 6, width: 4, height: 1), added: CGRect(x: 5, y: 9, width: 6, height: 1))
+let tiny = Drawing(units: 16, inset: 1, letter: CGRect(x: 3, y: 3, width: 10, height: 10), stroke: 2, end: 0.5, outerBend: 2, innerBend: 1,
+                   removed: CGRect(x: 7, y: 5, width: 3, height: 1), added: CGRect(x: 7, y: 8, width: 5, height: 1))
+
+/// Its bend is gradual, as the corners of the plate are.
+func letter(_ drawing: Drawing) -> CGPath {
+    let box = drawing.letter, right = box.minX + drawing.stroke, top = box.maxY - drawing.stroke, tight: CGFloat = 0.36
+    let outer = drawing.outerBend, inner = drawing.innerBend, path = CGMutablePath()
+    path.move(to: CGPoint(x: box.minX, y: box.maxY - outer))
+    path.addArc(tangent1End: CGPoint(x: box.minX, y: box.minY), tangent2End: CGPoint(x: right, y: box.minY), radius: drawing.end)
+    path.addArc(tangent1End: CGPoint(x: right, y: box.minY), tangent2End: CGPoint(x: right, y: top), radius: drawing.end)
+    path.addLine(to: CGPoint(x: right, y: top - inner))
+    path.addCurve(to: CGPoint(x: right + inner, y: top), control1: CGPoint(x: right, y: top - inner * tight), control2: CGPoint(x: right + inner * tight, y: top))
+    path.addArc(tangent1End: CGPoint(x: box.maxX, y: top), tangent2End: CGPoint(x: box.maxX, y: box.maxY), radius: drawing.end)
+    path.addArc(tangent1End: CGPoint(x: box.maxX, y: box.maxY), tangent2End: CGPoint(x: box.minX, y: box.maxY), radius: drawing.end)
+    path.addLine(to: CGPoint(x: box.minX + outer, y: box.maxY))
+    path.addCurve(to: CGPoint(x: box.minX, y: box.maxY - outer), control1: CGPoint(x: box.minX + outer * tight, y: box.maxY), control2: CGPoint(x: box.minX, y: box.maxY - outer * tight))
+    path.closeSubpath()
+    return path
+}
 
 /// `isFull`: without margins and corners, for phones, which cut their icons themselves.
 func icon(points: Int, pixels: Int, isFull: Bool = false) -> CGImage {
@@ -67,33 +75,15 @@ func icon(points: Int, pixels: Int, isFull: Bool = false) -> CGImage {
     context.translateBy(x: 0, y: CGFloat(pixels))
     context.scaleBy(x: scale, y: -scale)
     let frame = isFull ? CGRect(x: 0, y: 0, width: drawing.units, height: drawing.units) : CGRect(x: drawing.inset, y: drawing.inset, width: side, height: side)
-    let shape = isFull ? CGPath(rect: frame, transform: nil) : plate(frame)
-    context.addPath(shape)
+    context.addPath(isFull ? CGPath(rect: frame, transform: nil) : plate(frame))
+    context.setFillColor(color(0x1A1B20))
+    context.fillPath()
+
+    context.addPath(letter(drawing))
     context.setFillColor(color(0xEE4F93))
     context.fillPath()
 
-    let tail = CGMutablePath()
-    tail.move(to: drawing.tail[0])
-    tail.addArc(tangent1End: drawing.tail[1], tangent2End: drawing.tail[2], radius: drawing.tipRadius)
-    tail.addLine(to: drawing.tail[2])
-    tail.closeSubpath()
-    let window = CGPath(roundedRect: drawing.window, cornerWidth: drawing.radius, cornerHeight: drawing.radius, transform: nil).union(tail)
-    context.addPath(window)
-    context.setFillColor(color(0xFFFFFF))
-    context.fillPath()
-
-    context.saveGState()
-    context.addPath(window)
-    context.clip()
-    for (area, fill) in [(CGRect(origin: drawing.window.origin, size: CGSize(width: drawing.window.width, height: drawing.titleHeight)), 0xECEEF3),
-                         (drawing.row, 0xFFDADF), (drawing.row.offsetBy(dx: 0, dy: drawing.row.height), 0xCDF5DC)] as [(CGRect, UInt32)] {
-        context.setFillColor(color(fill))
-        context.fill(area)
-    }
-    context.restoreGState()
-
-    let fills: [UInt32] = [0xF04A5B, 0x1FAE5B, 0xFF5F57, 0xFEBC2E, 0x28C840]
-    for (line, fill) in zip([drawing.removed, drawing.added] + drawing.dots, fills) {
+    for (line, fill) in [(drawing.removed, 0xFF5D6C), (drawing.added, 0x3DD37F)] as [(CGRect, UInt32)] {
         context.setFillColor(color(fill))
         // Round ends need more pixels than there are.
         if pixels > 32 { context.addPath(CGPath(roundedRect: line, cornerWidth: line.height / 2, cornerHeight: line.height / 2, transform: nil)) } else { context.addRect(line) }

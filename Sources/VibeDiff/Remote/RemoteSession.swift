@@ -88,7 +88,7 @@ final class RemoteSession {
         case "push":
             // Without a key of its own it only asks how things are.
             if let endpoint = message["endpoint"]?.stringValue {
-                guard let push = PushSubscription(endpoint: endpoint, key: message["key"]?.stringValue ?? "", auth: message["auth"]?.stringValue ?? "") else { throw Problem(text: "This browser uses a push service that VibeDiff does not know.") }
+                guard let push = PushSubscription(endpoint: endpoint, key: message["key"]?.stringValue ?? "", auth: message["auth"]?.stringValue ?? "") else { throw Problem(text: "This browser uses a push service that Levia does not know.") }
                 await hub.login.setPush(push, of: device.id)
             } else if message["isOff"] == .bool(true) { await hub.login.setPush(nil, of: device.id) }
             return .bool(await hub.login.devices().first { $0.id == device.id }?.push != nil)
@@ -139,7 +139,7 @@ final class RemoteSession {
             let rows = Self.rows(view)
             return .object(["text": .text(ChatPanel.outcome(of: message["text"]?.stringValue ?? "", in: rows)), "hasField": .bool(ChatPanel.hasField(rows))])
         case "newTerminal":
-            guard hub.allowsTerminals else { throw Problem(text: "Terminals are turned off in VibeDiff on the Mac.") }
+            guard hub.allowsTerminals else { throw Problem(text: "Terminals are turned off in Levia on the Mac.") }
             return .string(Self.id(try shown().panel.addTerminal()))
         case "attach":
             guard let tab = try find(message) else { throw Problem(text: "It was closed on the Mac.") }
@@ -190,8 +190,8 @@ final class RemoteSession {
             view.send(txt: "\u{18}\u{13}")
             return .null
         default:
-            if ["run", "stop"].contains(action), !hub.allowsTerminals { throw Problem(text: "Terminals and scripts are turned off in VibeDiff on the Mac.") }
-            guard let answer = try await parts?.work(action, message) else { throw Problem(text: project == nil ? "This project is not open on the Mac any more." : "This page is older than VibeDiff. Load it again.") }
+            if ["run", "stop"].contains(action), !hub.allowsTerminals { throw Problem(text: "Terminals and scripts are turned off in Levia on the Mac.") }
+            guard let answer = try await parts?.work(action, message) else { throw Problem(text: project == nil ? "This project is not open on the Mac any more." : "This page is older than Levia. Load it again.") }
             return answer
         }
     }
@@ -394,8 +394,8 @@ final class RemoteSession {
         let refusal: String? = switch found.kind {
         case .nothing: "Nothing to push"
         case .behind: "\(target) has commits that this branch does not have. Pull on the Mac first."
-        case .protected: "\(target) has commits that this branch does not have. Pull on the Mac first. VibeDiff never force pushes to this branch."
-        case .force: "\(target) has other commits, so this would be a force push. That is only possible in VibeDiff on the Mac."
+        case .protected: "\(target) has commits that this branch does not have. Pull on the Mac first. Levia never force pushes to this branch."
+        case .force: "\(target) has other commits, so this would be a force push. That is only possible in Levia on the Mac."
         case .create, .push: nil
         }
         if let refusal { return .object(["text": .string(refusal)]) }

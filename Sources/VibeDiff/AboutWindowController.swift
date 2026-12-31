@@ -2,18 +2,18 @@ import AppKit
 
 /// What the app is and which version, in the look of the other windows.
 final class AboutWindowController: NSWindowController {
-    private static let website = URL(string: "https://codebyc.com/vibediff/")!, source = URL(string: "https://github.com/cuongnm63/VibeDiff")!
+    private static let website = URL(string: "https://codebyc.com/levia/")!, source = URL(string: "https://github.com/cuongnm63/Levia")!
     let websiteButton = PillButton("Website"), sourceButton = PillButton("Source Code")
 
     init() {
         let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "About VibeDiff"
+        window.title = "About Levia"
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         super.init(window: window)
         let icon = NSImageView(image: NSApp.applicationIconImage)
-        let name = NSTextField(labelWithString: "VibeDiff"), version = NSTextField(labelWithString: Self.version)
+        let name = NSTextField(labelWithString: "Levia"), version = NSTextField(labelWithString: Self.version)
         let text = NSTextField(wrappingLabelWithString: "A small app to review what Claude Code changes in a git repository.")
         name.font = .systemFont(ofSize: 20, weight: .semibold)
         version.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)

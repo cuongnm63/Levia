@@ -8,7 +8,7 @@ public struct CodexStatus: Equatable, Sendable {
     public var usage: PlanUsage?
 
     /// The greeting, which has to be answered before anything else is asked.
-    static let greeting = Data((#"{"method":"initialize","id":0,"params":{"clientInfo":{"name":"vibediff","title":"VibeDiff","version":"1"}}}"# + "\n").utf8)
+    static let greeting = Data((#"{"method":"initialize","id":0,"params":{"clientInfo":{"name":"vibediff","title":"Levia","version":"1"}}}"# + "\n").utf8)
 
     /// One request in a line: who is logged in, and the limits if they are wanted.
     static func questions(asksUsage: Bool) -> Data {

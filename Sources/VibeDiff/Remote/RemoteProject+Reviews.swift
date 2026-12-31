@@ -174,7 +174,7 @@ extension RemoteProject {
 
     static func list(_ monitor: LinearMonitor, _ settings: LinearSettings) -> JSONValue {
         .object([
-            "problem": .text(monitor.isConnected ? monitor.problem?.text : "Connect Linear in VibeDiff on the Mac first."), "isLoading": .bool(monitor.isConnected && monitor.inbox == nil && monitor.problem == nil),
+            "problem": .text(monitor.isConnected ? monitor.problem?.text : "Connect Linear in Levia on the Mac first."), "isLoading": .bool(monitor.isConnected && monitor.inbox == nil && monitor.problem == nil),
             "groups": .list(monitor.inbox?.groups(of: settings.ids) ?? []) { group in
                 .object(["state": value(group.state), "issues": .list(group.entries) { value($0.issue, depth: $0.depth) }])
             },

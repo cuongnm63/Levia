@@ -19,7 +19,7 @@ addEventListener("fetch", event => {
 addEventListener("push", event => {
   let given = {}
   try { given = event.data.json() } catch {}
-  const { title = "VibeDiff", body = "Claude needs you", path = "", chat = "" } = given
+  const { title = "Levia", body = "Claude needs you", path = "", chat = "" } = given
   event.waitUntil(registration.showNotification(title, { body, tag: chat, renotify: !!chat, icon: "/remote.png", data: { path, chat } }))
 })
 

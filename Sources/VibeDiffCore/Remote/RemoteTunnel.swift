@@ -118,7 +118,7 @@ import Foundation
         systemctl daemon-reload
         systemctl enable --now vibediff-remote.socket
         if command -v ufw >/dev/null; then ufw allow 443/tcp; fi
-        echo "Done. Go back to VibeDiff."
+        echo "Done. Go back to Levia."
         """
     }
 

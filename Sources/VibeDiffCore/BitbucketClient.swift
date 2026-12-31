@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// Asks Bitbucket Cloud with macOS's own `curl` and a token that the user made for VibeDiff: Bitbucket has no command line program with a login.
+/// Asks Bitbucket Cloud with macOS's own `curl` and a token that the user made for Levia: Bitbucket has no command line program with a login.
 public struct BitbucketClient: ReviewClient {
     /// Bitbucket can tell who is asked for a review only for one repository at a time.
     private let repositories: [String]
@@ -166,7 +166,7 @@ public struct BitbucketClient: ReviewClient {
     private func get<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
         let output = try await run(path)
         do { return try BitbucketAnswer.decoder.decode(T.self, from: output) } catch {
-            throw ReviewProblem.failed("Bitbucket gave an answer that VibeDiff cannot read. (\(error))")
+            throw ReviewProblem.failed("Bitbucket gave an answer that Levia cannot read. (\(error))")
         }
     }
 

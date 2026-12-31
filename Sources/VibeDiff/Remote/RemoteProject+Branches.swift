@@ -35,10 +35,10 @@ extension RemoteProject {
             return Self.note("Renamed")
         case "deleteBranch":
             let branch = try branch(message)
-            guard !branch.isRemote else { throw RemoteProblem(text: "A branch on the remote can only be deleted in VibeDiff on the Mac.") }
+            guard !branch.isRemote else { throw RemoteProblem(text: "A branch on the remote can only be deleted in Levia on the Mac.") }
             let (commit, lost) = try await model.read { (try await $0.commit(of: branch), try await $0.commitsOnly(on: branch)) }
             guard lost.count == 0 else {
-                throw RemoteProblem(text: "\(ProjectWindowController.commits(lost.count)) of \(branch.name) \(lost.count == 1 ? "is" : "are") on no other branch and would be lost. Delete it in VibeDiff on the Mac if you want that.")
+                throw RemoteProblem(text: "\(ProjectWindowController.commits(lost.count)) of \(branch.name) \(lost.count == 1 ? "is" : "are") on no other branch and would be lost. Delete it in Levia on the Mac if you want that.")
             }
             try await model.git(.working) { try await $0.delete(branch, at: commit, environment: $1, stopper: $2) }
             return Self.note("Deleted")

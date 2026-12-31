@@ -10,7 +10,7 @@ public struct CommentMarks: Equatable, Sendable {
     public static let slashes = CommentMarks("//"), hash = CommentMarks("#"), dashes = CommentMarks("--")
     public static let block = CommentMarks("/*", "*/"), markup = CommentMarks("<!--", "-->"), jsx = CommentMarks("{/*", "*/}")
 
-    /// nil for a language without comments, or one VibeDiff does not know. `line` counts where languages are mixed.
+    /// nil for a language without comments, or one Levia does not know. `line` counts where languages are mixed.
     public init?(path: String, line: Int = 0, in text: TextLines, tree: SyntaxTree? = nil) {
         if let language = Language(path: path) {
             self = language == .css ? .block : tree?.isBetweenTags(line: line, of: text) == true ? .jsx : .slashes

@@ -971,7 +971,7 @@ function mergeStep(pull) {
 }
 async function merge(pull, method, title, meaning) {
   const failed = pull.checks.some(([, state]) => state === "failed"), running = pull.checks.some(([, state]) => state === "running")
-  const text = `“${pull.title}”\nfrom ${pull.head} into ${pull.base} of ${pull.id.repository}, at commit ${pull.commit.slice(0, 7)}.\n\n${meaning} VibeDiff cannot undo it.${failed ? "\n\nSome checks failed." : running ? "\n\nSome checks are still running." : ""}`
+  const text = `“${pull.title}”\nfrom ${pull.head} into ${pull.base} of ${pull.id.repository}, at commit ${pull.commit.slice(0, 7)}.\n\n${meaning} Levia cannot undo it.${failed ? "\n\nSome checks failed." : running ? "\n\nSome checks are still running." : ""}`
   if (merging || !await question(`${title} ${pull.label}?`, text, title)) return
   merging = pullKey(pull.id)
   showPull()

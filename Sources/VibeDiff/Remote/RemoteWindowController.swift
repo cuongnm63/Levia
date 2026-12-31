@@ -38,7 +38,7 @@ final class RemoteWindowController: NSWindowController, NSTextFieldDelegate {
         onSwitch.target = self
         onSwitch.action = #selector(switched(_:))
         onSwitch.setAccessibilityLabel("Remote access")
-        domain.placeholderString = "vibediff.example.com"
+        domain.placeholderString = "levia.example.com"
         server.placeholderString = "203.0.113.7 or server.example.com:22"
         domain.setAccessibilityLabel("Address")
         server.setAccessibilityLabel("Server")
