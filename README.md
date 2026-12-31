@@ -1,3 +1,5 @@
+<a href="https://codebyc.com/levia/"><img src="docs/banner.png" alt="Levia, a free and open source app for macOS: the changes of a project beside Claude Code, nine more projects open under its window, and the same question of Claude on a phone"></a>
+
 # Levia
 
 Levia is a small macOS app for people who let [Claude Code](https://www.claude.com/product/claude-code) write the code and want to review what it did. One window shows the changed files on the left, the changes in the middle, and on the right Claude Code itself, in its own terminal window, with more terminals below the code. The list and the open file follow along while Claude works. There is nothing to refresh. [See it on its website](https://codebyc.com/levia/).

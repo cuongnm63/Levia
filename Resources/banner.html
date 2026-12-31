@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The banner of the README, also for posts</title>
+<!-- docs/banner.png is this page in a window of 1600 by 900 points, 3200 pixels wide. -->
+<style>
+:root {
+  --back: #0f1012; --raised: #212228; --text: #e8e8ec; --soft: #a9abb8; --wash: #ffd9e8;
+  --asks: #ecc04f; --done: #5fbf8a; --add: #6fcf97; --del: #ff7a6b; --accent: #ff8abb;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1600px; height: 900px; overflow: hidden; }
+body { position: relative; background: #8d2453; color: var(--text); font: 400 26px/1.4 var(--sans); -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: absolute; left: 760px; top: 120px; width: 1500px; height: 1500px; border-radius: 50%; background: #a92c64; }
+i { font-style: normal; }
+
+.top { position: absolute; left: 64px; right: 64px; top: 42px; display: flex; justify-content: space-between; align-items: flex-start; }
+h1 { font: 700 64px/1.04 var(--sans); letter-spacing: -0.038em; color: #fff; }
+.lead { margin-top: 14px; font-size: 25px; color: var(--wash); }
+.who { text-align: right; font-size: 23px; line-height: 1.45; color: var(--wash); }
+.brand { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-bottom: 12px; font: 700 36px/1 var(--sans); letter-spacing: -0.02em; color: #fff; }
+.brand img { width: 52px; height: 52px; }
+.ram { position: absolute; left: 776px; top: 46px; width: 336px; font-size: 23px; line-height: 1.3; color: var(--wash); }
+.ram b { display: block; font: 700 66px/1 var(--sans); letter-spacing: -0.035em; color: #fff; }
+.ram small { margin-left: 7px; font-size: 34px; letter-spacing: -0.01em; }
+
+.under { position: absolute; left: calc(64px + var(--n) * 14px); top: calc(249px + var(--n) * 23px); width: 1037px; height: 700px; padding: 0 18px 0 16px; display: flex; justify-content: space-between; border-radius: 15px; background: #17181d; box-shadow: 0 0 0 1.2px #5a4552, 0 -6px 20px -4px #2a041499; font: 600 15px/23px var(--sans); }
+.under::before { content: ""; width: 34px; height: 8px; margin: 8px 11px 0 0; background: radial-gradient(circle at 4px 4px, #565966 3.6px, transparent 4.2px) 0 0 / 13px 8px; }
+.under b { flex: 1; font-weight: 600; }
+.under i { font: 500 14px/23px var(--mono); color: var(--accent); }
+
+.mac { position: absolute; left: 190px; top: 456px; width: 1440px; height: 900px; transform: scale(0.72); transform-origin: 0 0; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 1.5px #ffffff30, 0 40px 90px -10px #2a0414; }
+.mac > img { display: block; width: 100%; }
+.tab { position: absolute; left: 1064px; top: 59px; width: 137px; height: 33px; padding-left: 12px; border-radius: 9px; background: var(--raised); font: 600 14px/33px var(--sans); color: #fff; white-space: nowrap; }
+.tab svg { position: absolute; right: 12px; top: 12px; width: 9px; }
+.chat { position: absolute; left: 1049px; top: 101px; width: 391px; height: 760px; padding-top: 10px; background: var(--back); font: 15.5px/24px var(--mono); color: #dcdce2; }
+.chat p { padding: 0 16px 0 calc(16px + 2ch); text-indent: -2ch; }
+.chat .you { margin-bottom: 12px; padding-top: 5px; padding-bottom: 5px; background: #25262c; }
+.chat .say { margin-bottom: 10px; }
+.done { color: var(--done); }
+.add { color: var(--add); }
+.del { color: var(--del); }
+.asks { margin: 14px 16px 0; padding-top: 10px; border-top: 1.5px solid var(--asks); }
+.asks p { padding: 0 0 0 2ch; }
+.asks b { font-weight: 600; color: #fff; }
+.asks .on { color: var(--accent); }
+.asks .off { padding-left: 5ch; text-indent: -3ch; }
+
+.phone { position: absolute; left: 1246px; top: 228px; width: 290px; padding: 8px; border-radius: 46px; background: #050506; box-shadow: 0 0 0 2px #8f7a88, 0 36px 80px -8px #2a0414; }
+.screen { overflow: hidden; border-radius: 38px; background: var(--back); }
+.screen img { display: block; width: 100%; }
+.status { position: relative; display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 24px; font: 600 13px/1 var(--sans); }
+.status::before { content: ""; position: absolute; left: 36%; top: 9px; width: 28%; height: 20px; border-radius: 99px; background: #000; }
+.status svg { width: 22px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>See every change<br>your AI agents make.</h1>
+    <p class="lead">The diff sits next to Claude Code or Codex. You can answer from your phone.</p>
+  </div>
+  <div class="who"><p class="brand"><img src="../website/media/icon.png" alt="">Levia</p>Free and open source for macOS<br>codebyc.com/levia</div>
+</div>
+<div class="ram"><b>299<small>MB</small></b>of RAM with ten projects open</div>
+
+<!-- What each project adds is the difference between two data-mb in website/index.html. -->
+<div class="under" style="--n: 0"><b>monorepo</b><i>28 MB</i></div>
+<div class="under" style="--n: 1"><b>admin</b><i>23 MB</i></div>
+<div class="under" style="--n: 2"><b>roastery-web</b><i>28 MB</i></div>
+<div class="under" style="--n: 3"><b>barista-app</b><i>26 MB</i></div>
+<div class="under" style="--n: 4"><b>design-system</b><i>26 MB</i></div>
+<div class="under" style="--n: 5"><b>payments</b><i>27 MB</i></div>
+<div class="under" style="--n: 6"><b>docs</b><i>25 MB</i></div>
+<div class="under" style="--n: 7"><b>menu-api</b><i>22 MB</i></div>
+<div class="under" style="--n: 8"><b>loyalty</b><i>24 MB</i></div>
+
+<div class="mac">
+  <img src="../website/media/window-dark.webp" alt="">
+  <div class="tab">Fix the cart<svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7" stroke="#a9abb8" stroke-width="1.2"/></svg></div>
+  <div class="chat">
+    <p class="you">&gt; The cart total ignores the coupon when an item is free. Fix it and run the tests.</p>
+    <p class="say"><i class="done">⏺</i> The total only counts the coupon when every item has a price above zero.</p>
+    <p><i class="done">⏺</i> Update(src/cart.ts) <i class="add">+5</i> <i class="del">−7</i></p>
+    <p><i class="done">⏺</i> Update(src/receipt.ts) <i class="add">+4</i></p>
+    <p><i class="done">⏺</i> Write(test/cart.test.ts) <i class="add">+9</i></p>
+    <div class="asks">
+      <p><b>Run this command?</b></p>
+      <p>npm test</p>
+      <p class="on">❯ 1. Yes</p>
+      <p class="off">2. Yes, and don't ask again for npm test commands in coffee-shop</p>
+      <p class="off">3. No, and tell Claude what to do differently</p>
+    </div>
+  </div>
+</div>
+
+<div class="phone"><div class="screen">
+  <p class="status">9:41<svg viewBox="0 0 26 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="currentColor"/></svg></p>
+  <img src="../website/media/phone-ask.webp" alt="">
+</div></div>
+</body>
+</html>
