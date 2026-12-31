@@ -63,7 +63,7 @@ function write({ title, detail = "", text = "", hint = "", box = "", isLong = tr
   field.onkeydown = event => { if (!isLong && event.key === "Enter" && !event.isComposing) { event.preventDefault(); buttons.at(-1).click() } }
   $("write-actions").replaceChildren(...buttons)
   $("write-end").onclick = () => dialog.close()
-  dialog.showModal()
+  showDialog(dialog)
   field.focus()
 }
 
@@ -897,8 +897,7 @@ async function askPeople(pull) {
   $("people-for").textContent = `${pull.label}, ${pull.title}`
   $("find-person").value = ""
   showPeople()
-  $("people").showModal()
-  $("people-end").focus()
+  showDialog($("people"))
   try { mine.all = await ask("people", { pull: pull.id }) } catch (error) { mine.problem = error.message }
   if (people === mine) showPeople()
 }
@@ -1215,8 +1214,7 @@ $("branch").onclick = () => {
   $("branch-list").replaceChildren()
   $("branches-head").textContent = project.branch
   showActions()
-  $("branches").showModal()
-  $("branches-end").focus()
+  showDialog($("branches"))
   loadBranches()
 }
 $("branches-end").onclick = () => $("branches").close()
@@ -1542,7 +1540,7 @@ for (const id of ["find-project", "find-switch"]) {
 $("switch").onclick = async () => {
   try { projects = await ask("projects") } catch (error) { return note(error.message, "error") }
   $("find-switch").value = ""
-  $("switcher").showModal()
+  showDialog($("switcher"))
   if (matchMedia("(hover: hover)").matches) $("find-switch").focus()
   paintProjects()
 }

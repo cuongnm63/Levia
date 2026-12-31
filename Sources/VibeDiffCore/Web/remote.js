@@ -119,6 +119,14 @@ $("note").onpointerdown = event => {
 }
 const attempt = work => work.catch(error => note(error.message, "error"))
 
+/// The browser would give the focus to the first button, and give it back to the field below, with the keyboard.
+function showDialog(dialog) {
+  if (isTouch.matches) document.activeElement?.blur()
+  dialog.tabIndex = -1
+  dialog.showModal()
+  dialog.focus({ preventScroll: true })
+}
+
 /// Without `button` it only says something.
 function question(title, text, button, lines = []) {
   const dialog = $("dialog"), [no, yes] = dialog.querySelectorAll("button")
@@ -132,7 +140,7 @@ function question(title, text, button, lines = []) {
     no.onclick = () => dialog.close("no")
     yes.onclick = () => dialog.close("yes")
     dialog.onclose = () => resolve(dialog.returnValue === "yes")
-    dialog.showModal()
+    showDialog(dialog)
   })
 }
 
@@ -147,7 +155,7 @@ function choose(choices) {
     item.append(button)
     return item
   }))
-  if (!menu.open) menu.showModal()
+  if (!menu.open) showDialog(menu)
 }
 $("menu").onclick = event => { if (event.target === $("menu")) $("menu").close() }
 
@@ -920,7 +928,7 @@ const showSheet = (title, note, end, ...parts) => {
   sheet.querySelector("strong").textContent = title
   sheet.querySelector("header span").textContent = note
   sheet.querySelector(".scroll").replaceChildren(...parts)
-  if (!sheet.open) sheet.showModal()
+  if (!sheet.open) showDialog(sheet)
 }
 sheet.onclick = event => { if (event.target === sheet) sheet.close() }
 $("accounts-end").onclick = () => sheet.close()
@@ -1179,22 +1187,90 @@ async function openShot(one, small) {
   const viewer = $("viewer"), image = viewer.querySelector("img")
   viewer.shown = one
   viewer.querySelector("strong").textContent = one.title || "Picture"
-  viewer.classList.remove("actual")
+  zoom.reset()
   if (small) image.src = small; else image.removeAttribute("src")
-  viewer.showModal()
+  showDialog(viewer)
+  zoom.fit()
   if (one.look) return
   try {
     const large = await shot(one.id, true)
     if (viewer.shown === one) image.src = large
   } catch (error) { if (viewer.shown === one) { viewer.close(); note(error.message, "error") } }
 }
-$("viewer").querySelector("img").onclick = event => {
-  const viewer = $("viewer"), box = viewer.querySelector(".scroll"), place = event.target.getBoundingClientRect()
-  const x = (event.clientX - place.left) / place.width, y = (event.clientY - place.top) / place.height
-  if (viewer.classList.toggle("actual")) box.scrollTo(x * event.target.width - box.clientWidth / 2, y * event.target.height - box.clientHeight / 2)
-}
 $("viewer-end").onclick = () => $("viewer").close()
 $("viewer").onclose = () => { $("viewer").shown = null; $("viewer").querySelector("img").removeAttribute("src") }
+
+/// Moves and enlarges the picture alone: the browser's own zoom would take the whole page along.
+const zoom = (() => {
+  const box = $("viewer").querySelector(".scroll"), image = box.querySelector("img"), fingers = new Map()
+  let x = 0, y = 0, scale = 1, width = 0, height = 0, isTap = false
+  const actual = () => width ? image.naturalWidth / width : 1
+  const place = isSmooth => {
+    const within = (at, size, room) => size <= room ? (room - size) / 2 : Math.min(0, Math.max(room - size, at))
+    x = within(x, width * scale, box.clientWidth)
+    y = within(y, height * scale, box.clientHeight)
+    image.classList.toggle("smooth", !!isSmooth)
+    image.classList.toggle("large", scale > 1)
+    image.style.transform = `translate(${x}px, ${y}px) scale(${scale})`
+  }
+  /// What is below `from` goes to `to`; both in the box.
+  const change = (by, from, to = from, isSmooth = false) => {
+    const next = Math.min(Math.max(4, actual() * 2), Math.max(1, scale * by))
+    x = to.x - (from.x - x) * next / scale
+    y = to.y - (from.y - y) * next / scale
+    scale = next
+    place(isSmooth)
+  }
+  const fit = () => {
+    if (!image.naturalWidth || !box.clientWidth) return
+    // Up to twice its size, so that the small picture and the large one after it fill the same place.
+    const by = Math.min(box.clientWidth / image.naturalWidth, box.clientHeight / image.naturalHeight, 2)
+    width = image.naturalWidth * by
+    height = image.naturalHeight * by
+    image.style.width = `${width}px`
+    image.style.height = `${height}px`
+    image.style.visibility = ""
+    place()
+  }
+  const at = event => { const edge = box.getBoundingClientRect(); return { x: event.clientX - edge.left, y: event.clientY - edge.top } }
+  const middle = () => {
+    const [a, b = a] = [...fingers.values()]
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) }
+  }
+  let start = null
+  box.onpointerdown = event => {
+    if (event.button || fingers.size === 2) return
+    fingers.set(event.pointerId, at(event))
+    box.setPointerCapture(event.pointerId)
+    isTap = fingers.size === 1
+    start = at(event)
+  }
+  box.onpointermove = event => {
+    if (!fingers.has(event.pointerId)) return
+    const before = middle(), now = at(event)
+    if (isTap && Math.hypot(now.x - start.x, now.y - start.y) < 8) return
+    isTap = false
+    fingers.set(event.pointerId, now)
+    const after = middle()
+    change(before.apart && after.apart ? after.apart / before.apart : 1, before, after)
+  }
+  box.onpointerup = event => {
+    if (!fingers.delete(event.pointerId) || !isTap) return
+    isTap = false
+    change(scale > 1 ? 1 / scale : Math.max(2, actual()), at(event), at(event), true)
+  }
+  box.onpointercancel = event => { fingers.delete(event.pointerId); isTap = false }
+  box.onwheel = event => {
+    event.preventDefault()
+    if (event.ctrlKey) return change(Math.exp(-event.deltaY / 100), at(event))
+    x -= event.deltaX
+    y -= event.deltaY
+    place()
+  }
+  image.onload = fit
+  new ResizeObserver(fit).observe(box)
+  return { fit, reset: () => { fingers.clear(); x = y = 0; scale = 1; image.style.visibility = "hidden" } }
+})()
 
 const callRows = call => call.pictures ? [callRow(call), strip(call.pictures)] : [callRow(call)]
 
@@ -1320,11 +1396,13 @@ new ResizeObserver(() => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 12
 let tallest = 0, widest = 0
 visualViewport?.addEventListener("resize", () => {
   if (widest !== innerWidth) [widest, tallest] = [innerWidth, 0]
-  tallest = Math.max(tallest, visualViewport.height)
-  document.body.style.height = isTouch.matches ? `${visualViewport.height}px` : ""
+  // Two fingers make it smaller too, and only the keyboard counts.
+  const height = Math.round(visualViewport.height * visualViewport.scale), isEnlarged = visualViewport.scale > 1.01
+  tallest = Math.max(tallest, height)
+  document.body.style.height = isTouch.matches ? `${height}px` : ""
   // The keyboard leaves no room for the tabs.
-  document.body.classList.toggle("typing", isTouch.matches && visualViewport.height < tallest - 140)
-  scrollTo(0, 0)
+  document.body.classList.toggle("typing", isTouch.matches && height < tallest - 140)
+  if (!isEnlarged) scrollTo(0, 0)
 })
 
 let isAtEnd = true
