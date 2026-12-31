@@ -179,7 +179,7 @@ async function reveal(target, isFolder) {
 
 function fileChoices(own, isFolder) {
   const name = own.split("/").pop()
-  choose([[name], ...(isFolder ? [["New file here", () => newFile(own)]] : []), ["Rename", () => renameFile(own)], ["Copy path", () => copyText(own)], ["Delete", () => deleteFile(own, isFolder)]])
+  choose([[name], ...(isFolder ? [["New file here", () => newFile(own)], ["New folder here", () => newFolder(own)]] : []), ["Rename", () => renameFile(own)], ["Copy path", () => copyText(own)], ["Delete", () => deleteFile(own, isFolder)]])
 }
 const isIn = (one, folder) => one === folder || one.startsWith(`${folder}/`)
 /// `after`: the path that is `old` until now, or null when it is gone.
@@ -194,6 +194,10 @@ const newFile = (folder = "") => write({ title: "New file", detail: `In ${folder
   const made = await ask("createFile", { path: folder, name })
   await reveal(made)
   openFile(made, "code")
+  note("Created", "done")
+}, true]] })
+const newFolder = (folder = "") => write({ title: "New folder", detail: `In ${folder || "the top folder"}.`, hint: "Name", isLong: false, actions: [["Create", async name => {
+  await reveal(await ask("createFolder", { path: folder, name }), true)
   note("Created", "done")
 }, true]] })
 const renameFile = own => write({ title: `Rename “${own.split("/").pop()}”`, detail: "What imports or names it is not changed.", text: own.split("/").pop(), hint: "New name", isLong: false, actions: [["Rename", async name => {
@@ -212,7 +216,7 @@ async function deleteFile(own, isFolder) {
     note("Deleted", "done")
   })())
 }
-$("new-file").onclick = () => newFile()
+$("new-file").onclick = () => choose([["New file", () => newFile(), null, fileIcon("", false)], ["New folder", () => newFolder(), null, fileIcon("", true)]])
 
 let finding = null, findNumber = 0
 function beginFind(kind) {

@@ -5,6 +5,9 @@ import VibeDiffCore
 
 extension ProjectWindowController {
     func setUpFiles() {
+        newFilePanel.path = { [weak model] in model?.newPath($0, in: $1) }
+        newFilePanel.root = { [weak model] in model?.root?.lastPathComponent ?? "" }
+        newFilePanel.onCreate = { [weak self] in self?.create($0, $1) }
         sidebar.files.onOpened = { [weak self] in self?.code.focus() }
         sidebar.files.list.onDelete = { [weak self] in self?.askAndDelete($0.map(\.id)) }
         sidebar.changes.list.onDelete = sidebar.files.list.onDelete
@@ -82,7 +85,8 @@ extension ProjectWindowController {
             MenuAction("Mark as Resolved", isEnabled: isFree) { [weak self] in self?.markResolved(conflicts) },
             .separator,
         ]
-        let new = sidebar.shown == .files && rows.count == 1 ? [MenuAction("New File\u{2026}", isEnabled: canAddFile, keys: Shortcuts.shared.shortcut(of: #selector(newFile(_:)))) { [weak self] in self?.askForFile(at: first.id) }] : []
+        let new = sidebar.shown == .files && rows.count == 1 ? [MenuAction("New File\u{2026}", isEnabled: canAddFile, keys: Shortcuts.shared.shortcut(of: #selector(newFile(_:)))) { [weak self] in self?.askForFile(at: first.id) },
+            MenuAction("New Folder\u{2026}", isEnabled: canAddFile) { [weak self] in self?.askForFile(at: first.id, kind: .folder) }] : []
         return MenuAction.menu(run + sides + new + [
             MenuAction("Open", isEnabled: isSingleFile) { [weak self] in self?.openFile(first.id, line: nil) },
             MenuAction("Add to \(chatName)", isEnabled: !leaves.isEmpty) { [weak self] in leaves.forEach { self?.addToClaude($0.id) } },
@@ -172,7 +176,7 @@ extension ProjectWindowController {
         }
     }
 
-    // MARK: A new file
+    // MARK: A new file or folder
 
     /// Beside the changes their keys go to the next one, as its button says.
     @objc func newFile(_ sender: Any?) {
@@ -185,18 +189,19 @@ extension ProjectWindowController {
     var canAddFile: Bool { isInProject && model.root != nil && window?.attachedSheet == nil }
 
     /// In the folder `id`, or beside the file.
-    func askForFile(at id: String?) {
-        let folder = id.map { $0.hasSuffix("/") ? TreeRow.folderPath($0) : ($0 as NSString).deletingLastPathComponent } ?? ""
-        let place = folder.isEmpty ? model.root?.lastPathComponent ?? "" : folder
-        window?.askForName("New File", button: "Create", name: "", placeholder: "Name, such as cart.ts or tests/cart.ts", accepts: { [model] in model.newPath($0, in: folder) != nil }, text: { [model] name in
-            name.isEmpty || model.newPath(name, in: folder) != nil ? "In \(place)" : "In \(place). This name is taken or not possible."
-        }) { [weak self] name in
-            guard let self, let path = model.newPath(name, in: folder) else { return }
-            run("Could not create \u{201C}\(name)\u{201D}") {
-                try $0.model.createFile(path)
-                $0.sidebar.files.reveal(path, isNew: true)
-                $0.openFile(path, line: nil)
-            }
+    func askForFile(at id: String?, kind: NewFilePanel.Kind = .file) {
+        guard let content = window?.contentView else { return }
+        dropdown?.close()
+        for floating in floatingPanels { floating.close(restoringFocus: true) }
+        newFilePanel.open(kind, in: id.map { $0.hasSuffix("/") ? TreeRow.folderPath($0) : ($0 as NSString).deletingLastPathComponent } ?? "", over: content)
+    }
+
+    private func create(_ path: String, _ kind: NewFilePanel.Kind) {
+        run("Could not create \u{201C}\((path as NSString).lastPathComponent)\u{201D}") {
+            if kind == .file { try $0.model.createFile(path) } else { try $0.model.createFolder(path) }
+            if kind == .folder { $0.showSidebar(.files) }
+            $0.sidebar.files.reveal(path, isNew: true)
+            if kind == .file { $0.openFile(path, line: nil) } else { $0.sidebar.files.focus() }
         }
     }
 

@@ -26,7 +26,7 @@ extension ProjectWindowController {
 
     @objc func showSearchPanel(_ sender: Any?) {
         dropdown?.close()
-        finder.close(restoringFocus: true)
+        for floating in floatingPanels where floating !== searchPanel { floating.close(restoringFocus: true) }
         // What is selected in the code is what one looks for.
         let selected = code.codeView.selectedString
         if !searchPanel.isOpen, window?.firstResponder === code.codeView, !selected.isEmpty, !selected.contains(where: \.isNewline) { searchPanel.field.stringValue = selected }
@@ -35,7 +35,7 @@ extension ProjectWindowController {
 
     @objc func showFindBar(_ sender: Any?) {
         if let list = searchedList { return list.search() }
-        for floating in [finder, searchPanel] as [FloatingPanel] { floating.close(restoringFocus: true) }
+        for floating in floatingPanels { floating.close(restoringFocus: true) }
         shownCode.openFind()
     }
 

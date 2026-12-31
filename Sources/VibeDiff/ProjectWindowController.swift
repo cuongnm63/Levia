@@ -287,6 +287,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
     var modeControl: ModeControl { fileTabs.modes }
     let searchPanel: SearchPanel
     let finder: FileFinder
+    let newFilePanel = NewFilePanel()
+    var floatingPanels: [FloatingPanel] { [finder, searchPanel, newFilePanel] }
     let projectButton = HeaderButton(label: "Project", fontSize: 15, weight: .bold, hasArrow: false)
     let branchButton = HeaderButton(icon: .symbol("arrow.triangle.branch"), label: "Git branch", fontSize: 13, isCode: true, widest: nil)
     let scriptButton = HeaderButton(label: "Script")
@@ -740,7 +742,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
         #selector(showFindBar(_:)), #selector(findNextMatch(_:)), #selector(findPreviousMatch(_:)), #selector(chooseMode(_:)),
     ]
 
-    private var isSearching: Bool { searchPanel.isOpen || finder.isOpen }
+    private var isSearching: Bool { floatingPanels.contains(where: \.isOpen) }
 
     /// Not while one runs or a question about one is open.
     private var canRunGit: Bool { model.activity == nil && window?.attachedSheet == nil }
@@ -820,7 +822,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     func windowWillClose(_ notification: Notification) {
         isClosing = true
-        for floating in [finder, searchPanel] as [FloatingPanel] { floating.close(restoringFocus: false) }
+        for floating in floatingPanels { floating.close(restoringFocus: false) }
         dropdown?.close()
         accountPanel?.close()
         usageTimer?.invalidate()

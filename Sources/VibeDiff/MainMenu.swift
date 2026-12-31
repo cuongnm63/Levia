@@ -59,7 +59,7 @@ enum MainMenu {
     private static func fileMenu(recent: NSMenu) -> NSMenu {
         let menu = NSMenu(title: "File")
         // Before Next File, which has the same keys: see `newFile`.
-        menu.addItem(item("New File\u{2026}", #selector(ProjectWindowController.newFile(_:)), "n"))
+        menu.addItem(item("New File or Folder\u{2026}", #selector(ProjectWindowController.newFile(_:)), "n"))
         menu.addItem(item("Rename File or Folder\u{2026}", #selector(ProjectWindowController.renameFile(_:)), arrow(NSF2FunctionKey), []))
         menu.addItem(item("Open\u{2026}", #selector(AppDelegate.openDocument(_:)), "o"))
         let recentItem = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")

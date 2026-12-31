@@ -70,7 +70,7 @@ final class FilesViewController: SidebarListController {
 
     private func revealWanted() {
         guard let (path, until) = wanted, let tree = shownTree else { return }
-        var isFolder = !tree.contains(path), isThere = !isFolder || !tree.entries(in: path).isEmpty
+        var isFolder = !tree.contains(path), isThere = !isFolder || !tree.entries(in: path).isEmpty || shownIgnored.hasEmptyFolder(path)
         if !isThere, shownIgnored.contains(path), let root = model.root {
             var isDirectory: ObjCBool = false
             isThere = FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path, isDirectory: &isDirectory)

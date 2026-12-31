@@ -74,6 +74,23 @@ import Testing
         // The tree itself goes on without them.
         #expect(!tree.contains(".env") && tree.count == 2)
     }
+
+    @Test func emptyFoldersStandAmongTheOthers() async throws {
+        let repo = try TemporaryRepo()
+        try repo.write(".gitignore", "build\n")
+        try repo.write("src/a.ts")
+        try repo.commitAll()
+        try repo.write("new/b.ts")
+        try repo.write("new/build/c.js")
+        for path in ["src/parts", "a/b/c", "new/deep", "new/build/cache", "other"] { try FileManager.default.createDirectory(at: repo.url(path), withIntermediateDirectories: true) }
+        try repo.git("init", "-q", "other")
+        try FileManager.default.createSymbolicLink(at: repo.url("a/link"), withDestinationURL: repo.url("src"))
+        let client = try await GitClient.open(repo.root), tree = try await client.fileTree(), ignored = try await client.ignoredPaths()
+        func shown(_ folder: String) -> [String] { tree.entries(in: folder, with: ignored, root: repo.root).map { ($0.isIgnored ? "-" : "") + $0.name + ($0.isFolder ? "/" : "") } }
+        #expect(shown("") == ["a/", "new/", "src/", ".gitignore"] && shown("src") == ["parts/", "a.ts"] && shown("src/parts").isEmpty)
+        #expect(shown("a/b") == ["c/"] && shown("new") == ["-build/", "deep/", "b.ts"])
+        #expect(ignored.hasEmptyFolder("a/b/c") && ignored.hasEmptyFolder("a") && !ignored.hasEmptyFolder("src/part") && !ignored.hasEmptyFolder("other") && !ignored.contains("a/b/c"))
+    }
 }
 
 @Suite struct ChangeTreeTests {

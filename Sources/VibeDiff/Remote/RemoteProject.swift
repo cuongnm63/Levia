@@ -101,7 +101,7 @@ final class RemoteProject {
         case "icons": return Self.icons(message)
         case "find": return try await find(message)
         case "search": return try await search(message)
-        case "createFile", "renameFile", "deleteFile": return try await changeFile(action, message)
+        case "createFile", "createFolder", "renameFile", "deleteFile": return try await changeFile(action, message)
         case "file": return try await file(message["path"]?.stringValue ?? "")
         case "log": return try await log(message)
         case "commitFiles": return try await files(ofCommit: message)
@@ -233,14 +233,14 @@ final class RemoteProject {
     private func changeFile(_ action: String, _ message: JSONValue) async throws -> JSONValue {
         let window = try window, model = window.model, name = (message["name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines), path = message["path"]?.stringValue ?? ""
         let (files, ignored) = try await files()
-        func isFolder(_ path: String) -> Bool { !files.entries(in: path).isEmpty }
+        func isFolder(_ path: String) -> Bool { !files.entries(in: path).isEmpty || ignored.hasEmptyFolder(path) }
         let isListed = !path.split(separator: "/").contains { $0 == ".." || $0.lowercased() == ".git" } && (files.contains(path) || isFolder(path) || ignored.contains(path) || model.allChanges.contains { $0.path == path })
-        guard let root = model.root, isListed || action == "createFile" && path.isEmpty, FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path) else { throw RemoteProblem(text: "\(path) is not in the project any more.") }
+        guard let root = model.root, isListed || action.hasPrefix("create") && path.isEmpty, FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path) else { throw RemoteProblem(text: "\(path) is not in the project any more.") }
         defer { tree = nil }
         switch action {
-        case "createFile":
+        case "createFile", "createFolder":
             guard let new = model.newPath(name, in: path) else { throw RemoteProblem(text: "This name is taken or not possible.") }
-            try model.createFile(new)
+            if action == "createFile" { try model.createFile(new) } else { try model.createFolder(new) }
             return .string(new)
         case "renameFile":
             guard !name.contains("/"), let new = model.newPath(name, in: (path as NSString).deletingLastPathComponent, renaming: path) else { throw RemoteProblem(text: "This name is taken or not possible.") }

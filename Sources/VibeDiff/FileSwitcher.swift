@@ -139,7 +139,7 @@ extension ProjectWindowController {
         let rows = switcherRows
         guard !rows.isEmpty, let content = window?.contentView else { return NSSound.beep() }
         dropdown?.close()
-        for floating in [finder, searchPanel] as [FloatingPanel] { floating.close(restoringFocus: true) }
+        for floating in floatingPanels { floating.close(restoringFocus: true) }
         switcher.onChoose = { [weak self] in self?.chooseSwitched($0) }
         switcher.show(rows, selecting: step < 0 ? rows.count - 1 : min(1, rows.count - 1), over: content)
     }

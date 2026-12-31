@@ -57,16 +57,28 @@ struct FileActionTests {
         #expect(controller.fileMenu(for: list.rows.filter { $0.id == "src/" })?.items.contains { $0.title == "New File\u{2026}" && $0.isEnabled } == true)
 
         controller.askForFile(at: "src/")
-        let sheet = try #require(controller.window?.attachedSheet), field = try #require(sheet.initialFirstResponder as? NameField), create = try #require(buttons(in: sheet.contentView!).first { $0.title == "Create" })
-        #expect(!create.isEnabled && !controller.validateMenuItem(item))
-        for (name, isPossible) in [("b.ts", false), ("../x.ts", false), ("parts/", false), (".git/x", false), ("parts/new.ts", true)] {
-            field.stringValue = name
-            field.onChange(name)
-            #expect(create.isEnabled == isPossible, "\(name)")
+        let panel = controller.newFilePanel
+        #expect(panel.isOpen && panel.kind == .file && panel.status == "In src" && !controller.validateMenuItem(item))
+        func type(_ name: String) {
+            panel.field.stringValue = name
+            panel.field.onChange(name)
         }
-        click(create)
+        for (name, isPossible) in [("b.ts", false), ("../x.ts", false), ("parts/", false), (".git/x", false), ("parts/new.ts", true)] {
+            type(name)
+            #expect((panel.status == "In src") == isPossible, "\(name)")
+        }
+        #expect(panel.field.onCommand(#selector(NSResponder.insertNewline(_:))) && !panel.isOpen)
         #expect(await waitUntil { controller.model.selection?.path == "src/parts/new.ts" && list.selectedRow?.id == "src/parts/new.ts" })
         #expect(try Data(contentsOf: fixture.folder.appendingPathComponent("src/parts/new.ts")).isEmpty)
+
+        controller.askForFile(at: "src/b.ts")
+        for (key, kind) in [(#selector(NSResponder.moveDown(_:)), NewFilePanel.Kind.folder), (#selector(NSResponder.moveUp(_:)), .file), (#selector(NSResponder.moveDown(_:)), .folder)] {
+            #expect(panel.field.onCommand(key) && panel.kind == kind)
+        }
+        type("empty")
+        #expect(panel.field.onCommand(#selector(NSResponder.insertNewline(_:))) && !panel.isOpen)
+        #expect(await waitUntil { list.selectedRow?.id == "src/empty/" })
+        #expect(throws: (any Error).self) { try controller.model.createFolder("src/empty") }
         #expect(throws: (any Error).self) { try controller.model.createFile("src/b.ts") }
         #expect(try !Data(contentsOf: fixture.folder.appendingPathComponent("src/b.ts")).isEmpty)
     }
@@ -85,8 +97,6 @@ struct FileActionTests {
         // Nothing is written over.
         await #expect(throws: (any Error).self) { try await model.rename("src/b.ts", to: "c.ts") }
     }
-
-    private func buttons(in view: NSView) -> [NSButton] { view.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons(in: $0) } }
 
     @Test func commandOneShowsWhereTheOpenFileIs() async {
         let (fixture, controller, _) = await opened()

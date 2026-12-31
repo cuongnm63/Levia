@@ -272,7 +272,7 @@ extension ProjectWindowController {
     /// The changes with a box at each file, and the message below them.
     @objc func openCommit(_ sender: Any?) {
         dropdown?.close()
-        for floating in [finder, searchPanel] as [FloatingPanel] { floating.close(restoringFocus: false) }
+        for floating in floatingPanels { floating.close(restoringFocus: false) }
         if model.hasList, model.files.isEmpty { return note("Nothing to commit") }
         showSidebar(.changes)
         changes.openCommit()

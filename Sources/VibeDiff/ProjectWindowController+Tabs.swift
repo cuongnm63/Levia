@@ -68,7 +68,7 @@ extension ProjectWindowController {
 
     @objc func goToFile(_ sender: Any?) {
         dropdown?.close()
-        searchPanel.close(restoringFocus: true)
+        for floating in floatingPanels where floating !== finder { floating.close(restoringFocus: true) }
         if let content = window?.contentView { finder.open(over: content) }
     }
 
@@ -79,7 +79,7 @@ extension ProjectWindowController {
         // A panel that cannot be the main window, such as About, passes its commands on to the window behind it.
         if let key, key !== window, key !== dropdown { return key.performClose(nil) }
         if let dropdown, dropdown.isVisible { return dropdown.close() }
-        for floating in [finder, searchPanel] as [FloatingPanel] where floating.isOpen { return floating.close(restoringFocus: true) }
+        for floating in floatingPanels where floating.isOpen { return floating.close(restoringFocus: true) }
         let closed = if rightPane.hasFocus { rightPane.closeShown() } else if isReviewing { reviewScreen.close() } else if isOnIssues { issueScreen.close() } else if panel.hasFocus { panel.closeShown() } else { fileTabs.closeShown() }
         if isReviewing { watchReviews() }
         if isOnIssues { watchIssues() }
