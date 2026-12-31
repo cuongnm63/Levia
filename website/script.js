@@ -619,40 +619,45 @@
 
   $("#new").addEventListener("click", replay);
 
-  // The phone: Yes goes along the line to the Mac, and what Claude did comes back
+  // The phone: Yes goes along the line to the Mac, what Claude did comes back, and it begins again while it is on screen
 
-  const far = $("#far"), tap = $("#tap"), wire = $(".wire", far);
-  const taps = ["Tap Yes on the phone", "Claude is working", "Tap Review on the phone", "Start again"];
-  let answered = false;
+  const far = $("#far"), wire = $(".wire", far);
+  let watched = false, going = false;
 
-  function step(n) {
-    far.dataset.step = n;
-    tap.setAttribute("aria-label", taps[n]);
-  }
-
-  async function sayYes() {
-    if (answered) return;
-    answered = true;
+  async function press() {
+    far.classList.add("reach");
+    await sleep(950);
     far.classList.add("pressed");
-    await sleep(moves ? 320 : 0);
-    wire.classList.remove("back");
-    await sleep(moves ? 600 : 0);
-    step(1);
-    await sleep(1700);
+    await sleep(480);
+    far.classList.remove("reach", "pressed");
+  }
+
+  async function goRound() {
+    if (going) return;
+    going = true;
+    while (watched) {
+      far.dataset.step = 0;
+      await sleep(1600);
+      await press();
+      wire.classList.remove("back");
+      await sleep(600);
+      far.dataset.step = 1;
+      await sleep(2200);
+      wire.classList.add("back");
+      await sleep(600);
+      far.dataset.step = 2;
+      await sleep(2400);
+      await press();
+      far.dataset.step = 3;
+      await sleep(3800);
+    }
+    going = false;
+  }
+
+  if (moves) {
     wire.classList.add("back");
-    await sleep(moves ? 600 : 0);
-    far.classList.remove("pressed");
-    step(2);
+    far.dataset.step = 0;
   }
-
-  function askAgain() {
-    answered = false;
-    step(0);
-  }
-
-  wire.classList.add("back");
-  askAgain();
-  tap.addEventListener("click", () => [sayYes, () => {}, () => step(3), askAgain][far.dataset.step]());
 
   // Watching what is on screen
 
@@ -669,10 +674,9 @@
     }), { rootMargin: "0px 0px -14% 0px" });
     files.forEach((file) => { spy.observe(file); seen.observe(file); });
     const near = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      near.disconnect();
-      setTimeout(sayYes, 1500);
-    }, { threshold: 0.6 });
+      watched = entries[entries.length - 1].isIntersecting;
+      if (watched) goRound();
+    }, { threshold: 0.35 });
     if (moves) near.observe(far);
   } else {
     files.forEach((file) => file.classList.add("seen"));

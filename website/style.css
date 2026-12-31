@@ -413,15 +413,17 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
 .far .shots img { opacity: 0; }
 .far[data-step="0"] img.w0, .far[data-step="1"] img.w1, .far[data-step="2"] img.w2, .far[data-step="3"] img.w3 { opacity: 1; }
 .far[data-step="0"] :is(p, span)[class*="w"]:not(.w0), .far[data-step="1"] :is(p, span)[class*="w"]:not(.w1), .far[data-step="2"] :is(p, span)[class*="w"]:not(.w2), .far[data-step="3"] :is(p, span)[class*="w"]:not(.w3) { display: none; }
-/* Where Yes and Review are in the pictures */
-.spot { position: absolute; left: 1.4%; top: 58.6%; width: 97.2%; height: 6%; border-radius: 9px; box-shadow: 0 0 0 2px #fff; opacity: 0; transition: opacity 0.2s, transform 0.2s; }
-.js .far[data-step="0"] .spot { opacity: 1; }
-.anim .far[data-step="0"]:not(.pressed) .spot { animation: call 1.1s infinite alternate; }
-.far.pressed .spot { transform: scale(0.96); }
-.js .far[data-step="2"] .spot { left: 78%; top: 63.4%; width: 20.5%; height: 4.4%; opacity: 1; transition: opacity 0.2s 0.35s; }
-@keyframes call { to { box-shadow: 0 0 0 2px #fff, 0 0 0 7px #ff8abb66; } }
-#tap { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; cursor: pointer; }
-.far[data-step="1"] #tap { cursor: default; }
+/* A finger: it slides to where Yes and Review are in the pictures, and presses */
+.spot { position: absolute; left: 84%; top: 84%; width: 13%; aspect-ratio: 1; margin: -6.5% 0 0 -6.5%; opacity: 0; transition: opacity 0.25s, left 0s 0.25s, top 0s 0.25s; }
+.spot::before, .spot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.spot::before { background: #ffffff80; box-shadow: 0 0 0 2px #fff, 0 4px 14px #000a; transition: transform 0.16s; }
+.spot::after { box-shadow: 0 0 0 2px #fff; opacity: 0; }
+.reach .spot { opacity: 1; transition: opacity 0.25s, left 0.8s var(--ease), top 0.8s var(--ease); }
+.reach[data-step="0"] .spot { left: 46%; top: 61.6%; }
+.reach[data-step="2"] .spot { left: 88%; top: 65.6%; }
+.pressed .spot::before { transform: scale(0.68); }
+.pressed .spot::after { animation: tapped 0.45s 0.12s ease-out; }
+@keyframes tapped { from { opacity: 0.9; transform: scale(0.7); } to { opacity: 0; transform: scale(2.1); } }
 .tell { position: absolute; left: var(--out); top: 53cqw; width: 48cqw; font-size: 17px; line-height: 1.5; color: var(--soft); }
 .tell b { color: var(--text); font-weight: 650; }
 @container pop (max-width: 559.98px) {
@@ -471,14 +473,14 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
 .memo .got::before { background: #ecc04f; box-shadow: none; }
 .dots3 { display: flex; gap: 0.6em; padding: 1em 1.1em; background: #2e2f37; }
 .dots3 i { width: 0.95em; height: 0.95em; border-radius: 50%; background: #575965; }
-.ntc { display: flex; align-items: center; gap: 0.75em; text-align: left; background: #f6f5f8; color: #17171b; transition: opacity 0.25s, transform 0.35s var(--ease), background 0.15s; }
-.ntc:hover { background: #fff; }
+.ntc { display: flex; align-items: center; gap: 0.75em; text-align: left; background: #26272d; color: var(--text); transition: opacity 0.25s, transform 0.35s var(--ease), background 0.15s; }
+.ntc:hover { background: #303138; }
 .ico { flex: none; overflow: hidden; }
 .ico img { width: 124.5%; height: auto; margin: -12.2% 0 0 -12.2%; }
 .say2 { display: grid; flex: 1; min-width: 0; line-height: 1.32; }
 .say2 b { font-weight: 700; }
-.ntc small { align-self: flex-start; font-size: 0.85em; color: #7b7c87; }
-.onmac { position: absolute; z-index: 6; right: 1em; top: 3.3em; width: 25.5em; max-width: calc(100% - 2em); padding: 0.85em 0.95em; border-radius: 1.3em; font-size: max(1.2em, 11.5px); box-shadow: 0 1.2em 2.6em -0.6em #24020f; }
+.ntc small { align-self: flex-start; font-size: 0.85em; color: #a9abb8; }
+.onmac { position: absolute; z-index: 6; right: 1em; top: 3.3em; width: 25.5em; max-width: calc(100% - 2em); padding: 0.85em 0.95em; border-radius: 1.3em; font-size: max(1.2em, 11.5px); box-shadow: 0 0 0 1px #4a4c57, 0 1.2em 2.6em -0.6em #24020f; }
 .onmac .ico { width: 2.9em; height: 2.9em; border-radius: 0.7em; }
 .alerts .ph { --pw: 26.5; --px: 0; --py: 11.5; z-index: 7; font-size: calc(var(--pw) * 1cqw / 20); box-shadow: 0 0 0 1.5px #6a6d80, 0 2.4em 5em -1em #000; }
 .alerts .screen { position: relative; }
@@ -491,7 +493,7 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
 .lock > * { position: relative; }
 .day { font: 600 max(1.06em, 9px)/1.3 var(--sans); color: #ffe1ec; white-space: nowrap; }
 .oclock { font: 650 5.9em/1.05 var(--sans); letter-spacing: -0.035em; color: #fff; }
-.onphone { width: 100%; margin-top: 1.7em; padding: 0.75em; border-radius: 1.45em; gap: 0.6em; font-size: max(1.13em, 10.5px); }
+.onphone { box-shadow: 0 0 0 1px #4a4c57; width: 100%; margin-top: 1.7em; padding: 0.75em; border-radius: 1.45em; gap: 0.6em; font-size: max(1.13em, 10.5px); }
 .onphone .ico { width: 2.5em; height: 2.5em; border-radius: 0.6em; }
 .onphone .say2 { line-height: 1.25; }
 .bar2 { position: absolute; bottom: 0.6em; width: 7em; height: 0.3em; border-radius: 1em; background: #fff; }
