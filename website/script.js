@@ -14,7 +14,6 @@
   const chat = $("#chat"), term = $("#term"), ask = $("#ask"), form = $("#say"), input = $("#input"), ghost = $("#ghost"), chips = $("#chips");
   const next = $("#next"), asksButton = $("#asks"), acct = $("#acct"), diff = $("#diff");
   const count = $("#count"), badge = $("#badge");
-  const pops = $("#pops"), pieces = $$(".piece", pops);
   const download = $("[data-dl]").href, first = term.innerHTML, firstChips = chips.innerHTML;
   let current = -1, told = new Set([0]), token = 0, playing = false, allRead = false, dwell = 0;
 
@@ -267,7 +266,6 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || sheet.open) return;
     if (note.classList.contains("open")) return keep(false);
-    if (pops.classList.contains("one")) return putBack(null);
     if (alerts.matches(".macopen, .phopen")) return [mac, phone].forEach((device) => look(device, false));
     if ($(".ver").open) { $(".ver").open = false; return; }
     if (!ask.hidden) { asking(false); if (wide.matches) input.focus({ preventScroll: true }); }
@@ -539,7 +537,7 @@
 
   function tick() {
     const now = new Date();
-    $$("[data-clock]", alerts).forEach((clock) => { clock.textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); });
+    $$("[data-clock]").forEach((clock) => { clock.textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); });
     $("#day").textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   }
   tick();
@@ -621,29 +619,40 @@
 
   $("#new").addEventListener("click", replay);
 
-  // The phone: a piece goes back to its place on it, and the whole screen lights up behind.
+  // The phone: Yes goes along the line to the Mac, and what Claude did comes back
 
-  function putBack(piece) {
-    const wanted = piece && !piece.classList.contains("on") ? piece : null;
-    pops.classList.toggle("one", !!wanted);
-    pieces.forEach((other) => {
-      other.classList.toggle("on", other === wanted);
-      other.setAttribute("aria-pressed", other === wanted);
-    });
-    $$(".shots img", pops).forEach((shot) => shot.classList.toggle("on", !!wanted && shot.getAttribute("src") === wanted.getAttribute("href")));
+  const far = $("#far"), tap = $("#tap"), wire = $(".wire", far);
+  const taps = ["Tap Yes on the phone", "Claude is working", "Tap Review on the phone", "Start again"];
+  let answered = false;
+
+  function step(n) {
+    far.dataset.step = n;
+    tap.setAttribute("aria-label", taps[n]);
   }
 
-  pieces.forEach((piece) => { piece.setAttribute("role", "button"); piece.setAttribute("aria-pressed", false); });
-  pops.addEventListener("click", (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    const piece = e.target.closest(".piece");
-    if (piece) { e.preventDefault(); return putBack(piece); }
-    if (e.target.closest(".ph")) putBack(pieces[pieces.findIndex((other) => other.classList.contains("on")) + 1]);
-  });
-  pops.addEventListener("keydown", (e) => {
-    const piece = e.key === " " && e.target.closest(".piece");
-    if (piece) { e.preventDefault(); putBack(piece); }
-  });
+  async function sayYes() {
+    if (answered) return;
+    answered = true;
+    far.classList.add("pressed");
+    await sleep(moves ? 320 : 0);
+    wire.classList.remove("back");
+    await sleep(moves ? 600 : 0);
+    step(1);
+    await sleep(1700);
+    wire.classList.add("back");
+    await sleep(moves ? 600 : 0);
+    far.classList.remove("pressed");
+    step(2);
+  }
+
+  function askAgain() {
+    answered = false;
+    step(0);
+  }
+
+  wire.classList.add("back");
+  askAgain();
+  tap.addEventListener("click", () => [sayYes, () => {}, () => step(3), askAgain][far.dataset.step]());
 
   // Watching what is on screen
 
@@ -659,6 +668,12 @@
       if (entry.target.id === "notify" && moves) setTimeout(() => ring(alerts.dataset.kind), 500);
     }), { rootMargin: "0px 0px -14% 0px" });
     files.forEach((file) => { spy.observe(file); seen.observe(file); });
+    const near = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      near.disconnect();
+      setTimeout(sayYes, 1500);
+    }, { threshold: 0.6 });
+    if (moves) near.observe(far);
   } else {
     files.forEach((file) => file.classList.add("seen"));
   }

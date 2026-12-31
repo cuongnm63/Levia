@@ -51,7 +51,7 @@ html:not(.js) .tabs a.on { background: var(--track); }
 .pane { margin: 0 0 54px; }
 .pane > .wbox { border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pane figcaption { padding: 0 60px; }
-.pop { margin: 40px -34px 0; }
+.pop { --out: 34px; margin-top: 40px; }
 .about { max-width: none; margin: 0; padding: 0 60px 40px; }
 .actions { padding: 10px 16px; }
 
@@ -87,7 +87,7 @@ html:not(.js) .tabs a.on { background: var(--track); }
   .tabs a { padding: 0 10px; font-size: 14px; }
   .gh { display: none; }
   .page { padding: 44px 40px 52px; }
-  .pop { margin: 40px -24px 0; }
+  .pop { --out: 24px; margin-top: 40px; }
   .pane figcaption, .about { padding-left: 40px; padding-right: 40px; }
   .files li .cnt, .acct b { display: none; }
 }
