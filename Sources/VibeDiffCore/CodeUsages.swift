@@ -210,6 +210,11 @@ extension GitClient {
     @concurrent public func usages(of definitions: [CodeDefinition], in tree: SyntaxTree, path: String) async throws -> [CodeUsages] {
         let definitions = definitions.prefix(Self.usageNameLimit)
         var found = [CodeUsages](repeating: CodeUsages(), count: definitions.count)
+        // Who uses a package is for others to say.
+        if ModuleResolver.isInstalled(path) {
+            for index in found.indices { found[index].mayBeUsed = true }
+            return found
+        }
         let owners = Set(definitions.compactMap(\.owner)), own = NameScan(tree, names: owners.union(definitions.map(\.name)))
         var passed = Set(own.uses.filter(\.isPassed).map(\.name))
         func add(_ use: NameScan.Use, to index: Int, in file: String, _ text: TextLines) {

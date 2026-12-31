@@ -29,6 +29,15 @@ enum CodeBinding: Equatable, Sendable {
     case module(String)
 }
 
+/// What `import { name }` gets from a file.
+struct CodeExport {
+    var binding: CodeBinding?
+    /// The modules that the file passes on as a whole.
+    var others: [String] = []
+    /// `React` in `export = React`: the names of the file are its members.
+    var whole: CodeBinding?
+}
+
 private extension TSNode {
     var type: String { String(cString: ts_node_type(self)) }
     var parent: TSNode? {
@@ -245,40 +254,91 @@ private struct CodeScopes {
 
     // MARK: What a file gives to others
 
-    /// What `import { name }` gets; otherwise the modules that the file passes on as a whole.
-    func export(_ name: String) -> (binding: CodeBinding?, others: [String]) {
-        var others: [String] = []
-        for statement in root.children {
+    /// The top of the file, and of the modules it declares by name: `declare module 'fs' { … }`.
+    private var tops: [TSNode] {
+        [root] + root.children.compactMap { statement in
+            guard statement.type == "ambient_declaration", let module = statement.child(ofType: "module"), module.child("name")?.type == "string" else { return nil }
+            return module.child("body")
+        }
+    }
+
+    /// Also those behind a condition: `if (isProduction) { module.exports = require('./a') } else { … }`.
+    private func statements(of node: TSNode) -> [TSNode] {
+        node.children.flatMap { statement -> [TSNode] in
+            guard statement.type == "if_statement" else { return [statement] }
+            return [statement.child("consequence"), statement.child("alternative")].compactMap { $0 }.flatMap { branch in
+                switch branch.type {
+                case "statement_block": statements(of: branch)
+                case "else_clause": branch.children.flatMap { $0.type == "statement_block" ? statements(of: $0) : [$0] }
+                default: [branch]
+                }
+            }
+        }
+    }
+
+    func export(_ name: String) -> CodeExport {
+        var export = CodeExport()
+        for top in tops {
+            find(name, in: top, &export)
+            if export.binding != nil { return export }
+        }
+        // A package can wrap all of it in a function.
+        if let node = nodes(named: name).first(where: { isExport($0) }) { export.binding = node.parent?.parent.flatMap { exported($0.child("right")) } ?? node.local }
+        return export
+    }
+
+    private func isExport(_ name: TSNode) -> Bool {
+        guard name.type == "property_identifier", let owner = name.parent, owner.type == "member_expression", ["exports", "module.exports"].contains(owner.child("object").map(text)),
+              let assignment = owner.parent, assignment.type == "assignment_expression", owner.isSame(assignment.child("left")) else { return false }
+        return assignment.child("right").map { !text($0).hasSuffix("void 0") } == true
+    }
+
+    private func find(_ name: String, in top: TSNode, _ export: inout CodeExport) {
+        var required: [String] = []
+        for statement in statements(of: top) {
             if statement.type == "export_statement" {
                 let module = string(statement.child("source"))
                 if let clause = statement.child(ofType: "export_clause") {
                     for specifier in clause.children where (specifier.child("alias") ?? specifier.child("name")).map(text) == name {
                         guard let inner = specifier.child("name").map(text) else { continue }
-                        if let module { return (.imported(module: module, name: inner), []) }
-                        return (binding(inner, in: root) ?? specifier.local, [])
+                        export.binding = module.map { .imported(module: $0, name: inner) } ?? binding(inner, from: top) ?? specifier.local
+                        return
                     }
                 } else if let module {
-                    guard let namespace = statement.child(ofType: "namespace_export") else { others.append(module); continue }
-                    if namespace.children.first.map(text) == name { return (.module(module), []) }
-                } else if name == "default", !(0..<ts_node_child_count(statement)).allSatisfy({ ts_node_child(statement, $0).type != "default" }) {
-                    return (exported(statement.child("value") ?? statement.child("declaration")) ?? statement.local, [])
+                    guard let namespace = statement.child(ofType: "namespace_export") else { export.others.append(module); continue }
+                    if namespace.children.first.map(text) == name { return export.binding = .module(module) }
+                } else if has("=", statement) {
+                    // `export = React`
+                    export.whole = exported(statement.children.first)
+                    if name == "default" { return export.binding = export.whole ?? statement.local }
+                } else if name == "default", has("default", statement) {
+                    return export.binding = exported(statement.child("value") ?? statement.child("declaration")) ?? statement.local
                 }
-            } else if statement.type == "expression_statement", let assignment = statement.children.first, assignment.type == "assignment_expression",
-                      let left = assignment.child("left").map(text), let right = assignment.child("right") {
-                if left == "exports.\(name)" || left == "module.exports.\(name)" { return (exported(right) ?? statement.local, []) }
-                if left == "module.exports", name == "default" { return (exported(right) ?? statement.local, []) }
+            } else if statement.type == "expression_statement", var assignment = statement.children.first, assignment.type == "assignment_expression" {
+                // `exports = module.exports = createApplication`
+                if assignment.child("left").map(text) == "exports", let inner = assignment.child("right"), inner.type == "assignment_expression" { assignment = inner }
+                guard let left = assignment.child("left").map(text), let right = assignment.child("right"), !text(right).hasSuffix("void 0") else { continue }
+                if left == "exports.\(name)" || left == "module.exports.\(name)" { return export.binding = exported(right) ?? statement.local }
+                guard left == "module.exports" else { continue }
+                if let module = self.required(right) { required.append(module) } else { export.whole = exported(right) ?? statement.local }
             }
         }
-        return (name == "default" ? nil : binding(name, in: root), others)
+        // The version for development is the one to read.
+        required = required.filter { !$0.contains("production") } + required.filter { $0.contains("production") }
+        export.others += required
+        export.binding = name == "default" ? export.whole : binding(name, in: top)
     }
+
+    private func has(_ token: String, _ statement: TSNode) -> Bool { (0..<ts_node_child_count(statement)).contains { ts_node_child(statement, $0).type == token } }
 
     /// What stands behind an exported value: `Button` in `memo(forwardRef(Button))`.
     private func exported(_ value: TSNode?) -> CodeBinding? {
         guard let value else { return nil }
         switch value.type {
-        case "identifier": return binding(text(value), in: root)
+        case "identifier": return binding(text(value), from: value)
         case "call_expression": return value.child("arguments")?.children.lazy.compactMap { exported($0) }.first
         case "as_expression", "satisfies_expression", "parenthesized_expression": return value.children.first.flatMap(exported)
+        case "object": return value.local
         default: return value.child("name")?.local
         }
     }
@@ -290,15 +350,14 @@ private struct CodeScopes {
         guard let found = node(at: byte) else { return nil }
         let holder = ["identifier", "type_identifier", "property_identifier"].contains(found.type) ? found.parent ?? found : found
         let owner = ["identifier", "type_identifier"].contains(found.type) ? text(found) : nil
-        if let body = body(holder) {
-            for part in body.children {
-                let key = part.child("name") ?? part.child("property") ?? part.child("key") ?? part
-                if ["property_identifier", "private_property_identifier", "shorthand_property_identifier", "string"].contains(key.type), [text(key), string(key)].contains(name) {
-                    if key.type == "shorthand_property_identifier" || part.child("value")?.type == "identifier",
-                       let target = binding(key.type == "shorthand_property_identifier" ? name : text(part.child("value")!), from: body) { return target }
-                    return key.local
-                }
-                if part.type == "export_statement" || part.child("name")?.type.hasSuffix("identifier") == true, let found = declared(name, by: part) { return found }
+        if let body = body(holder), let found = member(name, in: body) { return found }
+        if let owner {
+            // A function or a value, and a namespace or an interface of the same name.
+            for statement in tops.flatMap(\.children) {
+                var node = statement
+                while ["export_statement", "ambient_declaration"].contains(node.type), let inner = node.child("declaration") ?? node.children.first { node = inner }
+                guard !node.isSame(holder), node.child("name").map(text) == owner, let body = body(node), let found = member(name, in: body) else { continue }
+                return found
             }
         }
         // `Menu.Item = Item`
@@ -310,21 +369,101 @@ private struct CodeScopes {
         return nil
     }
 
-    /// Lines where an object has a function of this name: `send: () => …`.
-    func functionProperties(named name: String) -> [Int] {
+    private func member(_ name: String, in body: TSNode) -> CodeBinding? {
+        for part in body.children {
+            let key = part.child("name") ?? part.child("property") ?? part.child("key") ?? part
+            if ["property_identifier", "private_property_identifier", "shorthand_property_identifier", "string"].contains(key.type), [text(key), string(key)].contains(name) {
+                if key.type == "shorthand_property_identifier" || part.child("value")?.type == "identifier",
+                   let target = binding(key.type == "shorthand_property_identifier" ? name : text(part.child("value")!), from: body) { return target }
+                return key.local
+            }
+            if ["export_statement", "lexical_declaration", "variable_declaration"].contains(part.type) || part.child("name")?.type.hasSuffix("identifier") == true,
+               let found = declared(name, by: part) { return found }
+        }
+        return nil
+    }
+
+    /// Where the value, class or type whose name begins at `byte` has its members from: its type, or what it extends.
+    func bases(ofNameAt byte: Int) -> [CodeReference] {
+        guard let holder = node(at: byte)?.parent else { return [] }
+        return switch holder.type {
+        case "variable_declarator", "property_signature", "public_field_definition": holder.child("type").map(references) ?? []
+        case "interface_declaration": holder.child(ofType: "extends_type_clause").map(references) ?? []
+        case "class_declaration", "abstract_class_declaration": holder.child(ofType: "class_heritage").map(references) ?? []
+        case "type_alias_declaration": holder.child("value").map(references) ?? []
+        default: []
+        }
+    }
+
+    private func references(_ type: TSNode) -> [CodeReference] {
+        switch type.type {
+        case "identifier", "type_identifier": return binding(text(type), from: type).map { [.binding($0)] } ?? []
+        case "nested_type_identifier", "member_expression":
+            guard let leaf = type.child("name") ?? type.child("property"), let (_, _, reference) = member(leaf, text(leaf), of: type.child("module") ?? type.child("object")) else { return [] }
+            return [reference]
+        case "generic_type":
+            let own = type.child("name").map(references) ?? []
+            // `Readonly<Props>`
+            return own.isEmpty ? type.child("type_arguments")?.children.first.map(references) ?? [] : own
+        case "type_annotation", "intersection_type", "union_type", "parenthesized_type", "type_query", "extends_type_clause", "class_heritage", "extends_clause", "implements_clause":
+            return type.children.flatMap(references)
+        default: return []
+        }
+    }
+
+    private func nodes(named name: String) -> [TSNode] {
         let key = Array(name.utf8)
         guard !key.isEmpty, bytes.count >= key.count else { return [] }
-        var lines: [Int] = [], start = 0
+        var nodes: [TSNode] = [], start = 0
         while let found = bytes[start...].firstIndex(of: key[0]), found + key.count <= bytes.count {
             start = found + 1
-            guard bytes[found..<(found + key.count)].elementsEqual(key), let node = node(at: found), node.type == "property_identifier", node.bytes.lowerBound == found, text(node) == name,
-                  let pair = node.parent, pair.type == "pair", node.isSame(pair.child("key")), pair.child("value").map(CodeOutline.isFunction) == true else { continue }
-            lines.append(node.firstLine)
+            guard bytes[found..<(found + key.count)].elementsEqual(key), let node = node(at: found), node.bytes == found..<(found + key.count) else { continue }
+            nodes.append(node)
         }
-        return lines
+        return nodes
+    }
+
+    /// Lines where an object has a function of this name: `send: () => …`.
+    func functionProperties(named name: String) -> [Int] {
+        nodes(named: name).filter { node in
+            guard node.type == "property_identifier", let pair = node.parent, pair.type == "pair", node.isSame(pair.child("key")) else { return false }
+            return pair.child("value").map(CodeOutline.isFunction) == true
+        }.map(\.firstLine)
+    }
+
+    private static let members: Set<String> = ["method_signature", "property_signature", "method_definition", "abstract_method_signature", "public_field_definition"]
+    private static let declarations: Set<String> = [
+        "function_signature", "function_declaration", "generator_function_declaration", "class_declaration", "abstract_class_declaration", "interface_declaration",
+        "type_alias_declaration", "enum_declaration", "internal_module",
+    ]
+
+    /// Where a file of a package declares a name, one place for each class or type that has it. `owner` is that one.
+    func declarations(of name: String, isMember: Bool) -> [(line: Int, owner: String?)] {
+        var found: [(line: Int, owner: String?)] = []
+        for node in nodes(named: name) {
+            guard let parent = node.parent else { continue }
+            if !isExport(node) {
+                guard node.isSame(parent.child("name")) else { continue }
+                let isValue = !isMember && parent.type == "variable_declarator" && isAtTop(parent) && parent.child("value").flatMap(required) == nil
+                guard isValue || (isMember ? Self.members : Self.declarations).contains(parent.type) else { continue }
+            }
+            var owner: TSNode? = parent.parent
+            while let current = owner, !Self.declarations.contains(current.type) { owner = current.parent }
+            let ownerName = owner?.child("name").map(text)
+            // The other forms of a function follow it.
+            if found.last.map({ $0.owner == ownerName }) != true { found.append((node.firstLine, ownerName)) }
+        }
+        return found
+    }
+
+    private func isAtTop(_ declarator: TSNode) -> Bool {
+        var node = declarator.parent?.parent
+        while let current = node, ["export_statement", "ambient_declaration"].contains(current.type) { node = current.parent }
+        return node.map { $0.type == "program" || $0.parent?.type == "module" || $0.parent?.type == "internal_module" } ?? false
     }
 
     private func body(_ holder: TSNode) -> TSNode? {
+        if holder.type == "object" { return holder }
         if let body = holder.child("body"), body.type != "statement_block" || holder.type == "internal_module" || holder.type == "module" { return body }
         var value = holder.child("value")
         while let inner = value, inner.type != "object" {
@@ -359,7 +498,9 @@ extension SyntaxTree {
         }
     }
 
-    func export(_ name: String) -> (binding: CodeBinding?, others: [String]) { withScopes { $0.export(name) } }
+    func export(_ name: String) -> CodeExport { withScopes { $0.export(name) } }
+    func bases(ofNameAt byte: Int) -> [CodeReference] { withScopes { $0.bases(ofNameAt: byte) } }
+    func declarations(of name: String, isMember: Bool) -> [(line: Int, owner: String?)] { withScopes { $0.declarations(of: name, isMember: isMember) } }
     func functionProperties(named name: String) -> [Int] { withScopes { $0.functionProperties(named: name) } }
     func member(_ name: String, ofNameAt byte: Int) -> CodeBinding? { withScopes { $0.member(name, ofNameAt: byte) } }
 }

@@ -5,7 +5,7 @@ struct ModuleResolver {
     enum Target: Equatable {
         /// Relative to the repository.
         case file(String)
-        /// Installed from outside the project.
+        /// From outside the project, without a file of it here.
         case package(String)
     }
 
@@ -32,14 +32,28 @@ struct ModuleResolver {
 
     private mutating func resolvePlain(_ module: String, from file: String) -> Target? {
         let folder = (rootPath + "/" + file as NSString).deletingLastPathComponent
-        if module.hasPrefix(".") { return self.file(at: folder + "/" + module).map(Target.file) }
-        if module.hasPrefix("node:") { return .package(module) }
+        let isInstalled = Self.isInstalled(file)
+        if module.hasPrefix(".") {
+            guard isInstalled else { return self.file(at: folder + "/" + module).map(Target.file) }
+            return installed(folder + "/" + module, prefersTypes: Self.isDeclaration(file)).map(Target.file)
+        }
         let folders = self.folders(upFrom: folder)
-        for folder in folders {
+        if module.hasPrefix("node:") || (isInstalled && Self.ofNode.contains(module)) { return ofNode(module, in: folders) }
+        for folder in folders where !isInstalled {
             guard let config = config(in: folder) else { continue }
             for path in config.targets(of: module) { if let found = self.file(at: path) { return .file(found) } }
         }
-        return package(module, in: folders)
+        return package(module, in: folders) ?? (Self.ofNode.contains(module) ? ofNode(module, in: folders) : nil)
+    }
+
+    static func isInstalled(_ path: String) -> Bool { path.hasPrefix("node_modules/") || path.contains("/node_modules/") }
+    static func isDeclaration(_ path: String) -> Bool { [".d.ts", ".d.mts", ".d.cts"].contains { path.hasSuffix($0) } }
+
+    /// The folder of the package that an installed file belongs to.
+    static func packageFolder(of path: String) -> String? {
+        guard let range = path.range(of: "node_modules/", options: .backwards) else { return nil }
+        let parts = path[range.upperBound...].split(separator: "/")
+        return path[..<range.upperBound] + parts.prefix(parts.first?.hasPrefix("@") == true ? 2 : 1).joined(separator: "/")
     }
 
     /// From `folder` up to the top of the repository.
@@ -84,19 +98,112 @@ struct ModuleResolver {
         let parts = module.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         let count = module.hasPrefix("@") ? 2 : 1
         guard parts.count >= count, !parts.contains(""), !parts.contains("..") else { return nil }
-        let name = parts.prefix(count).joined(separator: "/")
+        let name = parts.prefix(count).joined(separator: "/"), inside = parts.dropFirst(count).joined(separator: "/")
+        let typesName = "@types/" + (count == 2 ? parts[0].dropFirst() + "__" + parts[1] : parts[0])
+        var installed: [String] = []
         for folder in folders {
-            guard let real = Self.canonical(folder + "/node_modules/" + name), Self.isFolder(real) == true else { continue }
-            // One of the project's own is a link to its folder.
-            guard real.hasPrefix(rootPath + "/"), !real.contains("/node_modules/") else { return .package(name) }
-            return ownFile(in: real, parts.dropFirst(count).joined(separator: "/")).map(Target.file)
+            let modules = folder + "/node_modules/"
+            if let real = Self.canonical(modules + name), Self.isFolder(real) == true {
+                // One of the project's own is a link to its folder.
+                if real.hasPrefix(rootPath + "/"), !real.contains("/node_modules/") { return ownFile(in: real, inside).map(Target.file) }
+                installed.append(modules + name)
+                if let types = types(in: modules + name, inside) { return .file(types) }
+            }
+            if let types = types(in: modules + typesName, inside) { return .file(types) }
         }
-        return nil
+        guard !installed.isEmpty else { return nil }
+        return installed.lazy.compactMap { code(in: $0, inside) }.first.map(Target.file) ?? .package(name)
+    }
+
+    /// What Node.js brings itself is described by `@types/node`, one file for each module.
+    private func ofNode(_ module: String, in folders: [String]) -> Target? {
+        let name = module.hasPrefix("node:") ? String(module.dropFirst(5)) : module
+        guard !name.isEmpty, !name.split(separator: "/").contains("..") else { return nil }
+        return folders.lazy.compactMap { relative($0 + "/node_modules/@types/node/" + name + ".d.ts") }.first.map(Target.file) ?? .package(module)
+    }
+
+    private static let ofNode: Set<String> = [
+        "assert", "assert/strict", "async_hooks", "buffer", "child_process", "cluster", "console", "constants", "crypto", "dgram", "diagnostics_channel", "dns", "dns/promises",
+        "domain", "events", "fs", "fs/promises", "http", "http2", "https", "inspector", "module", "net", "os", "path", "path/posix", "path/win32", "perf_hooks", "process",
+        "punycode", "querystring", "readline", "readline/promises", "repl", "stream", "stream/consumers", "stream/promises", "stream/web", "string_decoder", "timers",
+        "timers/promises", "tls", "tty", "url", "util", "util/types", "v8", "vm", "wasi", "worker_threads", "zlib",
+    ]
+
+    /// Relative to the repository. What a link leads out of it to keeps the path with the link: pnpm and worktrees do that.
+    private func relative(_ path: String) -> String? {
+        let path = (path as NSString).standardizingPath
+        guard Self.isFolder(path) == false, let real = Self.canonical(path) else { return nil }
+        guard let found = [real, path].first(where: { $0.hasPrefix(rootPath + "/") }).map({ String($0.dropFirst(rootPath.count + 1)) }) else { return nil }
+        return Self.isInstalled(found) ? found : nil
+    }
+
+    private func installed(_ path: String, prefersTypes: Bool) -> String? {
+        let types = declaration(at: path), code = script(at: path)
+        return prefersTypes ? types ?? code : code ?? types
+    }
+
+    private func script(at path: String) -> String? {
+        ([path] + Self.endings.map { path + $0 } + Self.endings.map { path + "/index" + $0 }).lazy.compactMap(relative).first
+    }
+
+    /// `index.d.ts` beside `index.js`.
+    private func declaration(at path: String) -> String? {
+        if Self.isDeclaration(path) { return relative(path) }
+        var candidates: [String] = []
+        for (ending, types) in [(".js", ".d.ts"), (".jsx", ".d.ts"), (".mjs", ".d.mts"), (".cjs", ".d.cts")] where path.hasSuffix(ending) { candidates.append(path.dropLast(ending.count) + types) }
+        candidates += [".d.ts", ".d.mts", ".d.cts", "/index.d.ts", "/index.d.mts"].map { path + $0 }
+        if path.hasSuffix(".ts") || path.hasSuffix(".tsx") { candidates.append(path) }
+        return candidates.lazy.compactMap(relative).first
+    }
+
+    private static func manifest(in folder: String) -> [String: Any] {
+        (try? Data(contentsOf: URL(fileURLWithPath: folder + "/package.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+    }
+
+    private func types(in folder: String, _ inside: String) -> String? {
+        guard Self.isFolder(folder) == true else { return nil }
+        let package = Self.manifest(in: folder), exported = Self.exported(inside, by: package)
+        var paths = exported.filter { $0.conditions.contains { $0.hasPrefix("types") } }.map(\.path)
+        if inside.isEmpty { paths += ["types", "typings"].compactMap { package[$0] as? String } }
+        paths += exported.map(\.path)
+        if inside.isEmpty { paths += ["module", "main"].compactMap { package[$0] as? String } + ["index"] } else { paths.append(inside) }
+        if let found = paths.lazy.compactMap({ self.declaration(at: folder + "/" + $0) }).first { return found }
+        return inside.isEmpty ? nil : types(in: folder + "/" + inside, "")
+    }
+
+    private func code(in folder: String, _ inside: String) -> String? {
+        let package = Self.manifest(in: folder)
+        var paths = Self.exported(inside, by: package).map(\.path)
+        paths += inside.isEmpty ? ["module", "main"].compactMap { package[$0] as? String } + ["index"] : [inside]
+        if let found = paths.lazy.compactMap({ self.script(at: folder + "/" + $0) }).first { return found }
+        return inside.isEmpty || Self.isFolder(folder + "/" + inside) != true ? nil : code(in: folder + "/" + inside, "")
+    }
+
+    /// What `exports` in a `package.json` names for a path in the package, the best for reading first.
+    private static func exported(_ inside: String, by package: [String: Any]) -> [(path: String, conditions: [String])] {
+        guard let exports = package["exports"] else { return [] }
+        let wanted = inside.isEmpty ? "." : "./" + inside
+        let entries = (exports as? [String: Any]).flatMap { $0.keys.contains { $0.hasPrefix(".") } ? $0 : nil } ?? [".": exports]
+        // The most exact pattern counts.
+        guard let (pattern, value) = entries.filter({ PathConfig.match(wanted, $0.key) != nil }).max(by: { $0.key.count < $1.key.count }),
+              let match = PathConfig.match(wanted, pattern) else { return [] }
+        let order = ["types", "development", "import", "module", "default", "node", "browser", "require", "production"]
+        func collect(_ value: Any, _ conditions: [String]) -> [(path: String, conditions: [String])] {
+            switch value {
+            case let text as String: return [(text.replacingOccurrences(of: "*", with: match), conditions)]
+            case let list as [Any]: return list.flatMap { collect($0, conditions) }
+            case let choices as [String: Any]:
+                func rank(_ key: String) -> Int { order.firstIndex(of: key) ?? 4 }
+                return choices.sorted { (rank($0.key), $0.key) < (rank($1.key), $1.key) }.flatMap { collect($0.value, conditions + [$0.key]) }
+            default: return []
+            }
+        }
+        return collect(value, [])
     }
 
     /// The source where there is one, not what was built from it.
     private func ownFile(in folder: String, _ inside: String) -> String? {
-        let package = (try? Data(contentsOf: URL(fileURLWithPath: folder + "/package.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+        let package = Self.manifest(in: folder)
         var paths: [String] = []
         if let exports = package["exports"] {
             let wanted = inside.isEmpty ? "." : "./" + inside

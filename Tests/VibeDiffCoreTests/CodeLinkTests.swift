@@ -155,8 +155,66 @@ import Testing
         }
         #expect(try await found("@shop/ui") == "packages/ui/src/button.tsx:2")
         #expect(try await found("@shop/ui/parts/button") == "packages/ui/src/button.tsx:2")
-        #expect(try await found("react") == "package react")
+        #expect(try await found("react") == "node_modules/react/index.js")
         #expect(try await found("node:fs") == "package node:fs")
+    }
+
+    @Test func namesOfInstalledPackages() async throws {
+        let modules = "node_modules/"
+        let files = [
+            ".gitignore": "node_modules\n",
+            // Its types are in a package of their own, and all of them members of what it exports.
+            modules + "ract/package.json": "{ \"main\": \"index.js\" }", modules + "ract/index.js": "module.exports = 1;\n",
+            modules + "@types/ract/package.json": "{ \"types\": \"index.d.ts\" }",
+            modules + "@types/ract/index.d.ts": "export = Ract;\ndeclare namespace Ract {\n  type Node = string;\n  function useIt(): void;\n  function useIt(a: Node): void;\n  const Part: Node;\n}\n",
+            modules + "@types/ract/dom.d.ts": "import { Node } from '.';\nexport function render(node: Node): void;\n",
+            // A value whose type is built from others.
+            modules + "axi/package.json": "{ \"exports\": { \".\": { \"types\": { \"import\": \"./types/main.d.ts\" }, \"default\": \"./main.js\" }, \"./parts/*\": \"./dist/*.js\" } }",
+            modules + "axi/main.js": "", modules + "axi/dist/cart.js": "", modules + "axi/dist/cart.d.ts": "export declare const cart: number;\n",
+            modules + "axi/types/main.d.ts": "import { Base } from './base.js';\ninterface Static extends Base {\n  create(): Static;\n}\ndeclare const axi: Static;\nexport default axi;\nexport { Base as Other };\n",
+            modules + "axi/types/base.js": "", modules + "axi/types/base.d.ts": "export declare class Base {\n  get(): void;\n}\n",
+            // One interface, added to from another file.
+            modules + "dash/index.d.ts": "/// <reference path=\"more/array.d.ts\" />\nexport = _;\ndeclare const _: _.Dash;\ndeclare namespace _ {\n  interface Dash {}\n}\n",
+            modules + "dash/more/array.d.ts": "declare module '../index' {\n  interface Chain {\n    chunk(): void;\n  }\n  interface Dash {\n    chunk(a: 1): void;\n    chunk(a: 2): void;\n  }\n}\n",
+            // No types at all.
+            modules + "plain/index.js": "'use strict';\nif (process.env.NODE_ENV === 'production') {\n  module.exports = require('./production.js');\n} else {\n  module.exports = require('./development.js');\n}\n",
+            modules + "plain/production.js": "exports.run = function () {};\n",
+            modules + "plain/development.js": "(function () {\n  function stop() {}\n  exports.run = function () {};\n  exports.stop = stop;\n})();\n",
+            modules + "serve/index.js": "exports = module.exports = create;\nfunction create() {}\nexports.Router = Router;\nfunction Router() {}\n",
+            modules + "@types/node/fs.d.ts": "declare module 'fs' {\n  export function read(): void;\n}\ndeclare module 'node:fs' {\n  export * from 'fs';\n}\n",
+        ]
+        func found(_ code: String) async throws -> String? { try await target("src/a.tsx", code, files)?.replacingOccurrences(of: modules, with: "") }
+        #expect(try await found("import { |useIt } from 'ract';\n") == "@types/ract/index.d.ts:4")
+        #expect(try await found("import Ract from 'ract';\nRact.|useIt();\n") == "@types/ract/index.d.ts:4")
+        #expect(try await found("import * as Ract from 'ract';\nconst a = <Ract.|Part />;\n") == "@types/ract/index.d.ts:6")
+        #expect(try await found("import { |render } from 'ract/dom';\n") == "@types/ract/dom.d.ts:2")
+        #expect(try await found("import '|ract';\n") == "@types/ract/index.d.ts")
+        #expect(try await found("import { |missing } from 'ract';\n") == "@types/ract/index.d.ts")
+        #expect(try await found("import axi from 'axi';\naxi.|create();\n") == "axi/types/main.d.ts:3")
+        #expect(try await found("import axi from 'axi';\naxi.|get();\n") == "axi/types/base.d.ts:2")
+        #expect(try await found("import { |Other } from 'axi';\n") == "axi/types/base.d.ts:1")
+        #expect(try await found("import { |cart } from 'axi/parts/cart';\n") == "axi/dist/cart.d.ts:1")
+        #expect(try await found("import _ from 'dash';\n_.|chunk();\n") == "dash/more/array.d.ts:6")
+        #expect(try await found("import { |chunk } from 'dash';\n") == "dash/more/array.d.ts:6")
+        #expect(try await found("import { |run } from 'plain';\n") == "plain/development.js:3")
+        #expect(try await found("import plain from 'plain';\nplain.|stop();\n") == "plain/development.js:2")
+        #expect(try await found("import |serve from 'serve';\n") == "serve/index.js:2")
+        #expect(try await found("import serve from 'serve';\nserve.|Router();\n") == "serve/index.js:4")
+        #expect(try await found("import { |read } from 'node:fs';\n") == "@types/node/fs.d.ts:2")
+        #expect(try await found("import { |read } from 'fs';\n") == "@types/node/fs.d.ts:2")
+    }
+
+    @Test func fromOneFileOfAPackageToAnother() async throws {
+        let files = [
+            ".gitignore": "node_modules\n", "src/other.ts": "export const other = 1;\nclass A {\n  send() {}\n}\n",
+            "node_modules/a/node_modules/b/index.d.ts": "export interface B {}\n", "node_modules/b/index.d.ts": "export interface Wrong {}\n",
+            "node_modules/a/send.d.ts": "export interface Sender {\n  send(): void;\n}\n",
+        ]
+        func found(_ code: String) async throws -> String? { try await target("node_modules/a/index.d.ts", code, files) }
+        #expect(try await found("import { |B } from 'b';\n") == "node_modules/a/node_modules/b/index.d.ts:1")
+        #expect(try await found("declare const a: 1;\na().|send();\n") == "node_modules/a/send.d.ts:2")
+        // The project's own files are not what a package means.
+        #expect(try await found("import { |other } from 'src/other';\n") == "nothing")
     }
 
     @Test func endingsAndBorders() async throws {

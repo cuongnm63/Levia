@@ -11,7 +11,7 @@ public struct CodePlace: Equatable, Sendable {
 public enum CodeTarget: Equatable, Sendable {
     /// More than one when only the name says what it could be; none for an environment variable that no file sets.
     case places([CodePlace])
-    /// It comes from a package that is not part of the project.
+    /// It comes from a package without a file here, such as `node:fs` without its types.
     case package(String)
     case nothing
 }
@@ -23,6 +23,11 @@ private struct LinkFollower {
     var trees: [String: SyntaxTree] = [:]
     /// Files can pass a name on in a circle.
     var visited: Set<String> = []
+    /// Where the first owner in a package is, and what its types are called: another file there can have the member.
+    var owner: (path: String, line: Int?)?
+    var ownerNames: Set<String> = []
+    /// The first name that was looked for in a file of a package.
+    var missing: (name: String, path: String)?
 
     init(_ client: GitClient, tree: SyntaxTree, path: String) {
         self.client = client
@@ -44,13 +49,14 @@ private struct LinkFollower {
 
     enum Found {
         case place(path: String, line: Int, byte: Int)
-        /// `isWhole`: that is what was asked for, not just the best there is.
+        /// `isWhole`: that is what was asked for, with all that it exports, not just the best there is.
         case file(String, isWhole: Bool)
         case package(String)
     }
 
     mutating func file(_ module: String, from path: String) async throws -> ModuleResolver.Target? {
         if let found = modules.resolve(module, from: path) { return found }
+        guard !ModuleResolver.isInstalled(path) else { return nil }
         return try await client.file(endingLike: module, from: path).map { .file($0) }
     }
 
@@ -75,39 +81,55 @@ private struct LinkFollower {
 
     private mutating func export(_ name: String, of path: String) async throws -> Found? {
         guard visited.insert(path + "\0" + name).inserted else { return nil }
+        if name != "default", ModuleResolver.isInstalled(path) { missing = missing ?? (name, path) }
         guard let tree = tree(path) else { return .file(path, isWhole: name == "default") }
-        let (binding, others) = tree.export(name)
-        if let binding { return try await follow(binding, in: path) ?? .file(path, isWhole: false) }
+        let export = tree.export(name)
+        if let binding = export.binding { return try await follow(binding, in: path) ?? .file(path, isWhole: false) }
         var package: Found?
-        for other in others {
+        for other in export.others {
             switch try await follow(.imported(module: other, name: name), in: path) {
             case .package(let name)?: package = package ?? .package(name)
             case .file(_, isWhole: false)?, nil: continue
             case let found?: return found
             }
         }
-        return package ?? .file(path, isWhole: false)
+        if let whole = export.whole, let found = try await member(name, of: follow(whole, in: path)) { return found }
+        // A package that Node.js requires has no default, and gets all of it for one.
+        return package ?? .file(path, isWhole: name == "default" && ModuleResolver.isInstalled(path))
     }
 
     mutating func member(_ name: String, of owner: CodeBinding, via names: [String], in path: String) async throws -> Found? {
-        var found = try await follow(owner, in: path), isModule = if case .module = owner { true } else { false }
-        for name in names + [name] {
-            found = try await member(name, of: found, isModule: isModule)
-            isModule = false
-        }
+        var found = try await follow(owner, in: path)
+        for name in names + [name] { found = try await member(name, of: found) }
         return found
     }
 
-    /// `isModule`: the owner is all that a file exports.
-    private mutating func member(_ name: String, of owner: Found?, isModule: Bool) async throws -> Found? {
+    private mutating func member(_ name: String, of owner: Found?) async throws -> Found? {
         switch owner {
         case .package(let package)?: return .package(package)
-        case .place(let file, _, let byte)?:
-            guard let binding = tree(file)?.member(name, ofNameAt: byte) else { return nil }
-            return try await follow(binding, in: file)
-        case .file(let file, _)?:
+        case .place(let file, let line, let byte)?:
+            guard let tree = tree(file) else { return nil }
+            if let binding = tree.member(name, ofNameAt: byte) { return try await follow(binding, in: file) }
+            guard ModuleResolver.isInstalled(file), visited.insert("\(file)\0\(byte)\0\(name)").inserted else { return nil }
+            self.owner = self.owner ?? (file, line)
+            // `exports = module.exports = create; exports.Router = Router`
+            if !ModuleResolver.isDeclaration(file), let binding = tree.export(name).binding { return try await follow(binding, in: file) }
+            for base in tree.bases(ofNameAt: byte) {
+                let found: Found?
+                switch base {
+                case .binding(let binding): found = try await follow(binding, in: file)
+                case .member(let type, let owner?, let via):
+                    ownerNames.insert(type)
+                    found = try await member(type, of: owner, via: via, in: file)
+                default: continue
+                }
+                if let found = try await member(name, of: found) { return found }
+            }
+            return nil
+        case .file(let file, let isWhole)?:
+            if ModuleResolver.isInstalled(file) { self.owner = self.owner ?? (file, nil) }
             if tree(file) != nil {
-                guard isModule else { return nil }
+                guard isWhole else { return nil }
                 let found = try await export(name, of: file)
                 if case .file(_, isWhole: false)? = found { return nil }
                 return found
@@ -124,20 +146,70 @@ private struct LinkFollower {
         let text = trees[path]?.text
         return CodePlace(path: path, line: line + 1, text: text.map { line < $0.count ? String($0[line].drop { $0.isWhitespace }.prefix(160)) : "" } ?? "")
     }
+
+    // MARK: The other files of a package
+
+    private static let fileLimit = 5_000, treeLimit = 40, placeLimit = 60
+
+    /// By name alone, in the package that the file at `path` belongs to: many add to a type from several files.
+    mutating func search(_ name: String, isMember: Bool, inPackageOf path: String) throws -> [CodePlace] {
+        guard let folder = ModuleResolver.packageFolder(of: path) else { return [] }
+        let wantsTypes = ModuleResolver.isDeclaration(path), root = client.layout.root
+        guard let files = FileManager.default.enumerator(atPath: root.appendingPathComponent(folder).path) else { return [] }
+        var paths: [String] = []
+        for case let file as String in files {
+            if file.hasSuffix("node_modules") { files.skipDescendants() }
+            let isWanted = wantsTypes ? ModuleResolver.isDeclaration(file) : [".js", ".mjs", ".cjs", ".ts"].contains { file.hasSuffix($0) } && !file.contains(".min.") && !file.contains("production")
+            if isWanted { paths.append(folder + "/" + file) }
+            if paths.count == Self.fileLimit { break }
+        }
+        // A package can have all of it twice, as `es` and `lib`.
+        let inside = path.dropFirst(folder.count + 1)
+        if let top = inside.firstIndex(of: "/"), case let own = paths.filter({ $0.hasPrefix(folder + "/" + inside[...top]) }), !own.isEmpty { paths = own }
+        func depth(_ file: String) -> Int { file == path ? 0 : file.utf8.count { $0 == UInt8(ascii: "/") } }
+        paths.sort { (depth($0), $0) < (depth($1), $1) }
+
+        let key = Data(name.utf8)
+        var trees: [(path: String, tree: SyntaxTree)] = []
+        for file in paths where trees.count < Self.treeLimit {
+            try Task.checkCancellation()
+            guard let data = try? Data(contentsOf: root.appendingPathComponent(file), options: .mappedIfSafe), data.range(of: key) != nil, let tree = tree(file) else { continue }
+            trees.append((file, tree))
+        }
+        func places(isMember: Bool) -> [(place: CodePlace, owner: String?)] {
+            trees.flatMap { file, tree in tree.declarations(of: name, isMember: isMember).map { (place(file, line: $0.line), $0.owner) } }
+        }
+        var found = places(isMember: isMember)
+        if found.isEmpty { found = places(isMember: !isMember) }
+        let own = found.filter { $0.owner.map(ownerNames.contains) == true }
+        return (own.isEmpty ? found : own).prefix(Self.placeLimit).map(\.place)
+    }
 }
 
 extension GitClient {
     /// Where a name is defined, or the file that an import means. `tree` is the file at `path`, which the link is in.
     @concurrent public func target(of link: CodeLink, in tree: SyntaxTree, path: String) async throws -> CodeTarget {
         var follower = LinkFollower(self, tree: tree, path: path)
-        let found: LinkFollower.Found?
+        var found: LinkFollower.Found?
         switch link.reference {
-        case .binding(let binding): found = try await follower.follow(binding, in: path)
+        case .binding(let binding):
+            found = try await follower.follow(binding, in: path)
+            if case .file(_, isWhole: false)? = found, let (name, file) = follower.missing {
+                let places = try follower.search(name, isMember: false, inPackageOf: file)
+                if !places.isEmpty { return .places(places) }
+            }
         case .environment(let name): return .places(EnvironmentFiles.places(of: name, from: path, in: layout.root))
         case .member(let name, let owner, let via):
-            let known = if let owner { try await follower.member(name, of: owner, via: via, in: path) } else { nil as LinkFollower.Found? }
-            guard let known else { return try await members(named: name) }
-            found = known
+            if let owner { found = try await follower.member(name, of: owner, via: via, in: path) }
+            if found == nil, let owner = follower.owner {
+                let places = try follower.search(name, isMember: true, inPackageOf: owner.path)
+                return .places(places.isEmpty ? [owner.line.map { follower.place(owner.path, line: $0) } ?? CodePlace(path: owner.path, line: nil, text: "")] : places)
+            }
+            if found == nil, ModuleResolver.isInstalled(path) {
+                let places = try follower.search(name, isMember: true, inPackageOf: path)
+                return places.isEmpty ? .nothing : .places(places)
+            }
+            if found == nil { return try await members(named: name) }
         }
         return switch found {
         case .place(let path, let line, _): .places([follower.place(path, line: line)])
