@@ -14,7 +14,7 @@ It changes your project only through what you type in the code and the git actio
 
 These are pictures of the app's real window, on an invented repository, with stand-ins for Claude Code, GitHub and Linear.
 
-Levia was called VibeDiff until version 1.8.4. Its settings, permissions and paired phones stay, so its folder in Application Support and some names in the source are still the old ones.
+Levia was called VibeDiff until the end of December 2026. Its settings, permissions and paired phones stay, so its folder in Application Support and some names in the source are still the old ones.
 
 Levia is an independent project. It is not made, checked or supported by Anthropic. Claude Code is a separate program that you install yourself.
 
@@ -224,7 +224,7 @@ Find in Files shows the lines it found with the colors they have in their files.
 
 ## Measured figures
 
-On an 8-core Apple silicon Mac (M1 Pro) with macOS 27.3. Memory is what Activity Monitor shows for Levia, version 1.9.0, with its windows on screen. Each project is an invented repository with nine changed files, one of them open, and a chat with a stand-in for Claude Code. The figures below the memory are of version 1.0.0 where no other is named; "large file" is a TypeScript file of 10,000 lines there, too.
+On an 8-core Apple silicon Mac (M1 Pro) with macOS 27.3. Memory is what Activity Monitor shows for Levia, version 0.9.0, with its windows on screen. Each project is an invented repository with nine changed files, one of them open, and a chat with a stand-in for Claude Code. The figures below the memory are of version 1.0.0 where no other is named; "large file" is a TypeScript file of 10,000 lines there, too.
 
 | What | Figure |
 |---|---|
@@ -238,7 +238,7 @@ On an 8-core Apple silicon Mac (M1 Pro) with macOS 27.3. Memory is what Activity
 | Memory over 30 minutes and 100 different files, version 1.0.0 | no growth |
 | From saving a file to seeing the change | about 0.5 seconds, at most 0.8 |
 | Our own drawing code, for the full code pane while scrolling the large file | at most 6 ms; single whole frames in split mode, with the work of macOS, reached 10.5 ms |
-| Processor time when nothing happens, with ten projects open, version 1.9.0 | 0.02 seconds in 30 seconds |
+| Processor time when nothing happens, with ten projects open, version 0.9.0 | 0.02 seconds in 30 seconds |
 | Memory with a repository of 100,000 files, version 1.1.0, Files shown, in a test program | 128 MB |
 | Opening a folder in that repository | 2 to 3 ms |
 

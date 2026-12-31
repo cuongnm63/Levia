@@ -1,8 +1,8 @@
 # Levia
 
-A macOS app that shows the changes Claude Code makes in a git repository: files, changes and scripts on the left, the diff in the middle, which can be typed in, with terminals and scripts below it, and on the right Claude Code in its own terminal window, a tab per chat. It exists to use little RAM. The designs and their reasons are in `docs/superpowers/specs/`; the chat specs there describe the chat Levia drew itself until 1.2, which was replaced by Claude Code's terminal window.
+A macOS app that shows the changes Claude Code makes in a git repository: files, changes and scripts on the left, the diff in the middle, which can be typed in, with terminals and scripts below it, and on the right Claude Code in its own terminal window, a tab per chat. It exists to use little RAM. The designs and their reasons are in `docs/superpowers/specs/`; the chat specs there describe the chat Levia drew itself until 0.2, which was replaced by Claude Code's terminal window.
 
-It was called VibeDiff until 1.8.4. What the user sees says Levia; the modules, the bundle identifier, the certificate, the keys of the settings, the names in the keychain, `~/Library/Application Support/VibeDiff`, the text a phone signs and what is set up on a server keep the old name: with a new one permissions, settings, tokens and paired phones would be lost.
+It was called VibeDiff until 0.8.4. There is no version 1 yet: what was published as 1.2.0 to 1.9.0 in December 2026 counts as 0.2.0 to 0.9.0, also in the comments and documents. What the user sees says Levia; the modules, the bundle identifier, the certificate, the keys of the settings, the names in the keychain, `~/Library/Application Support/VibeDiff`, the text a phone signs and what is set up on a server keep the old name: with a new one permissions, settings, tokens and paired phones would be lost.
 
 ## Commands
 

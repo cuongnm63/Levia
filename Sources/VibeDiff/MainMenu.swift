@@ -145,7 +145,7 @@ enum MainMenu {
         menu.addItem(item("Previous Change", #selector(ProjectWindowController.previousChange(_:)), arrow(NSUpArrowFunctionKey), .option))
         menu.addItem(item("Next File", #selector(ProjectWindowController.nextFile(_:)), "n"))
         menu.addItem(item("Previous File", #selector(ProjectWindowController.previousFile(_:)), "p"))
-        // The keys they had until 1.8.0, which hands still know.
+        // The keys they had until 0.8.0, which hands still know.
         menu.addItem(hidden(item("Next File", #selector(ProjectWindowController.nextFile(_:)), "]")))
         menu.addItem(hidden(item("Previous File", #selector(ProjectWindowController.previousFile(_:)), "[")))
         menu.addItem(item("Back", #selector(ProjectWindowController.goBack(_:)), arrow(NSLeftArrowFunctionKey), [.command, .option]))

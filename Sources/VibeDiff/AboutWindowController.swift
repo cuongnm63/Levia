@@ -50,7 +50,7 @@ final class AboutWindowController: NSWindowController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// "Version 1.8.0"; a build that is no app has none.
+    /// "Version 0.9.0"; a build that is no app has none.
     static var version: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { "Version \($0)" } ?? "A build without a version" }
 
     @objc private func openWebsite(_ sender: Any?) { NSWorkspace.shared.open(Self.website) }

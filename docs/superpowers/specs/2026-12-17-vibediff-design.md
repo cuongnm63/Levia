@@ -174,7 +174,7 @@ Version 1.0.0, release build, measured on 2026-12-17 and 2026-12-18 on an 8-core
 
 ### Memory with many projects
 
-Version 1.9.0 from its disk image, measured on 2026-12-31 on an M1 Pro with 32 GB and macOS 27.3. The app was a copy with a bundle identifier and a home folder of its own, so that it touched no settings, and `claude` a stand-in that printed 300 lines and waited. Ten invented repositories of 240 to 12,000 files, nine of them changed in each, were opened one after another with `open`. Each had three tabs, one of the changed files on screen and a chat. The memory is `ri_phys_footprint` of `proc_pid_rusage`, read ten times a second; it agreed with `footprint` and `top`. A figure is the median of the last two seconds before the next project, 3.6 seconds after the one before, and the page and the README have the median of three runs with the app in front.
+Version 0.9.0, then published as 1.9.0, from its disk image, measured on 2026-12-31 on an M1 Pro with 32 GB and macOS 27.3. The app was a copy with a bundle identifier and a home folder of its own, so that it touched no settings, and `claude` a stand-in that printed 300 lines and waited. Ten invented repositories of 240 to 12,000 files, nine of them changed in each, were opened one after another with `open`. Each had three tabs, one of the changed files on screen and a chat. The memory is `ri_phys_footprint` of `proc_pid_rusage`, read ten times a second; it agreed with `footprint` and `top`. A figure is the median of the last two seconds before the next project, 3.6 seconds after the one before, and the page and the README have the median of three runs with the app in front.
 
 | Open | Run 1 | Run 2 | Run 3 |
 |---|---|---|---|

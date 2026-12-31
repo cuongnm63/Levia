@@ -8,7 +8,7 @@ FILTER ?=
 APP := .build/app/Levia.app
 STAGING := .build/app/staging
 # With an identity of its own every build is the same app to macOS, so permissions stay; see `make identity`. Without one it is signed ad hoc.
-# It and the bundle identifier keep the name the app had until 1.8.4: with others macOS would ask for every permission again.
+# It and the bundle identifier keep the name the app had until 0.8.4: with others macOS would ask for every permission again.
 SIGNER := VibeDiff Local Signing
 SIGN_WITH = $(shell security find-certificate -c "$(SIGNER)" >/dev/null 2>&1 && echo "$(SIGNER)" || echo "-")
 INSTALL_DIR ?= /Applications

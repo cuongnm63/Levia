@@ -49,9 +49,9 @@ Claude Code chooses the colors of its terminal itself, with `/theme`.
 
 ## Changed after a day of use
 
-The user asked for these on 29 December 2026, after 1.8.0:
+The user asked for these on 29 December 2026, after 0.8.0:
 
-- History was a tab at the top and a screen of its own. It is in the bar at the bottom now, after Terminal and Scripts, and the log is a tab below the code again, as it was before 1.8.0.
+- History was a tab at the top and a screen of its own. It is in the bar at the bottom now, after Terminal and Scripts, and the log is a tab below the code again, as it was before 0.8.0.
 - Option with 1, 2 and 3 are Terminal, Scripts and History, in the order of the bar. They were Scripts, Git Log and Terminal.
 - The header named the issue of Linear that the branch belongs to, beside the branch. It does not any more; the page of an issue and a pull request still know it.
 - The rows of Start a chat showed nothing below the pointer. The mark follows the pointer now, as in the list of projects.
