@@ -130,6 +130,7 @@
       <div id="keys">
         <button data-text="&#27;">esc</button><button data-text="&#9;">tab</button><button data-text="&#27;[Z">⇧tab</button><button id="ctrl" aria-pressed="false">ctrl</button><button data-key="left" class="only-wide" aria-label="Left">←</button><button data-key="up" aria-label="Up">↑</button><button data-key="down" aria-label="Down">↓</button><button data-key="right" class="only-wide" aria-label="Right">→</button><button data-text="&#13;" aria-label="Return">⏎</button>
       </div>
+      <div id="suggestion" role="group" aria-label="Suggested answer" hidden><button type="button" id="use-suggestion"><small>Suggested answer</small><span></span></button><button type="button" id="send-suggestion" aria-label="Send this answer"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button></div>
       <div id="pictures" aria-label="Pictures" hidden></div>
       <input id="picker" type="file" accept="image/*" multiple hidden>
       <form id="composer"><button type="button" id="picture" aria-label="Add a picture" hidden><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg></button><button type="button" id="slash" aria-label="Commands" hidden>/</button><textarea id="text" rows="1" placeholder="Message Claude" aria-label="Message"></textarea><button type="button" id="stop" aria-label="Stop Claude" hidden></button><button class="send" aria-label="Send"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button></form>
@@ -166,6 +167,7 @@
 <dialog id="dialog"><h2></h2><p></p><ul></ul><div class="pair"><button value="no">Cancel</button><button value="yes" class="main"></button></div></dialog>
 <dialog id="accounts" aria-label="Claude accounts"><header><div class="title"><strong></strong><span></span></div><button id="accounts-end" class="quiet">Done</button></header><div class="scroll"></div></dialog>
 <dialog id="menu"><ul></ul></dialog>
+<dialog id="viewer" aria-label="Picture"><header><div class="title"><strong></strong></div><button id="viewer-end" class="quiet">Done</button></header><div class="scroll"><img alt=""></div></dialog>
 <div id="note" role="status" popover="manual"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path class="for-done" pathLength="1" d="M7 12.4l3.4 3.4L17 9"/><path class="for-error" pathLength="1" d="M12 6.6v6.4M12 16.8v.2"/><path class="for-info" pathLength="1" d="M12 7v.2M12 10.8v6.4"/></svg><p></p><i></i></div>
 <template id="tab"><span class="tab"><button role="tab"></button><button class="close" aria-label="Close">×</button></span></template>
 </body>

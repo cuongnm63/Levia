@@ -15,8 +15,11 @@ public struct ChatPanel: Equatable, Sendable {
     }
 
     /// The field where messages are written, between two lines.
-    public static func hasField(_ rows: [String]) -> Bool {
-        rows.indices.dropFirst().contains { (rows[$0].hasPrefix("❯") || rows[$0].hasPrefix(">")) && isEdge(rows[$0 - 1]) }
+    public static func hasField(_ rows: [String]) -> Bool { field(in: rows) != nil }
+
+    static func field(in rows: [String]) -> Range<Int>? {
+        guard let first = rows.indices.dropFirst().last(where: { (rows[$0].hasPrefix("❯") || rows[$0].hasPrefix(">")) && isEdge(rows[$0 - 1]) }) else { return nil }
+        return first..<(rows[first...].firstIndex(where: isEdge) ?? rows.count)
     }
 
     /// What Claude Code said below a command that it keeps out of the conversation.

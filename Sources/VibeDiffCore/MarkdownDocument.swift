@@ -31,6 +31,9 @@ public struct MarkdownDocument: Equatable, Sendable {
     }
 
     public let blocks: [Block]
+    public struct Picture: Equatable, Sendable { public let title: String, url: URL }
+    /// In a text they are only their titles.
+    public private(set) var pictures: [Picture] = []
 
     public init(markdown: String) {
         let options = AttributedString.MarkdownParsingOptions(
@@ -41,6 +44,7 @@ public struct MarkdownDocument: Equatable, Sendable {
         }
         var builder = Builder()
         for run in parsed.runs {
+            if let url = run.imageURL, pictures.last?.url != url { pictures.append(Picture(title: String(parsed[run.range].characters), url: url)) }
             builder.add(String(parsed[run.range].characters), intent: run.presentationIntent,
                         inline: run.inlinePresentationIntent, link: run.link)
         }

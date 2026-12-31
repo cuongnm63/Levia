@@ -27,6 +27,8 @@ final class RemoteSession {
     /// What Claude Code asks in the shown chat, with a number that an answer has to name.
     private var question: (value: ChatQuestion, number: Int)?
     private var questions = 0
+    /// Of the conversation on the page.
+    private var talkPictures: [String: ChatConversation.PictureSource] = [:]
 
     init(_ socket: WebSocket, _ device: RemoteDevice, hub: RemoteHub, isAllowed: @escaping () async -> Bool) {
         (self.socket, self.device, self.hub, self.isAllowed) = (socket, device, hub, isAllowed)
@@ -175,6 +177,10 @@ final class RemoteSession {
         case "picture":
             guard let data = Data(base64Encoded: message["data"]?.stringValue ?? ""), let name = try pictures.keep(data) else { throw Problem(text: "This picture could not be read.") }
             return .string(name)
+        case "chatPicture":
+            guard let source = talkPictures[message["picture"]?.stringValue ?? ""] else { throw Problem(text: "This picture is not in the chat any more.") }
+            guard let picture = await Self.picture(source, longest: message["isLarge"] == .bool(true) ? 1600 : 640) else { throw Problem(text: "This picture is not on the Mac any more.") }
+            return .string(picture)
         case "sendNow":
             guard !isSending, tab is ClaudeTab, let view = Self.terminal(of: tab) else { throw Problem(text: "It was closed on the Mac.") }
             let rows = Self.rows(view)
@@ -461,9 +467,10 @@ final class RemoteSession {
             while !Task.isCancelled {
                 guard let self, let chat, let view = Self.terminal(of: chat) else { return }
                 let record = chat.record, root = view.folder
-                let (next, isNew, screen) = await Self.read(conversation ?? ChatConversation(root: root ?? URL(filePath: "/")), root == nil ? nil : record?.conversation, view)
+                let (next, isNew, screen, suggestion) = await Self.read(conversation ?? ChatConversation(root: root ?? URL(filePath: "/")), root == nil ? nil : record?.conversation, view)
                 guard !Task.isCancelled else { return }
                 if root != nil { conversation = next }
+                if isNew { talkPictures = next.pictures }
                 let asked = ChatQuestion(rows: screen)
                 if asked != question?.value {
                     questions += 1
@@ -476,6 +483,7 @@ final class RemoteSession {
                     state["past"] = .list(past) { .object(["id": .string($0.id), "title": .string($0.title), "date": .date($0.date), "branch": .string($0.branch)]) }
                 }
                 if let question { state["question"] = Self.value(question.value, question.number) }
+                if let suggestion, asked == nil, panel == nil, !isWorking { state["suggestion"] = .string(suggestion) }
                 if let panel { state["panel"] = .string(panel.rows.joined(separator: "\n")) }
                 if isNew || last != .object(state) {
                     last = .object(state)
@@ -492,10 +500,34 @@ final class RemoteSession {
         }
     }
 
-    @concurrent private static func read(_ conversation: ChatConversation, _ file: URL?, _ view: TerminalView) async -> (ChatConversation, Bool, [String]) {
+    @concurrent private static func read(_ conversation: ChatConversation, _ file: URL?, _ view: TerminalView) async -> (ChatConversation, Bool, [String], String?) {
         var conversation = conversation
         let isNew = conversation.read(file)
-        return (conversation, isNew, view.terminalContentSnapshot(region: .history(maximumScrollbackRows: 0))?.rows.map(\.text) ?? [])
+        let (rows, suggestion) = look(view)
+        return (conversation, isNew, rows, suggestion?.text)
+    }
+
+    private nonisolated static func look(_ view: TerminalView) -> ([String], ChatSuggestion?) {
+        guard let screen = view.terminalContentSnapshot(region: .history(maximumScrollbackRows: 0)) else { return ([], nil) }
+        let rows = screen.rows.map(\.text)
+        return (rows, ChatSuggestion(rows: rows) { row in
+            screen.rows[row].cells.filter { $0.width > 0 || !$0.isBlank }.map { ($0.isBlank ? " " : $0.text, look(of: $0.attribute)) }
+        })
+    }
+
+    private nonisolated static func look(of attribute: Attribute) -> ChatSuggestion.Look {
+        if attribute.style.contains(.inverse) { return .cursor }
+        if attribute.style.contains(.dim) { return .faint }
+        switch attribute.fg {
+        case .trueColor(let red, let green, let blue): return max(red, green, blue) < 170 && max(red, green, blue) - min(red, green, blue) < 16 ? .faint : .plain
+        case .ansi256(let code): return code == 8 || (236...249).contains(code) ? .faint : .plain
+        case .defaultColor, .defaultInvertedColor: return .plain
+        }
+    }
+
+    @concurrent private static func picture(_ source: ChatConversation.PictureSource, longest: Int) async -> String? {
+        guard let data = source.data() else { return nil }
+        return await RemoteProject.picture(data, longest: longest)
     }
 
     @concurrent private static func page(_ conversation: ChatConversation) async -> [JSONValue] { conversation.page() }
@@ -661,8 +693,10 @@ final class RemoteSession {
         return String(clean)
     }
 
-    /// Without spaces and line breaks, which depend on the width.
+    /// Without spaces and line breaks, which depend on the width, and without a suggestion, which can be the same text.
     private static func screen(_ view: ProjectTerminalView) -> String {
-        rows(view).joined().filter { !$0.isWhitespace && $0 != "\u{2502}" }
+        var (rows, suggestion) = look(view)
+        if let suggestion { rows.removeSubrange(suggestion.rows) }
+        return rows.joined().filter { !$0.isWhitespace && $0 != "\u{2502}" }
     }
 }

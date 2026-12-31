@@ -141,8 +141,10 @@ final class TerminalViewController: NSViewController, LocalProcessTerminalViewDe
         if let terminalView { Self.applyColors(to: terminalView, host: host) }
     }
 
-    static func makeTerminal(in host: NSView, delegate: ClipboardGuard, folder: URL) -> LocalProcessTerminalView {
-        let options = TerminalOptions(scrollback: 5000)
+    static func makeTerminal(in host: NSView, delegate: ClipboardGuard, folder: URL, showsPictures: Bool = false) -> LocalProcessTerminalView {
+        var options = TerminalOptions(scrollback: 5000)
+        // Room for one picture of a large screen; the oldest ones go first.
+        if showsPictures { options.kittyGraphics = KittyGraphicsConfiguration(storageLimitBytesPerScreen: 40 << 20, localMediaPolicy: .regularFiles, maximumImageBytes: 40 << 20) }
         let terminal = ProjectTerminalView(frame: host.bounds, font: font(), options: options)
         terminal.folder = folder
         terminal.linkHighlightMode = .hover

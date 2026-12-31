@@ -21,6 +21,13 @@ struct ClaudeLaunchTests {
         #expect(try launch(environment: given).environment == given)
     }
 
+    @Test func picturesAreAskedForUnlessTheUserSaysOtherwise() throws {
+        let name = "CLAUDE_CODE_IMAGE_THUMBNAILS"
+        #expect(try launch().terminalEnvironment[name] == "1")
+        #expect(try launch(environment: [name: "0"]).terminalEnvironment[name] == "0")
+        #expect(try launch().terminalEnvironment["TERM"] == "xterm-256color")
+    }
+
     @Test func notFoundWithoutClaude() throws {
         let folder = try TemporaryFolder()
         let result = ClaudeLaunch.prepare(folder: folder.url, session: .continueLast, environment: ["PATH": folder.url.path])

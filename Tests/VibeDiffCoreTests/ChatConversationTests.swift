@@ -126,6 +126,64 @@ struct ChatConversationTests {
         #expect(ChatConversation.typed("What is [Image #1]?", images: 0) == [.you("What is [Image #1]?", images: 0)])
     }
 
+    @Test func picturesAreFoundWhereTheyAreAndReadLater() throws {
+        func block(_ text: String) -> [String: Any] { ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": Data(text.utf8).base64EncodedString()]] }
+        func ids(_ item: JSONValue?) -> [String] { if case .array(let all)? = item?["pictures"] { all.compactMap { $0["id"]?.stringValue } } else { [] } }
+        let sent = folder.url.appending(path: "sent.png")
+        try Data("sent".utf8).write(to: sent)
+        var lines = TranscriptLines()
+        lines.raw(["type": "user", "uuid": "u", "message": ["role": "user", "content": [["type": "text", "text": "Look [Image #1]"], block("mine")]]])
+        lines.raw(call("1", "Read", ["file_path": "/shop/a.png"], parent: "u"))
+        lines.raw(["type": "user", "uuid": "r1", "parentUuid": "a1", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "1", "content": [block("shot")]]]]])
+        lines.raw(call("2", "SendUserFile", ["files": [sent.path(percentEncoded: false), "/shop/notes.txt"]], parent: "r1", message: "n"))
+        lines.add("assistant", "Here:\n\n![The page](page.png) ![Far](https://example.com/far.png)\n\n```\n![No](no.png)\n```", uuid: "e", parent: "a2")
+        try (lines.data + Data("\n".utf8)).write(to: file)
+        var conversation = ChatConversation(root: URL(filePath: "/shop"))
+        _ = conversation.read(file)
+        let page = conversation.page()
+        guard page.count == 4, case .array(let calls)? = page[1]["calls"] else {
+            Issue.record("\(page)")
+            return
+        }
+        #expect(page.map { $0["kind"]?.stringValue } == ["you", "tools", "pictures", "claude"])
+        #expect(calls.last?["title"] == .string("Send sent.png, notes.txt"))
+        func data(_ ids: [String]) -> [String] { ids.map { conversation.pictures[$0]?.data().map { String(decoding: $0, as: UTF8.self) } ?? "" } }
+        #expect(data(ids(page[0])) == ["mine"])
+        #expect(data(ids(calls.first)) == ["shot"])
+        #expect(data(ids(page[2])) == ["sent"])
+        #expect(ids(page[3]).map { conversation.pictures[$0] } == [.file(URL(filePath: "/shop/page.png"))])
+    }
+
+    @Test func aPictureIsFoundAlsoWhenOnlyTheEndWasRead() throws {
+        let picture: [String: Any] = ["type": "image", "source": ["type": "base64", "data": Data("mine".utf8).base64EncodedString()]]
+        var lines = TranscriptLines()
+        lines.add("user", String(repeating: "x", count: 3_000), uuid: "0")
+        lines.raw(["type": "user", "uuid": "u", "parentUuid": "0", "message": ["role": "user", "content": [picture]]])
+        try (lines.data + Data("\n".utf8)).write(to: file)
+        var conversation = ChatConversation(root: URL(filePath: "/shop"), area: 1_000)
+        _ = conversation.read(file)
+        #expect(conversation.pictures["u-0"]?.data() == Data("mine".utf8))
+        lines.raw(["type": "user", "uuid": "v", "parentUuid": "u", "message": ["role": "user", "content": [picture]]])
+        try (lines.data + Data("\n".utf8)).write(to: file)
+        _ = conversation.read(file)
+        #expect(conversation.pictures["v-0"]?.data() == Data("mine".utf8))
+    }
+
+    @Test func aSuggestionIsFaintInTheEmptyField() {
+        let edge = String(repeating: "\u{2500}", count: 40)
+        func found(_ field: [String], _ look: @escaping (Int, Int) -> ChatSuggestion.Look) -> String? {
+            let rows = ["Done.", edge] + field + [edge, "  ? for shortcuts"]
+            return ChatSuggestion(rows: rows) { row in rows[row].enumerated().map { (String($0.element), look(row - 2, $0.offset)) } }?.text
+        }
+        #expect(found(["❯ Run the tests"]) { _, column in column == 2 ? .cursor : .faint } == "Run the tests")
+        #expect(found(["❯ Run the tests", "  and commit"]) { _, _ in .faint } == "Run the tests and commit")
+        #expect(found(["❯ Run the tests"]) { _, _ in .plain } == nil)
+        // Being typed, with the rest of a command behind it.
+        #expect(found(["❯ /model"]) { _, column in column < 5 ? .plain : .faint } == nil)
+        #expect(found(["❯ Try \"fix the coupon\""]) { _, _ in .faint } == nil)
+        #expect(found(["❯  "]) { _, _ in .cursor } == nil)
+    }
+
     @Test func whatClaudeCodePutsAroundATextIsLeftOut() {
         #expect(ChatConversation.typed("<command-name>/review</command-name><command-args>a b</command-args>", images: 0) == [.you("/review a b", images: 0)])
         #expect(ChatConversation.typed("<system-reminder>x</system-reminder>Hi", images: 1) == [.you("Hi", images: 1)])

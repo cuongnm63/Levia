@@ -847,6 +847,7 @@ function showMode() {
   $("send-now").hidden = !isBusy || !!asked || !!panel || !sent.some(one => !one.outcome)
   $("picture").hidden = !isTalk || !!asked || !!panel
   showPictures()
+  showSuggestion()
   showCommands()
   $("text").placeholder = !isChat ? "Type a command" : isTalk && panel ? "Type in this menu" : !isTalk || !asked ? "Message Claude" : asked.isFree ? "Answer in your own words" : "Answer the question first"
 }
@@ -998,7 +999,7 @@ $("again").onclick = () => attempt(ask("again", { tab }))
 
 // A chat as messages
 
-let items = [], asked = null, panel = null, isBusy = false, sent = [], isTalkAtEnd = true, past = null
+let items = [], asked = null, panel = null, suggestion = null, isBusy = false, sent = [], isTalkAtEnd = true, past = null
 $("talk").onscroll = () => { const box = $("talk"); isTalkAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60 }
 const toLatest = () => { $("talk").scrollTop = $("talk").scrollHeight }
 new ResizeObserver(() => { if (isTalkAtEnd) toLatest() }).observe($("talk"))
@@ -1008,6 +1009,7 @@ function clearTalk() {
   sent = []
   asked = null
   panel = null
+  suggestion = null
   showPast(null)
   isBusy = false
   isTalkAtEnd = true
@@ -1060,6 +1062,7 @@ function talk(next) {
   if (wasBusy && !isBusy) sent = []
   const isNewQuestion = next.question && next.question.number !== asked?.number
   asked = next.question ?? null
+  suggestion = next.suggestion ?? null
   if (panel !== (next.panel ?? null)) {
     panel = next.panel ?? null
     $("panel").firstElementChild.textContent = panel ?? ""
@@ -1077,7 +1080,7 @@ function talk(next) {
 function showSent() {
   $("send-now").hidden = !isBusy || !!asked || !!panel || !sent.some(one => !one.outcome)
   $("pending").replaceChildren(...sent.flatMap(one => {
-    const row = message({ kind: "you", text: one.text, images: one.images })
+    const row = message({ kind: "you", text: one.text, images: one.images, pictures: one.pictures })
     row.classList.toggle("done", !!one.outcome)
     return one.outcome ? [row, message({ kind: "note", text: one.outcome })] : [row]
   }))
@@ -1109,23 +1112,91 @@ function message(item) {
   const row = make("div", item.kind)
   if (item.kind === "you") {
     row.append(make("p", "", item.text || (item.images ? "" : " ")))
-    if (item.images) row.firstChild.append(make("small", "", item.images === 1 ? "1 picture" : `${item.images} pictures`))
+    if (item.pictures) {
+      if (!item.text) row.replaceChildren()
+      row.append(strip(item.pictures))
+    } else if (item.images) row.firstChild.append(make("small", "", item.images === 1 ? "1 picture" : `${item.images} pictures`))
   } else if (item.kind === "note") {
     row.classList.toggle("bad", !!item.isProblem)
     if (item.text.includes("\n")) row.append(make("div", "output", item.text)); else row.textContent = item.text
-  } else if (item.kind === "claude") row.append(...item.blocks.map(block))
+  } else if (item.kind === "claude") row.append(...item.blocks.map(block), ...item.pictures ? [strip(item.pictures)] : [])
+  else if (item.kind === "pictures") row.append(strip(item.pictures))
   else if (item.kind === "tools") {
     // The last ones say where it is.
     const early = item.calls.length > 6 ? item.calls.slice(0, -4) : []
     if (early.length) {
       const details = make("details"), summary = make("summary", early.some(call => call.state === "failed") ? "bad" : "", `${early.length} earlier steps`)
-      details.append(summary, ...early.map(callRow))
+      details.append(summary, ...early.flatMap(callRows))
       row.append(details)
     }
-    row.append(...item.calls.slice(early.length).map(callRow))
+    row.append(...item.calls.slice(early.length).flatMap(callRows))
   }
   return row
 }
+
+// Pictures of a chat stay on the Mac until they are on screen
+
+const shots = new Map()
+const shotWatcher = new IntersectionObserver(all => {
+  for (const { target, isIntersecting } of all) if (isIntersecting) { shotWatcher.unobserve(target); target.load() }
+}, { rootMargin: "300px" })
+
+/// Its address once it is here; a promise of it before.
+function shot(id, isLarge = false) {
+  const key = `${isLarge} ${id}`
+  if (!shots.has(key)) {
+    if (shots.size > 60) shots.delete(shots.keys().next().value)
+    const coming = ask("chatPicture", { picture: id, isLarge })
+    shots.set(key, coming)
+    coming.then(data => { if (shots.has(key)) shots.set(key, data) }, () => shots.delete(key))
+  }
+  return shots.get(key)
+}
+
+function strip(all) {
+  const box = make("div", "shots")
+  box.append(...all.map(one => {
+    const button = make("button"), image = make("img")
+    button.setAttribute("aria-label", `Open ${one.title || "the picture"}`)
+    image.alt = ""
+    button.append(image)
+    button.onclick = () => openShot(one, image.src)
+    const has = one.look ?? shots.get(`false ${one.id}`)
+    if (typeof has === "string") image.src = has
+    else {
+      button.className = "coming"
+      button.load = async () => {
+        try { image.src = await shot(one.id); button.className = "" } catch (error) { button.replaceWith(make("p", "", error.message)) }
+      }
+      shotWatcher.observe(button)
+    }
+    return button
+  }))
+  return box
+}
+
+async function openShot(one, small) {
+  const viewer = $("viewer"), image = viewer.querySelector("img")
+  viewer.shown = one
+  viewer.querySelector("strong").textContent = one.title || "Picture"
+  viewer.classList.remove("actual")
+  if (small) image.src = small; else image.removeAttribute("src")
+  viewer.showModal()
+  if (one.look) return
+  try {
+    const large = await shot(one.id, true)
+    if (viewer.shown === one) image.src = large
+  } catch (error) { if (viewer.shown === one) { viewer.close(); note(error.message, "error") } }
+}
+$("viewer").querySelector("img").onclick = event => {
+  const viewer = $("viewer"), box = viewer.querySelector(".scroll"), place = event.target.getBoundingClientRect()
+  const x = (event.clientX - place.left) / place.width, y = (event.clientY - place.top) / place.height
+  if (viewer.classList.toggle("actual")) box.scrollTo(x * event.target.width - box.clientWidth / 2, y * event.target.height - box.clientHeight / 2)
+}
+$("viewer-end").onclick = () => $("viewer").close()
+$("viewer").onclose = () => { $("viewer").shown = null; $("viewer").querySelector("img").removeAttribute("src") }
+
+const callRows = call => call.pictures ? [callRow(call), strip(call.pictures)] : [callRow(call)]
 
 /// What was done, with what, and what came of it.
 function callRow(call) {
@@ -1331,7 +1402,7 @@ function grow() {
   field.style.height = "auto"
   field.style.height = `${Math.min(140, field.scrollHeight + 2)}px`
 }
-$("text").oninput = () => { grow(); showCommands() }
+$("text").oninput = () => { grow(); showSuggestion(); showCommands() }
 
 // The commands of Claude Code, as its terminal lists them after a slash
 
@@ -1526,6 +1597,25 @@ $("text").addEventListener("paste", event => {
 
 $("send-now").onclick = () => attempt(ask("sendNow"))
 
+/// What Claude Code suggests to say next. A tap takes it into the field, the arrow sends it as it is.
+function showSuggestion() {
+  const box = $("suggestion")
+  box.hidden = !suggestion || !isChat || isRaw || isBusy || !!asked || !!panel || sent.length > 0 || !!$("text").value.trim()
+  box.querySelector("span").textContent = suggestion ?? ""
+}
+$("use-suggestion").onclick = () => {
+  const field = $("text")
+  field.value = suggestion
+  field.oninput()
+  field.focus()
+  field.setSelectionRange(field.value.length, field.value.length)
+}
+$("send-suggestion").onclick = () => {
+  $("text").value = suggestion
+  $("text").oninput()
+  $("composer").requestSubmit()
+}
+
 let isSending = false
 $("composer").onsubmit = async event => {
   event.preventDefault()
@@ -1545,13 +1635,14 @@ $("composer").onsubmit = async event => {
     if (tab !== to) { isSending = false; return }
     if (await ask("send", { text, pictures: pictures.map(one => one.name) })) {
       if (pictures.length) setPictures(to, (picturesOf.get(to) ?? []).filter(one => !pictures.includes(one)))
-      if (tab === to && field.value === text) { field.value = ""; showCommands() }
+      if (tab === to && field.value === text) { field.value = ""; showCommands(); showSuggestion() }
       drafts.delete(to)
       grow()
       if (isChat && !isRaw && tab === to) {
-        const one = { text, images: pictures.length }
+        const one = { text, images: pictures.length, pictures: pictures.length ? pictures.map(one => ({ look: one.look })) : undefined }
         if (!items.slice(-3).some(item => item.kind === "you" && plain(item.text) === plain(text))) sent.push(one)
         showSent()
+        showSuggestion()
         toLatest()
         if (/^\/[a-z][\w:-]*(\s|$)/i.test(text)) setTimeout(() => seeOutcome(one, to), 1500)
         // Some commands leave nothing in the conversation.

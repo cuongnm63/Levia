@@ -5,6 +5,34 @@ import Foundation
 public struct ChatConversation: Sendable {
     public enum Part: Equatable, Sendable {
         case you(String, images: Int), claude([JSONValue]), tool(Tool), note(String, isProblem: Bool)
+        /// They belong to the message before them; those that Claude sent stand for themselves.
+        case pictures([Picture])
+    }
+
+    public struct Picture: Equatable, Sendable { let id: String, title: String }
+
+    /// Where a picture is: it is read when a page asks for it.
+    public enum PictureSource: Equatable, Sendable {
+        case line(URL, offset: UInt64, length: Int, index: Int), file(URL)
+
+        static let largest = 50 << 20
+
+        public func data() -> Data? {
+            switch self {
+            case .line(let file, let offset, let length, let index):
+                guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+                defer { try? handle.close() }
+                guard (try? handle.seek(toOffset: offset)) != nil, let line = try? handle.read(upToCount: length),
+                      let value = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return nil }
+                let all = ChatConversation.pictures(in: value)
+                guard all.indices.contains(index), let source = all[index].block["source"] as? [String: Any], let text = source["data"] as? String else { return nil }
+                return Data(base64Encoded: text)
+            case .file(let url):
+                guard let facts = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                      facts.isRegularFile == true, let size = facts.fileSize, size <= Self.largest else { return nil }
+                return try? Data(contentsOf: url)
+            }
+        }
     }
 
     public struct Tool: Equatable, Sendable {
@@ -41,8 +69,11 @@ public struct ChatConversation: Sendable {
     private var answers: [String: [String]] = [:]
     private var leaf: String?
     private var results: [String: Outcome] = [:]
+    /// What a call brought, such as a screenshot.
+    private var brought: [String: [Picture]] = [:]
+    public private(set) var pictures: [String: PictureSource] = [:]
 
-    public init(root: URL, area: Int = 4_000_000) { (self.root, self.area) = (root, UInt64(area)) }
+    public init(root: URL, area: Int = 12_000_000) { (self.root, self.area) = (root, UInt64(area)) }
 
     /// True when there is something new. A conversation can move to another file, as after `/clear`.
     public mutating func read(_ next: URL?) -> Bool {
@@ -65,18 +96,23 @@ public struct ChatConversation: Sendable {
         }
         let isMiddle = isCut && entries.isEmpty && rest.isEmpty
         guard (try? handle.seek(toOffset: offset)) != nil, let data = try? handle.read(upToCount: Int(end - offset)) else { return isNew }
+        var place = offset - UInt64(rest.count)
         offset += UInt64(data.count)
         rest.append(data)
         var lines = rest.split(separator: 0x0A, omittingEmptySubsequences: false)
         rest = Data(lines.popLast() ?? Data())
-        if isMiddle, !lines.isEmpty { lines.removeFirst() }
-        lines.forEach { add(Data($0)) }
+        if isMiddle, !lines.isEmpty { place += UInt64(lines.removeFirst().count + 1) }
+        for line in lines {
+            // A picture makes a line of megabytes.
+            autoreleasepool { add(Data(line), at: place) }
+            place += UInt64(line.count + 1)
+        }
         return true
     }
 
     // MARK: Lines
 
-    private mutating func add(_ line: Data) {
+    private mutating func add(_ line: Data, at place: UInt64) {
         guard !line.isEmpty, let value = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let type = value["type"] as? String else { return }
         if type == "last-prompt" {
             if let given = value["leafUuid"] as? String, entries[given] != nil { leaf = given }
@@ -88,6 +124,13 @@ public struct ChatConversation: Sendable {
         let isHidden = isAside || value["isMeta"] as? Bool == true || value["isCompactSummary"] as? Bool == true
         let message = value["message"] as? [String: Any], content = message?["content"]
         var parts: [Part] = [], isInterruption = false, isAnswerOfTool = false
+        var own: [Picture] = []
+        if !isAside, let file {
+            for (index, found) in Self.pictures(in: value).enumerated() {
+                let picture = keep(.line(file, offset: place, length: line.count, index: index), "\(id)-\(index)", "")
+                if let call = found.call { brought[call, default: []].append(picture) } else { own.append(picture) }
+            }
+        }
         switch type {
         case "user":
             let blocks = content as? [[String: Any]] ?? (content as? String).map { [["type": "text", "text": $0]] } ?? []
@@ -104,7 +147,7 @@ public struct ChatConversation: Sendable {
             let blocks = content as? [[String: Any]] ?? []
             if value["isApiErrorMessage"] as? Bool == true {
                 parts = [.note(blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"), isProblem: true)]
-            } else if message?["model"] as? String != "<synthetic>" { parts = blocks.compactMap(part) }
+            } else if message?["model"] as? String != "<synthetic>" { parts = blocks.flatMap { self.parts($0, of: id) } }
         case "attachment":
             // What was typed while Claude was working.
             guard !isHidden, let given = value["attachment"] as? [String: Any], given["type"] as? String == "queued_command" else { break }
@@ -116,6 +159,7 @@ public struct ChatConversation: Sendable {
             if value["subtype"] as? String == "local_command", !isHidden, let text = value["content"] as? String { parts = Self.typed(text, images: 0) }
         default: break
         }
+        if !own.isEmpty, !parts.isEmpty { parts.append(.pictures(own)) }
         let answer = type == "assistant" ? message?["id"] as? String : nil
         entries[id] = Entry(parent: parent, message: answer, parts: parts, isInterruption: isInterruption)
         if let answer { answers[answer, default: []].append(id) }
@@ -125,15 +169,43 @@ public struct ChatConversation: Sendable {
         leaf = id
     }
 
-    private func part(_ block: [String: Any]) -> Part? {
+    private mutating func parts(_ block: [String: Any], of entry: String) -> [Part] {
         switch block["type"] as? String {
         case "text":
-            guard let text = block["text"] as? String, text.contains(where: { !$0.isWhitespace }) else { return nil }
-            return .claude(Self.blocks(text))
+            guard let text = block["text"] as? String, text.contains(where: { !$0.isWhitespace }) else { return [] }
+            let pictures = text.contains("![") ? MarkdownDocument(markdown: text).pictures.filter { $0.url.scheme == nil || $0.url.isFileURL } : []
+            return [.claude(Self.blocks(text))] + shown(pictures.map { ($0.url.path(percentEncoded: false), $0.title) }, entry)
         case "tool_use":
-            guard let id = block["id"] as? String, let name = block["name"] as? String else { return nil }
-            return .tool(tool(id, name, block["input"] as? [String: Any] ?? [:]))
-        default: return nil
+            guard let id = block["id"] as? String, let name = block["name"] as? String else { return [] }
+            let input = block["input"] as? [String: Any] ?? [:], files = name == "SendUserFile" ? input["files"] as? [String] ?? [] : []
+            return [.tool(tool(id, name, input))] + shown(files.map { ($0, ($0 as NSString).lastPathComponent) }, id)
+        default: return []
+        }
+    }
+
+    // MARK: Pictures
+
+    private mutating func shown(_ files: [(path: String, title: String)], _ owner: String) -> [Part] {
+        let types: Set = ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "avif", "bmp", "tif", "tiff"]
+        let found = files.enumerated().filter { types.contains(($0.element.path as NSString).pathExtension.lowercased()) }.map { index, file in
+            keep(.file(URL(filePath: (file.path as NSString).expandingTildeInPath, relativeTo: root).absoluteURL), "\(owner)-f\(index)", file.title)
+        }
+        return found.isEmpty ? [] : [.pictures(found)]
+    }
+
+    private mutating func keep(_ source: PictureSource, _ id: String, _ title: String) -> Picture {
+        pictures[id] = source
+        return Picture(id: id, title: title)
+    }
+
+    /// Those in a line of the file, with the call that brought them.
+    private static func pictures(in value: [String: Any]) -> [(call: String?, block: [String: Any])] {
+        let given = (value["message"] as? [String: Any])?["content"] ?? (value["attachment"] as? [String: Any])?["prompt"]
+        func isPicture(_ block: [String: Any]) -> Bool { block["type"] as? String == "image" }
+        return (given as? [[String: Any]] ?? []).flatMap { block -> [(call: String?, block: [String: Any])] in
+            if isPicture(block) { return [(nil, block)] }
+            guard block["type"] as? String == "tool_result", let call = block["tool_use_id"] as? String else { return [] }
+            return (block["content"] as? [[String: Any]] ?? []).filter(isPicture).map { (call, $0) }
         }
     }
 
@@ -207,6 +279,7 @@ public struct ChatConversation: Sendable {
         case "WebFetch": return made(.fetch, Verb("Fetch", "Fetched", "Fetching"), URL(string: text("url"))?.host() ?? line(text("url")))
         case "Task", "Agent": return made(.other, Verb("Agent"), line(text("description")))
         case "ExitPlanMode": return made(.other, Verb("Plan", "Planned", "Planning"))
+        case "SendUserFile": return made(.other, Verb("Send", "Sent", "Sending"), line((input["files"] as? [String] ?? []).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")))
         case "TodoWrite", "TaskCreate", "TaskUpdate": return made(.other, Verb("Update", "Updated", "Updating"), "the tasks")
         case "AskUserQuestion":
             let first = (input["questions"] as? [[String: Any]])?.first?["question"] as? String
@@ -277,6 +350,7 @@ public struct ChatConversation: Sendable {
                 if let outcome, !outcome.note.isEmpty { value["note"] = .string(outcome.note) }
                 if let outcome, outcome.added + outcome.removed > 0 { (value["added"], value["removed"]) = (.number(Double(outcome.added)), .number(Double(outcome.removed))) }
                 if let path = call.path { value["path"] = .string(path) }
+                if let pictures = brought[call.id] { value["pictures"] = Self.value(pictures) }
                 return .object(value)
             }
             items.append(.object(["kind": .string("tools"), "text": .string(Self.summary(calls)), "calls": .array(each)]))
@@ -288,8 +362,14 @@ public struct ChatConversation: Sendable {
                 calls.append(call)
                 continue
             }
+            let isSent = !calls.isEmpty
             finish()
             switch part {
+            case .pictures(let pictures):
+                if !isSent, case .object(var item)? = items.last {
+                    item["pictures"] = Self.value(pictures)
+                    items[items.count - 1] = .object(item)
+                } else { items.append(.object(["kind": .string("pictures"), "pictures": Self.value(pictures)])) }
             case .you(let text, let images): items.append(.object(["kind": .string("you"), "text": .string(text), "images": .number(Double(images))]))
             case .claude(let blocks): items.append(.object(["kind": .string("claude"), "blocks": .array(blocks)]))
             case .note(let text, let isProblem): items.append(.object(["kind": .string("note"), "text": .string(text), "isProblem": .bool(isProblem)]))
@@ -299,6 +379,8 @@ public struct ChatConversation: Sendable {
         finish()
         return items
     }
+
+    private static func value(_ pictures: [Picture]) -> JSONValue { .array(pictures.map { .object(["id": .string($0.id), "title": .string($0.title)]) }) }
 
     /// "Ran 3 commands, edited 2 files", in the order they came first.
     static func summary(_ calls: [Tool]) -> String {

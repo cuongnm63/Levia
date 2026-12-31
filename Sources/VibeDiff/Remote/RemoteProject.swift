@@ -404,9 +404,9 @@ final class RemoteProject {
     // MARK: Pictures
 
     /// Small enough for a phone.
-    @concurrent static func picture(_ data: Data) async -> String? {
+    @concurrent static func picture(_ data: Data, longest: Int = 1600) async -> String? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1600,
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: longest,
         ] as CFDictionary) else { return nil }
         let hasAlpha = ![CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo), type = hasAlpha ? UTType.png : .jpeg, output = NSMutableData()
         guard let target = CGImageDestinationCreateWithData(output, type.identifier as CFString, 1, nil) else { return nil }

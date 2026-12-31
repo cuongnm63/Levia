@@ -60,7 +60,9 @@ nonisolated struct ScreenFeed {
         }
         let end = cells.lastIndex { !$0.isBlank && $0.text != " " || color($0.attribute.bg, screen) != nil || $0.attribute.style.contains(.inverse) }.map { $0 + 1 } ?? 0
         for cell in cells[..<end] where cell.width > 0 || !cell.isBlank {
-            let shown = cell.isBlank ? " " : cell.text
+            // A piece of a picture, which only the Mac draws.
+            let isPicture = cell.text.unicodeScalars.first?.value == 0x10EEEE
+            let shown = cell.isBlank || isPicture ? " " : cell.text
             // Letters from another font can be wider than the cell.
             let isFixed = cell.width != 1 || shown.unicodeScalars.contains { $0.value > 0x2000 }
             if look?.attribute != cell.attribute || look?.isFixed != isFixed || isFixed {

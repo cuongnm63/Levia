@@ -100,7 +100,7 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
     }
 
     private func installTerminalView() {
-        let terminal = TerminalViewController.makeTerminal(in: host, delegate: clipboardGuard, folder: URL(fileURLWithPath: "/"))
+        let terminal = TerminalViewController.makeTerminal(in: host, delegate: clipboardGuard, folder: URL(fileURLWithPath: "/"), showsPictures: true)
         terminal.processDelegate = self
         terminalView = terminal
         if let terminalView { TerminalViewController.applyColors(to: terminalView, host: host) }
@@ -229,13 +229,8 @@ final class ClaudeTab: NSViewController, LocalProcessTerminalViewDelegate {
                 record = launch.record
                 record?.begin()
                 terminalView.setProcessOutputHandler(Self.firstOutputHandler { [weak self] in self?.becameReady() })
-                // The login environment comes without a terminal; the user's own CLAUDE_CODE_* settings stay.
-                var environment = launch.environment
-                environment["TERM"] = "xterm-256color"
-                environment["COLORTERM"] = "truecolor"
-                if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
                 terminalView.startProcess(executable: launch.executable.path, args: launch.arguments,
-                                          environment: environment.map { "\($0.key)=\($0.value)" },
+                                          environment: launch.terminalEnvironment.map { "\($0.key)=\($0.value)" },
                                           execName: tool.command, currentDirectory: launch.folder.path)
                 isRunning = true
                 problem = nil

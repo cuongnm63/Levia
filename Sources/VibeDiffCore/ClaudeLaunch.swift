@@ -23,6 +23,19 @@ public struct ClaudeLaunch: Equatable, Sendable {
         (self.executable, self.folder, self.environment, self.session, self.record, self.tool) = (executable, folder, environment, session, record, tool)
     }
 
+    /// The login environment comes without a terminal; the user's own CLAUDE_CODE_* settings stay.
+    public var terminalEnvironment: [String: String] {
+        var all = environment
+        all["TERM"] = "xterm-256color"
+        all["COLORTERM"] = "truecolor"
+        if all["LANG"] == nil { all["LANG"] = "en_US.UTF-8" }
+        // Claude Code draws pictures only in the terminals it knows by name, unless it is told to.
+        if tool == .claude {
+            for name in ["CLAUDE_CODE_IMAGE_THUMBNAILS", "CLAUDE_CODE_FORCE_TERMINAL_IMAGES"] where all[name] == nil { all[name] = "1" }
+        }
+        return all
+    }
+
     public var arguments: [String] {
         if tool == .codex {
             // Codex keeps its conversations by the folder; it cannot take over a copy, and has no hooks of ours.
