@@ -622,37 +622,42 @@
   // The phone: Yes goes along the line to the Mac, what Claude did comes back, and it begins again while it is on screen
 
   const far = $("#far"), wire = $(".wire", far);
-  let watched = false, going = false;
-
-  async function press() {
-    far.classList.add("reach");
-    await sleep(950);
-    far.classList.add("pressed");
-    await sleep(480);
-    far.classList.remove("reach", "pressed");
-  }
+  const finger = (...names) => { far.classList.remove("reach", "pressed"); far.classList.add(...names); };
+  const step = (n) => { far.dataset.step = n; };
+  const toMac = (there) => wire.classList.toggle("back", !there);
+  const acts = [
+    [0, () => { finger(); toMac(false); step(0); }],
+    [1600, () => finger("reach")],
+    [950, () => finger("reach", "pressed")],
+    [480, () => { finger(); toMac(true); }],
+    [600, () => step(1)],
+    [2200, () => toMac(false)],
+    [600, () => step(2)],
+    [2400, () => finger("reach")],
+    [950, () => finger("reach", "pressed")],
+    [480, () => { finger(); step(3); }],
+    [3800, () => {}],
+  ];
+  let watched = false, going = false, round = 0;
 
   async function goRound() {
-    if (going) return;
+    const turn = ++round;
     going = true;
-    while (watched) {
-      far.dataset.step = 0;
-      await sleep(1600);
-      await press();
-      wire.classList.remove("back");
-      await sleep(600);
-      far.dataset.step = 1;
-      await sleep(2200);
-      wire.classList.add("back");
-      await sleep(600);
-      far.dataset.step = 2;
-      await sleep(2400);
-      await press();
-      far.dataset.step = 3;
-      await sleep(3800);
-    }
+    do {
+      for (const [ms, act] of acts) {
+        await sleep(ms);
+        if (turn !== round) return;
+        act();
+      }
+    } while (watched);
     going = false;
   }
+
+  $("#rerun").addEventListener("click", goRound);
+  $$(".again").forEach((button) => {
+    button.addEventListener("click", () => button.classList.add("spun"));
+    button.addEventListener("animationend", () => button.classList.remove("spun"));
+  });
 
   if (moves) {
     wire.classList.add("back");
@@ -675,7 +680,7 @@
     files.forEach((file) => { spy.observe(file); seen.observe(file); });
     const near = new IntersectionObserver((entries) => {
       watched = entries[entries.length - 1].isIntersecting;
-      if (watched) goRound();
+      if (watched && !going) goRound();
     }, { threshold: 0.35 });
     if (moves) near.observe(far);
   } else {

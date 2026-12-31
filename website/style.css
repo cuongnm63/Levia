@@ -195,7 +195,7 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 
 /* How light it is: ten projects open one after another, each with its share of the RAM beside them */
 .many { display: grid; grid-template-columns: 1fr 112px; gap: 26px; margin-top: 36px; }
-.opens { position: relative; container-type: inline-size; aspect-ratio: 640 / 478; border-radius: 14px; overflow: hidden; background: #17181c; box-shadow: inset 0 0 0 1px var(--line2); }
+.opens { position: relative; isolation: isolate; container-type: inline-size; aspect-ratio: 640 / 478; border-radius: 14px; overflow: hidden; background: #17181c; box-shadow: inset 0 0 0 1px var(--line2); }
 .pj { position: absolute; left: var(--x); top: var(--y); width: 50.94%; height: 44.35%; display: flex; flex-direction: column; text-align: left; font-size: 1.85cqw; border-radius: 0.8em; overflow: hidden; background: #141519; box-shadow: 0 0 0 1px #3a3c47, 0 1.4em 3em -1em #000; transition: opacity 0.22s, transform 0.42s var(--ease), box-shadow 0.2s; }
 .pj:hover { box-shadow: 0 0 0 1px #6a6d7c, 0 1.4em 3em -1em #000; }
 .pj.on { box-shadow: 0 0 0 1px var(--accent), 0 1.4em 3em -1em #000; }
@@ -218,14 +218,21 @@ html:not(.js) .fold, .diff.open .fold { display: none; }
 .tube i.on, .tube i:not(:first-child):hover { background-color: var(--accent); }
 .tube i.shut { transform: scaleY(0); transition: none; }
 .tube s { position: absolute; left: 66px; bottom: var(--b); font: 12px/1 var(--mono); color: var(--dim); text-decoration: none; transform: translateY(50%); }
-.redo { display: flex; align-items: center; gap: 14px; margin-top: 20px; min-height: 40px; font-size: 15px; color: var(--soft); }
-.redo b { font-weight: 600; color: var(--text); }
-.figs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 28px; }
+#mine { margin-top: 14px; min-height: 24px; font-size: 15px; line-height: 24px; color: var(--soft); }
+#mine b { font-weight: 600; color: var(--text); }
+.figs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
 .figs div { display: flex; flex-direction: column-reverse; padding: 12px 14px; border-radius: 10px; background: var(--raised); }
 .figs dt { font-size: 14px; color: var(--soft); }
 .figs dd { font: 650 20px/1.4 var(--sans); }
 html:not(.js) .pj { pointer-events: none; }
-html:not(.anim) #again { display: none; }
+/* The button in the corner that starts a picture again */
+.again { position: absolute; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
+.again::after { content: ""; position: absolute; inset: -7px; }
+.again.spun .i { animation: spin 0.6s var(--ease); }
+@keyframes spin { to { transform: rotate(360deg); } }
+html:not(.anim) .again { display: none; }
+#again { z-index: 999; right: 10px; top: 10px; }
+#rerun { right: 0; top: -44px; }
 @container light (max-width: 519.98px) {
   .many { grid-template-columns: 1fr 74px; gap: 14px; }
   .opens { aspect-ratio: 262 / 356; }
@@ -428,6 +435,7 @@ i.st.nay::after { content: ""; position: absolute; left: 4px; top: 7.1px; width:
 .tell b { color: var(--text); font-weight: 650; }
 @container pop (max-width: 559.98px) {
   .far { height: 193cqw; --bw: 88; }
+  #rerun { top: calc(71cqw - 38px); }
   .book { left: 3.5cqw; top: 0; }
   .locked { padding-top: 2.6em; }
   .job { margin-bottom: 2.6em; }
